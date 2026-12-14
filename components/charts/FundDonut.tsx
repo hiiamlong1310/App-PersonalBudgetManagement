@@ -3,6 +3,7 @@ import { Cell, Pie, PieChart } from 'recharts';
 import { COLORS } from '@/lib/domain/categories';
 import type { Fund } from '@/lib/domain/report';
 import { A } from './common';
+import { t } from '@/lib/i18n';
 
 export function FundDonut({ fund }: { fund: Fund }) {
   const parts = [
@@ -24,7 +25,7 @@ export function FundDonut({ fund }: { fund: Fund }) {
           <div className={`pointer-events-none absolute inset-0 flex items-center justify-center font-display text-[15px] font-bold tabular ${pct > 100 ? 'text-red-600' : 'text-ink'}`}>{pct}%</div>
         )}
       </div>
-      <div className="mt-1 px-1 text-center text-[12.5px] font-medium leading-tight text-ink-2">{fund.title}</div>
+      <div className="mt-1 px-1 text-center text-[12.5px] font-medium leading-tight text-ink-2">{t(fund.title)}</div>
     </div>
   );
 }

@@ -30,8 +30,8 @@ const addTx = async (amount, cat, note) => {
   await page.locator('nav button[aria-label="Nhập giao dịch"]').click();
   await page.getByLabel('Số tiền', { exact: true }).fill(amount);
   await page.getByRole('button', { name: cat, exact: true }).click();
-  if (note) await page.getByPlaceholder('Ăn trưa, xăng…').fill(note);
-  await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+  if (note) await page.getByLabel('Ghi chú', { exact: true }).fill(note);
+  await page.getByRole('button', { name: 'Nhập khoản chi', exact: true }).click();
 };
 const waitPending = async (n, ms = 8000) => {
   const t0 = Date.now();
@@ -58,10 +58,36 @@ ok(/Token|không hợp lệ/i.test(await page.locator('p[role=alert]').innerText
 await setup();
 const before = (await fileText('transactions/2026-11.csv')).trim().split('\n').length;
 await addTx('35k', 'Ăn uống', 'E2E cà phê');
+const fxSeen = (dir) => page.locator(`.fx.fx-${dir}`).first().waitFor({ state: 'attached', timeout: 1500 }).then(() => true, () => false);
+ok(await fxSeen('out'), 'Chi tiền: hiệu ứng đỏ chạy');
 await waitPending(0);
 let f = await fileText('transactions/2026-11.csv');
 ok(f.includes('E2E cà phê') && f.includes(',35000,'), 'Thêm "35k" → ghi 35000 vào CSV trên GitHub');
 ok(f.trim().split('\n').length === before + 1, 'Thêm đúng 1 dòng');
+
+// 2b. Bấm mệnh giá cộng dồn + hoàn tác, và nhập khoản thu
+await page.locator('nav button[aria-label="Nhập giao dịch"]').click();
+for (const k of ['50k', '50k', '20k', '2k']) await page.getByRole('button', { name: `Cộng ${k}`, exact: true }).click();
+const amt = page.getByLabel('Số tiền', { exact: true });
+ok(await amt.inputValue() === '122,000', `Bấm 50k+50k+20k+2k → "${await amt.inputValue()}"`);
+await page.getByRole('button', { name: 'Hoàn tác lần cộng gần nhất' }).click();
+ok(await amt.inputValue() === '120,000', `Hoàn tác → "${await amt.inputValue()}"`);
+await page.getByRole('button', { name: 'Ăn uống', exact: true }).click();
+await page.getByLabel('Ghi chú', { exact: true }).fill('E2E mệnh giá');
+await page.getByRole('button', { name: 'Nhập khoản chi', exact: true }).click();
+await page.locator('nav button[aria-label="Nhập giao dịch"]').click();
+await page.getByRole('button', { name: 'Tiền thu', exact: true }).click();
+ok(await page.getByRole('button', { name: 'Ăn uống', exact: true }).count() === 0, 'Tab Tiền thu: chỉ hiện danh mục thu');
+await amt.fill('1500000');
+ok(await amt.inputValue() === '1,500,000', `Gõ số tự thêm dấu phẩy → "${await amt.inputValue()}"`);
+await page.getByRole('button', { name: 'Thu khác', exact: true }).click();
+await page.getByLabel('Ghi chú', { exact: true }).fill('E2E khoản thu');
+await page.getByRole('button', { name: 'Nhập khoản thu', exact: true }).click();
+ok(await fxSeen('in'), 'Thu tiền: hiệu ứng xanh chạy');
+await waitPending(0);
+f = await fileText('transactions/2026-11.csv');
+ok(/E2E mệnh giá/.test(f) && f.includes(',120000,'), 'Mệnh giá cộng dồn → ghi 120000');
+ok(/Thu khác,1500000,E2E khoản thu/.test(f), 'Khoản thu ghi đúng danh mục thu');
 
 // 3. Xung đột: thiết bị khác ghi trước
 const cur = await fileText('transactions/2026-11.csv');
@@ -99,13 +125,13 @@ ok(true, 'Đúng PIN: mở lại app');
 await page.locator('a[href="/App-PersonalBudgetManagement/nhat-ky/"]:visible').first().click();
 await page.getByText('E2E cà phê').first().click();
 await page.getByLabel('Số tiền', { exact: true }).fill('50k');
-await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
 await waitPending(0);
 f = await fileText('transactions/2026-11.csv');
 ok(f.includes('E2E cà phê') && f.includes(',50000,'), 'Sửa giao dịch → 50000');
 page.once('dialog', (d) => d.accept());
 await page.getByText('E2E xung đột').first().click();
-await page.getByRole('button', { name: 'Xoá' }).click();
+await page.getByRole('button', { name: 'Xoá', exact: true }).click();
 await waitPending(0);
 f = await fileText('transactions/2026-11.csv');
 ok(!f.includes('E2E xung đột'), 'Xoá giao dịch');
@@ -113,7 +139,7 @@ ok(!f.includes('E2E xung đột'), 'Xoá giao dịch');
 // 7. Đổi tên danh mục = 1 commit
 const logBefore = (await adminLog()).filter((l) => l.startsWith('COMMIT')).length;
 await page.locator('nav button:has-text("Thêm")').click();
-await page.locator('a[href="/App-PersonalBudgetManagement/huong-dan/"]:visible').click();
+await page.getByRole('link', { name: 'Hướng dẫn' }).click();
 const name = page.getByLabel('Tên danh mục Khác', { exact: true });
 await name.fill('Khác (đã đổi)');
 page.once('dialog', (d) => d.accept());
@@ -124,6 +150,34 @@ ok(commits.length === logBefore + 1, `Đổi tên danh mục = đúng 1 commit (
 f = await fileText('transactions/2026-11.csv');
 ok(f.includes('Khác (đã đổi)') && !/,Khác,/.test(f), 'Giao dịch đã đổi tên danh mục');
 ok((await fileText('budgets.csv')).includes('Khác (đã đổi)'), 'Ngân sách đã đổi tên danh mục');
+
+// 7b. Theme + ngôn ngữ: chọn ở Cài đặt, tải lại vẫn giữ
+const unlock = async (h1) => {
+  await page.waitForSelector('input[type=password]');
+  await page.locator('input[type=password]').fill('1234');
+  await page.locator('form button[type=submit]').click();
+  await page.waitForSelector(`h1:has-text("${h1}")`);
+};
+ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'Mặc định: theme Light');
+await page.locator('nav button:has-text("Thêm")').click();
+await page.getByRole('link', { name: 'Cài đặt' }).click();
+await page.getByRole('radio', { name: /Purple/ }).click();
+ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Chọn Purple: đổi theme ngay');
+await page.getByRole('radio', { name: /English/ }).click();
+await page.waitForSelector('h1:has-text("Settings")');
+ok(await page.evaluate(() => document.documentElement.lang) === 'en', 'Chọn English: giao diện đổi sang tiếng Anh');
+await page.goto(`${BASE}/?today=2026-12-14`);
+ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Tải lại: vẫn giữ theme Purple (trước khi mở khoá)');
+await page.waitForSelector('text=Enter your PIN');
+ok(true, 'Tải lại: màn hình khoá đã là tiếng Anh');
+await unlock('Today');
+ok((await page.locator('nav').first().innerText()).includes('Journal'), 'Mở khoá: điều hướng tiếng Anh');
+await page.locator('nav button:has-text("More")').click();
+await page.getByRole('link', { name: 'Settings' }).click();
+await page.getByRole('radio', { name: /Light/ }).click();
+await page.getByRole('radio', { name: /Tiếng Việt/ }).click();
+await page.waitForSelector('h1:has-text("Cài đặt")');
+ok(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang].join()) === 'light,vi', 'Đổi lại Light + Tiếng Việt');
 
 // 8. Trình duyệt ẩn danh mới: không có token → không thấy dữ liệu
 const ctx2 = await browser.newContext();

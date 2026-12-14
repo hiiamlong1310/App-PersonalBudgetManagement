@@ -5,6 +5,7 @@ import type { Model } from '@/lib/domain/model';
 import type { DayRow } from '@/lib/domain/report';
 import { fmt, fmtK } from '@/lib/format';
 import { A, AXIS, BORDER, ChartBox, GRID, Legend, shortCat, TIP } from './common';
+import { t } from '@/lib/i18n';
 
 /** Pareto theo ngày, 2 trục: cột chồng theo danh mục (trái, k) + đường % luỹ kế (phải). */
 export function ParetoDaily({ title, days, orders, kind, model }: {
@@ -23,7 +24,7 @@ export function ParetoDaily({ title, days, orders, kind, model }: {
           <XAxis dataKey="d" {...AXIS} interval={1} />
           <YAxis yAxisId="l" {...AXIS} tickFormatter={fmtK} width={44} />
           <YAxis yAxisId="r" orientation="right" {...AXIS} domain={[0, Math.ceil(maxCum * 10) / 10]} tickFormatter={(v) => `${Math.round(v * 100)}%`} width={44} />
-          <Tooltip {...TIP} formatter={(v, n) => (n === 'cum' ? [`${(Number(v) * 100).toFixed(0)}%`, '% luỹ kế'] : n === 'pace' ? [`${(Number(v) * 100).toFixed(0)}%`, 'Nhịp chi đều'] : [fmt(Number(v)), String(n)])} />
+          <Tooltip {...TIP} formatter={(v, n) => (n === 'cum' ? [`${(Number(v) * 100).toFixed(0)}%`, t('% luỹ kế')] : n === 'pace' ? [`${(Number(v) * 100).toFixed(0)}%`, t('Nhịp chi đều')] : [fmt(Number(v)), String(n)])} />
           {orders.map((o) => <Bar key={o} yAxisId="l" dataKey={`c${o}`} name={model.name(o)} stackId="s" fill={model.color(o)} {...BORDER} {...A} />)}
           <ReferenceLine yAxisId="r" y={1} stroke={COLORS.red} strokeDasharray="5 4" />
           {kind === 'flex' && <Line yAxisId="r" dataKey="pace" name="pace" stroke="#94a3b8" strokeDasharray="3 3" dot={false} strokeWidth={1.5} {...A} />}

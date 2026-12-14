@@ -1,15 +1,29 @@
 'use client';
 import { useState } from 'react';
-import { CloudUpload, Database, Download, FileDown, KeyRound, LogOut, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
+import { Check, CloudUpload, Database, Download, FileDown, KeyRound, Languages, LogOut, Palette, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { Btn, Card, KV, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
 import { fmtDate } from '@/lib/domain/dates';
 import { fmt, parseAmount } from '@/lib/format';
+import { currentLang, t } from '@/lib/i18n';
+import { setLang, setTheme, useLang, useTheme, type Lang, type Theme } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
 import { useApp } from '@/lib/storage/store';
 
+/** Ô xem trước theme: màu cố định của từng theme (không phụ thuộc theme đang bật). */
+const THEME_OPTS: { id: Theme; name: string; desc: string; sw: [string, string, string]; bg: string }[] = [
+  { id: 'light', name: 'Light', desc: 'Sáng, bạc hà pastel (mặc định)', sw: ['#b3eee0', '#86dfcc', '#b0e6f2'], bg: 'linear-gradient(135deg,#f7fafa,#e6f6f1 55%,#e8f4fa)' },
+  { id: 'purple', name: 'Purple', desc: 'Oải hương pastel', sw: ['#e0d5fd', '#cbb8fb', '#f6d2ee'], bg: 'linear-gradient(135deg,#faf7fe,#efe7fd 55%,#fbe9f5)' },
+];
+const LANG_OPTS: { id: Lang; name: string; flag: string }[] = [
+  { id: 'vi', name: 'Tiếng Việt', flag: 'VI' },
+  { id: 'en', name: 'English', flag: 'EN' },
+];
+
 export default function SettingsPage() {
   const { config, demo, sync, data, today, refresh, flushNow, logout, exportFiles, exportZip, patchSettings } = useApp();
+  const theme = useTheme();
+  const lang = useLang();
   const [msg, setMsg] = useState('');
   const files = exportFiles();
   const names = Object.keys(files).sort();
@@ -17,7 +31,7 @@ export default function SettingsPage() {
 
   const zip = () => {
     downloadBlob(`finance-data-${today}.zip`, exportZip() as BlobPart, 'application/zip');
-    setMsg(`Đã tải finance-data-${today}.zip (${names.length} file).`);
+    setMsg(t('Đã tải finance-data-{d}.zip ({n} file).', { d: today, n: names.length }));
   };
   const one = (p: string) => downloadBlob(p.split('/').pop()!, files[p].startsWith('﻿') || !p.endsWith('.csv') ? files[p] : '﻿' + files[p], p.endsWith('.json') ? 'application/json' : 'text/csv;charset=utf-8');
 
@@ -25,73 +39,123 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageTitle title="Cài đặt" />
+      <PageTitle title={t('Cài đặt')} />
+
+      <Card title={t('Giao diện & ngôn ngữ')} icon={Palette} className="mb-4">
+        <p className="mb-3 text-[12.5px] text-faint">{t('Lưu riêng trên thiết bị này. Mở lại app vẫn giữ lựa chọn.')}</p>
+        <div className="grid gap-5 md:grid-cols-2">
+          <fieldset>
+            <legend className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-2"><Palette size={15} />{t('Theme')}</legend>
+            <div role="radiogroup" aria-label={t('Theme')} className="grid grid-cols-2 gap-2.5">
+              {THEME_OPTS.map((o) => {
+                const on = theme === o.id;
+                return (
+                  <button
+                    key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setTheme(o.id)}
+                    className={`relative overflow-hidden rounded-2xl p-3 text-left transition-[box-shadow,transform] duration-300 active:scale-[.97] ${on ? 'shadow-[0_10px_24px_-14px_var(--glow)] ring-2 ring-brand-500' : 'ring-1 ring-slate-900/10 hover:ring-slate-900/20'}`}
+                    style={{ background: o.bg }}
+                  >
+                    <span className="flex gap-1.5" aria-hidden="true">
+                      {o.sw.map((c) => <span key={c} className="h-7 w-7 rounded-full ring-2 ring-white" style={{ background: c }} />)}
+                    </span>
+                    <span className="mt-2.5 block font-display text-[15px] font-bold text-slate-800">{o.name}</span>
+                    <span className="block text-[12px] leading-snug text-slate-600">{t(o.desc)}</span>
+                    {on && <span className="pop absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-brand-700 shadow" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-2"><Languages size={15} />{t('Ngôn ngữ')}</legend>
+            <div role="radiogroup" aria-label={t('Ngôn ngữ')} className="grid grid-cols-2 gap-2.5">
+              {LANG_OPTS.map((o) => {
+                const on = lang === o.id;
+                return (
+                  <button
+                    key={o.id} type="button" role="radio" aria-checked={on} lang={o.id} onClick={() => setLang(o.id)}
+                    className={`relative flex items-center gap-3 rounded-2xl bg-white/70 p-3 text-left transition-[box-shadow,transform,background-color] duration-300 active:scale-[.97] ${on ? 'bg-white shadow-[0_10px_24px_-14px_var(--glow)] ring-2 ring-brand-500' : 'ring-1 ring-slate-900/10 hover:bg-white'}`}
+                  >
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-[13px] font-bold ${on ? 'bg-gradient-to-br from-brand-200 to-brand2-200 text-brand-900' : 'bg-slate-900/[.05] text-muted'}`}>{o.flag}</span>
+                    <span className="min-w-0">
+                      <span className="block font-display text-[15px] font-bold text-ink">{o.name}</span>
+                      <span className="block text-[12px] text-faint">{o.id === 'en' ? 'English interface' : t('Mặc định')}</span>
+                    </span>
+                    {on && <span className="pop absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-300 text-brand-950 ring-2 ring-white" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        </div>
+      </Card>
+
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Kết nối GitHub" icon={KeyRound}>
-          {demo ? <p className="text-[14px]">Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).</p> : (
+        <Card title={t('Kết nối GitHub')} icon={KeyRound}>
+          {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : (
             <dl className="space-y-0.5 text-[13.5px]">
-              <KV k="Repo dữ liệu" v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
-              <KV k="Nhánh" v={config?.branch} />
-              <KV k="Token" v="đã mã hoá bằng PIN trên thiết bị này" />
+              <KV k={t('Repo dữ liệu')} v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
+              <KV k={t('Nhánh')} v={config?.branch} />
+              <KV k="Token" v={t('đã mã hoá bằng PIN trên thiết bị này')} />
             </dl>
           )}
-          <Btn kind="danger" className="mt-4" onClick={() => { if (confirm('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.')) void logout(); }}>
-            <LogOut size={16} />Đăng xuất / xoá token
+          <Btn kind="danger" className="mt-4" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
+            <LogOut size={16} />{t('Đăng xuất / xoá token')}
           </Btn>
-          <p className="mt-3 text-[12.5px] text-faint">Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.</p>
+          <p className="mt-3 text-[12.5px] text-faint">{t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p>
         </Card>
 
-        <Card title="Đồng bộ" icon={RefreshCw}>
+        <Card title={t('Đồng bộ')} icon={RefreshCw}>
           <dl className="space-y-0.5 text-[13.5px]">
-            <KV k="Trạng thái" v={status[sync.status]} />
-            <KV k="Thao tác chưa gửi" v={<span className={sync.pending ? 'text-amber-700' : ''}>{sync.pending}</span>} />
-            <KV k="Lần đồng bộ cuối" v={sync.lastSync ? new Date(sync.lastSync).toLocaleString('vi-VN') : '—'} />
+            <KV k={t('Trạng thái')} v={t(status[sync.status])} />
+            <KV k={t('Thao tác chưa gửi')} v={<span className={sync.pending ? 'text-amber-700' : ''}>{sync.pending}</span>} />
+            <KV k={t('Lần đồng bộ cuối')} v={sync.lastSync ? new Date(sync.lastSync).toLocaleString(currentLang() === 'en' ? 'en-GB' : 'vi-VN') : '—'} />
           </dl>
-          {sync.error && <p role="alert" className="fade-in mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700 ring-1 ring-red-200">{sync.error}</p>}
+          {sync.error && <p role="alert" className="fade-in mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700 ring-1 ring-red-200">{t(sync.error)}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Btn onClick={() => void refresh()}><RotateCw size={16} />Làm mới từ GitHub</Btn>
-            <Btn onClick={() => void flushNow()} disabled={!sync.pending}><CloudUpload size={16} />Đẩy ngay</Btn>
+            <Btn onClick={() => void refresh()}><RotateCw size={16} />{t('Làm mới từ GitHub')}</Btn>
+            <Btn onClick={() => void flushNow()} disabled={!sync.pending}><CloudUpload size={16} />{t('Đẩy ngay')}</Btn>
           </div>
         </Card>
 
-        <Card title="Số liệu gốc" icon={SlidersHorizontal}>
+        <Card title={t('Số liệu gốc')} icon={SlidersHorizontal}>
           <dl className="space-y-0.5 text-[13.5px]">
-            <KV k="Kỳ đầu tiên" v={data.settings.first_period} />
+            <KV k={t('Kỳ đầu tiên')} v={data.settings.first_period} />
             <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
-              <dt className="text-muted">Số dư đầu kỳ đầu tiên</dt>
+              <dt className="text-muted">{t('Số dư đầu kỳ đầu tiên')}</dt>
               <dd>
                 <input
                   inputMode="numeric"
-                  className="input-cell w-40 rounded-xl border border-amber-300/60 px-3 py-2 text-right text-[15px] font-semibold tabular outline-none transition focus:border-teal-600/60 focus:bg-white focus:ring-4 focus:ring-teal-500/15"
+                  className="input-cell w-40 rounded-xl border border-amber-300/60 px-3 py-2 text-right text-[15px] font-semibold tabular outline-none transition focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15"
                   value={opening ?? fmt(data.settings.opening_balance, '0')}
                   onFocus={(e) => { setOpening(String(data.settings.opening_balance)); e.currentTarget.select(); }}
                   onChange={(e) => setOpening(e.target.value)}
                   onBlur={() => { if (opening !== null) { const n = parseAmount(opening); if (Number.isFinite(n) && n !== data.settings.opening_balance) patchSettings({ opening_balance: n }); setOpening(null); } }}
-                  aria-label="Số dư đầu kỳ đầu tiên"
+                  aria-label={t('Số dư đầu kỳ đầu tiên')}
                 />
               </dd>
             </div>
-            <KV k="Ngày nhận lương (đầu kỳ)" v={data.settings.pay_day} />
-            <KV k="Hôm nay" v={fmtDate(today)} />
+            <KV k={t('Ngày nhận lương (đầu kỳ)')} v={data.settings.pay_day} />
+            <KV k={t('Hôm nay')} v={fmtDate(today)} />
           </dl>
         </Card>
 
-        <Card title="Xuất dữ liệu / backup" icon={Database}>
-          <Btn kind="primary" onClick={zip}><Download size={17} />Tải toàn bộ (.zip)</Btn>
+        <Card title={t('Xuất dữ liệu / backup')} icon={Database}>
+          <Btn kind="primary" onClick={zip}><Download size={17} />{t('Tải toàn bộ (.zip)')}</Btn>
           {msg && <p className="fade-in mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
           <p className="mt-3 text-[12.5px] leading-relaxed text-faint">
-            Repo <b className="text-ink-2">{config ? config.repo : 'finance-data'}</b> trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc <code className="rounded bg-slate-900/[.06] px-1">git clone</code>. CSV mở được bằng Excel (UTF-8 có BOM).
+            {t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config ? config.repo : 'finance-data' })}
           </p>
         </Card>
       </div>
 
-      <Card title={`Tải từng file (${names.length})`} icon={FileDown} className="mt-4">
+      <Card title={t('Tải từng file ({n})', { n: names.length })} icon={FileDown} className="mt-4">
         <DataTable
           rows={names} rowKey={(n) => n} maxHeight="50vh"
           cols={[
-            { key: 'n', header: 'File', sticky: true, render: (n) => <code className="text-[13px] text-ink-2">{n}</code> },
-            { key: 's', header: 'Kích thước', num: true, render: (n) => <span className="text-muted">{fmt(new TextEncoder().encode(files[n]).length)} B</span> },
-            { key: 'd', header: '', render: (n) => <Btn small onClick={() => one(n)}><Download size={14} />Tải</Btn> },
+            { key: 'n', header: t('File'), sticky: true, render: (n) => <code className="text-[13px] text-ink-2">{n}</code> },
+            { key: 's', header: t('Kích thước'), num: true, render: (n) => <span className="text-muted">{fmt(new TextEncoder().encode(files[n]).length)} B</span> },
+            { key: 'd', header: '', render: (n) => <Btn small onClick={() => one(n)}><Download size={14} />{t('Tải')}</Btn> },
           ]}
         />
       </Card>

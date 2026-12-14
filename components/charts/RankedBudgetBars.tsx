@@ -4,6 +4,7 @@ import { COLORS } from '@/lib/domain/categories';
 import type { RankRow } from '@/lib/domain/report';
 import { fmt, fmtK } from '@/lib/format';
 import { A, AXIS, BORDER, ChartBox, DASH, GRID, Legend, shortCat, TIP } from './common';
+import { t } from '@/lib/i18n';
 
 /** Phần trong ngân sách tô màu danh mục, phần vượt đỏ, phần còn lại khung nét đứt. */
 export function RankedBudgetBars({ rows }: { rows: RankRow[] }) {
@@ -16,12 +17,12 @@ export function RankedBudgetBars({ rows }: { rows: RankRow[] }) {
   }));
   return (
     <div className="min-w-0">
-      <ChartBox title="Chi theo danh mục so với ngân sách" height={Math.max(220, rows.length * 36 + 30)}>
+      <ChartBox title={t('Chi theo danh mục so với ngân sách')} height={Math.max(220, rows.length * 36 + 30)}>
         <BarChart data={data} layout="vertical" barCategoryGap="22%" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={GRID} horizontal={false} />
           <XAxis type="number" {...AXIS} tickFormatter={fmtK} />
           <YAxis type="category" dataKey="label" {...AXIS} width={150} interval={0} />
-          <Tooltip {...TIP} formatter={(_v, _n, p) => [`${fmt(p.payload.spent)} / ${fmt(p.payload.budget)}`, 'Đã chi / ngân sách']} />
+          <Tooltip {...TIP} formatter={(_v, _n, p) => [`${fmt(p.payload.spent)} / ${fmt(p.payload.budget)}`, t('Đã chi / ngân sách')]} />
           <Bar dataKey="within" stackId="r" {...BORDER} {...A}>
             {data.map((d) => <Cell key={d.label} fill={d.color} />)}
           </Bar>
@@ -29,7 +30,7 @@ export function RankedBudgetBars({ rows }: { rows: RankRow[] }) {
           <Bar dataKey="rest" stackId="r" {...DASH} {...A} />
         </BarChart>
       </ChartBox>
-      <Legend items={[{ label: 'Trong ngân sách (màu danh mục)', color: '#0d9488' }, { label: 'Vượt', color: COLORS.red }, { label: 'Còn lại', box: 'dashed' }]} />
+      <Legend items={[{ label: 'Trong ngân sách (màu danh mục)', color: 'var(--color-brand-500)' }, { label: 'Vượt', color: COLORS.red }, { label: 'Còn lại', box: 'dashed' }]} />
     </div>
   );
 }

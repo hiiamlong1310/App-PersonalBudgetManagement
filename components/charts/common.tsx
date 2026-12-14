@@ -1,6 +1,7 @@
 'use client';
 import type { CSSProperties, ReactNode } from 'react';
 import { ResponsiveContainer } from 'recharts';
+import { t } from '@/lib/i18n';
 
 /** Viền trắng mảnh tách các khối cột chồng. */
 export const BORDER = { stroke: '#ffffff', strokeWidth: 1 } as const;
@@ -52,7 +53,7 @@ export function Legend({ items }: { items: { label: ReactNode; color?: string; l
             : it.box === 'dashed'
               ? <i className="inline-block h-2.5 w-2.5 rounded-[3px] border border-dashed border-slate-400" />
               : <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: it.color }} />}
-          {it.label}
+          {typeof it.label === 'string' ? t(it.label) : it.label}
         </span>
       ))}
     </div>

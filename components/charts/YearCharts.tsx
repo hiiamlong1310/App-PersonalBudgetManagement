@@ -6,6 +6,7 @@ import type { YearCol } from '@/lib/domain/yearSummary';
 import { periodShort } from '@/lib/domain/period';
 import { fmt, fmtK } from '@/lib/format';
 import { A, AXIS, BORDER, ChartBox, DASH, GRID, Legend, TIP } from './common';
+import { t } from '@/lib/i18n';
 
 const STACK = [
   { k: 'fixed', name: 'Cố định', color: COLORS.fixed },
@@ -19,14 +20,14 @@ export function PlanStack({ cols }: { cols: BudgetColumn[] }) {
   const data = cols.map((c) => ({ p: periodShort(c.period), fixed: c.fixed, flex: c.flex, repay: c.repay, saving: Math.max(0, c.saving) }));
   return (
     <div className="min-w-0">
-      <ChartBox title="Kế hoạch mỗi kỳ: chi cố định · linh động · trả nợ · tiết kiệm" height={280}>
+      <ChartBox title={t('Kế hoạch mỗi kỳ: chi cố định · linh động · trả nợ · tiết kiệm')} height={280}>
         <BarChart data={data} barCategoryGap="24%" margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="p" {...AXIS} />
           <YAxis {...AXIS} tickFormatter={fmtK} width={44} />
           <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
           {STACK.map((s, i) => (
-            <Bar key={s.k} dataKey={s.k} name={s.name} stackId="a" fill={s.color} {...BORDER} {...A} radius={i === STACK.length - 1 ? [6, 6, 0, 0] : 0} />
+            <Bar key={s.k} dataKey={s.k} name={t(s.name)} stackId="a" fill={s.color} {...BORDER} {...A} radius={i === STACK.length - 1 ? [6, 6, 0, 0] : 0} />
           ))}
         </BarChart>
       </ChartBox>
@@ -40,7 +41,7 @@ export function PlanCumulative({ cols }: { cols: BudgetColumn[] }) {
   const data = cols.map((c) => ({ p: periodShort(c.period), cum: c.cumSaving, path: c.pathGoal }));
   return (
     <div className="min-w-0">
-      <ChartBox title="Tiết kiệm KH cộng dồn so với lộ trình mục tiêu năm" height={260}>
+      <ChartBox title={t('Tiết kiệm KH cộng dồn so với lộ trình mục tiêu năm')} height={260}>
         <ComposedChart data={data} margin={{ top: 8, right: 8, left: -4, bottom: 0 }}>
           <defs>
             <linearGradient id="cumFill" x1="0" y1="0" x2="0" y2="1">
@@ -51,7 +52,7 @@ export function PlanCumulative({ cols }: { cols: BudgetColumn[] }) {
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="p" {...AXIS} />
           <YAxis {...AXIS} tickFormatter={fmtK} width={48} />
-          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'cum' ? 'KH cộng dồn' : 'Lộ trình']} />
+          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'cum' ? t('KH cộng dồn') : t('Lộ trình')]} />
           <Line dataKey="path" name="path" stroke="#94a3b8" strokeDasharray="5 4" strokeWidth={1.5} dot={false} {...A} />
           <Area dataKey="cum" name="cum" type="monotone" stroke={COLORS.saving} strokeWidth={2.5} fill="url(#cumFill)" dot={{ r: 3, fill: '#fff', strokeWidth: 2 }} activeDot={{ r: 5 }} {...A} animationDuration={1000} />
         </ComposedChart>
@@ -67,14 +68,14 @@ export function ActualStack({ cols }: { cols: YearCol[] }) {
   const S = STACK.slice(0, 3);
   return (
     <div className="min-w-0">
-      <ChartBox title="Thực tế mỗi kỳ: chi cố định · linh động · trả nợ" height={260}>
+      <ChartBox title={t('Thực tế mỗi kỳ: chi cố định · linh động · trả nợ')} height={260}>
         <BarChart data={data} maxBarSize={56} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="p" {...AXIS} />
           <YAxis {...AXIS} tickFormatter={fmtK} width={44} />
           <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
           {S.map((s, i) => (
-            <Bar key={s.k} dataKey={s.k} name={s.name} stackId="a" fill={s.color} {...BORDER} {...A} radius={i === S.length - 1 ? [6, 6, 0, 0] : 0} />
+            <Bar key={s.k} dataKey={s.k} name={t(s.name)} stackId="a" fill={s.color} {...BORDER} {...A} radius={i === S.length - 1 ? [6, 6, 0, 0] : 0} />
           ))}
         </BarChart>
       </ChartBox>
@@ -88,12 +89,12 @@ export function ActualVsPlan({ cols }: { cols: YearCol[] }) {
   const data = cols.map((c) => ({ p: periodShort(c.period), actual: c.started ? c.outTotal : 0, plan: c.planOut }));
   return (
     <div className="min-w-0">
-      <ChartBox title="Chi & trả nợ: thực tế (tô màu) so với kế hoạch (nét đứt)" height={260}>
+      <ChartBox title={t('Chi & trả nợ: thực tế (tô màu) so với kế hoạch (nét đứt)')} height={260}>
         <BarChart data={data} barGap={-16} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="p" {...AXIS} />
           <YAxis {...AXIS} tickFormatter={fmtK} width={44} />
-          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'plan' ? 'Kế hoạch' : 'Thực tế']} />
+          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'plan' ? t('Kế hoạch') : t('Thực tế')]} />
           <Bar dataKey="plan" name="plan" barSize={16} radius={[5, 5, 1, 1]} {...DASH} {...A} />
           <Bar dataKey="actual" name="actual" barSize={16} radius={[5, 5, 1, 1]} fill={COLORS.balance} {...A} animationBegin={150}>
             {data.map((d) => <Cell key={d.p} fill={d.actual > d.plan ? COLORS.red : '#475569'} />)}

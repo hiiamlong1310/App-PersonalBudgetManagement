@@ -1,3 +1,5 @@
+import { currentLang } from './i18n';
+
 /** Số kiểu Excel của người dùng: 1,234,567 — số 0 hiển thị "-"; âm có dấu trừ. */
 export function fmt(n: number | null | undefined, zero = '-'): string {
   if (n === null || n === undefined || Number.isNaN(n)) return '';
@@ -8,10 +10,10 @@ export function fmt(n: number | null | undefined, zero = '-'): string {
 export const fmtPct = (x: number | null | undefined, digits = 0): string =>
   x === null || x === undefined ? '-' : `${(x * 100).toFixed(digits)}%`;
 
-/** Trục biểu đồ: nghìn → "k", từ 1 triệu → "tr". */
+/** Trục biểu đồ: nghìn → "k", từ 1 triệu → "tr" (tiếng Anh: "M"). */
 export function fmtK(n: number): string {
   const a = Math.abs(n);
-  if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}tr`;
+  if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}${currentLang() === 'en' ? 'M' : 'tr'}`;
   if (a >= 1000) return `${Math.round(n / 1000)}k`;
   return String(Math.round(n));
 }
