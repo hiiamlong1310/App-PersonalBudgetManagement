@@ -59,11 +59,9 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
     const F = kind === 'daily' ? R : kind === 'anytime' ? 1 : marks.length;
     return { o, kind, C, Dt, Er, F, marks };
   });
-  const SP = base.reduce((s, r) => s + Math.max(0, r.Er), 0);
-  const Etot = base.reduce((s, r) => s + r.Er, 0);
-
   const rows: TodayRow[] = base.map((r) => {
-    const G = r.F === 0 || SP === 0 ? 0 : (Math.max(0, r.Er) * Math.min(1, Math.max(0, Etot) / SP)) / r.F;
+    // Mỗi hạng mục chỉ chia phần còn lại của chính nó (người dùng bỏ bước trừ phần vượt của mục khác, 15/12/2026)
+    const G = r.F === 0 ? 0 : Math.max(0, r.Er) / r.F;
     const H = isCal(r.kind) ? (m.cal(D)?.[r.kind] ? G : 0) : G;
     const I = m.sum(r.o, D, D);
     const J = H - I;

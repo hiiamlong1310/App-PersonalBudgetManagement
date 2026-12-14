@@ -67,12 +67,13 @@ describe('Mục Tiêu Hôm Nay', () => {
     expect(statusOf(base)).toBe('Chưa chi');
     expect(statusOf({ ...base, I: 5, J: 5 })).toBe('Trong mức');
   });
-  it('tổng được chi ≤ tổng còn lại đầu ngày khi quỹ còn dương', () => {
+  it('mỗi hạng mục hằng ngày chỉ chia phần còn lại của chính nó', () => {
     const t = buildToday(model('2026-12-05'));
     expect(t.R).toBe(20);
     expect(t.rows).toHaveLength(6);
     const perDay = t.rows.filter((r) => r.kind === 'daily').reduce((s, r) => s + r.G * r.F, 0);
-    expect(perDay).toBeLessThanOrEqual(Math.max(0, t.total.Er) + 1);
+    const pos = t.rows.filter((r) => r.kind === 'daily').reduce((s, r) => s + Math.max(0, r.Er), 0);
+    expect(perDay).toBeLessThanOrEqual(pos + 1);
     expect(t.projectedSaving).toBe(t.planSaving - t.overPlan);
   });
   it('ngày cuối kỳ: R = 1; sau kỳ: R = 0', () => {
