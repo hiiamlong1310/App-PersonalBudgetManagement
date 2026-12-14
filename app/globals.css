@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Arial Narrow", "Roboto Condensed", sans-serif;
+  --color-income: #2e9c8f;
+  --color-fixed: #9c4a2e;
+  --color-flex: #e0a93b;
+  --color-debt: #7d8796;
+  --color-saving: #2f6db3;
+  --color-balance: #595959;
+  --color-danger: #d9534f;
+  --color-warn: #fff1c2;
+  --color-input: #fff4cc;
+  --color-head: #404040;
+  --color-gridline: #bfbfbf;
+  --color-totalrow: #f2f2f2;
+}
+
+html { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+body {
+  font-family: "Arial Narrow", "Roboto Condensed", sans-serif;
+  background: #fff;
+  color: #1a1a1a;
+  font-size: 15px;
+  overscroll-behavior-y: none;
+}
+input, select, textarea, button { font-family: inherit; }
+input[type="number"]::-webkit-inner-spin-button { display: none; }
+
+/* Bảng thống nhất */
+.tbl { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; }
+.tbl th { background: #404040; color: #fff; font-weight: 700; padding: 6px 8px; text-align: center; border-bottom: 2px solid #1f1f1f; white-space: nowrap; position: sticky; top: 0; z-index: 2; }
+.tbl td { padding: 5px 8px; border-bottom: 1px solid #bfbfbf; border-right: 1px solid #e3e3e3; white-space: nowrap; }
+.tbl td:last-child, .tbl th:last-child { border-right: 0; }
+.tbl tr.total td { background: #f2f2f2; border-top: 2px solid #7f7f7f; font-weight: 700; }
+.tbl .sticky-col { position: sticky; left: 0; z-index: 1; background: #fff; border-right: 1px solid #bfbfbf; }
+.tbl th.sticky-col { z-index: 3; background: #404040; }
+.tbl tr.total td.sticky-col { background: #f2f2f2; }
+.tbl tr.group td { font-weight: 700; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.neg { color: #d9534f; }
+.warn { background: #fff1c2 !important; }
+.alert { background: #d9534f !important; color: #fff; }
+.input-cell { background: #fff4cc; }
+
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.chart-title { font-weight: 700; color: #000; }
+.recharts-text { font-family: "Arial Narrow", "Roboto Condensed", sans-serif; }

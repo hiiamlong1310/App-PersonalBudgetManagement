@@ -1,0 +1,44 @@
+// Chụp màn hình các trang (Edge headless) để kiểm tra giao diện. Cần: serve-out (4173) + mock-github (8787).
+import { chromium } from 'playwright-core';
+
+const BASE = 'http://localhost:4173/finance-app';
+const TODAY = process.env.TODAY ?? '2026-12-14';
+const sizes = { mobile: { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
+const which = (process.argv[2] ?? 'mobile,desktop').split(',');
+const pages = (process.argv[3] ?? '/,/nhat-ky/,/bao-cao/,/lich/,/ngan-sach/,/tong-hop/,/huong-dan/,/luu-tru/,/cai-dat/').split(',');
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+for (const name of which) {
+  const ctx = await browser.newContext({ viewport: sizes[name], deviceScaleFactor: name === 'mobile' ? 2 : 1 });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
+  await page.goto(`${BASE}/?today=${TODAY}`);
+  await page.getByLabel(/Tài khoản GitHub/).fill('me');
+  await page.getByLabel(/Tên repo dữ liệu/).fill('finance-data');
+  await page.getByLabel(/Fine-grained token/).fill('test-token');
+  await page.getByLabel(/PIN mới/).fill('1234');
+  await page.getByRole('button', { name: 'Nâng cao' }).click();
+  await page.getByLabel(/API URL/).fill('http://localhost:8787');
+  await page.getByRole('button', { name: 'Kết nối' }).click();
+  await page.waitForSelector('h1:has-text("Hôm nay")', { timeout: 15000 });
+  await page.waitForTimeout(800);
+  for (const p of pages) {
+    const link = page.locator(`a[href="/finance-app${p}"]`).first();
+    const vis = page.locator(`a[href="/finance-app${p}"]:visible`).first();
+    if (p === '/') { /* đang ở trang chủ */ }
+    else if (await vis.count()) await vis.click();
+    else {
+      await page.locator('nav button:has-text("Thêm")').click();
+      await page.locator(`a[href="/finance-app${p}"]:visible`).first().click();
+    }
+    await page.waitForTimeout(900);
+    const file = `shots/${name}${p === '/' ? '-home' : p.replace(/\//g, '-').replace(/-$/, '')}.png`;
+    await page.screenshot({ path: file, fullPage: true });
+    console.log('saved', file);
+  }
+  if (errs.length) console.log(`[${name}] console errors:\n` + [...new Set(errs)].join('\n'));
+  await ctx.close();
+}
+await browser.close();

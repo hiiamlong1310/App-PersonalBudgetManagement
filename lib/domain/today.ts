@@ -1,0 +1,107 @@
+import { addDays, diffDays, type ISODate } from './dates';
+import { FIXED_ORDERS, ROLE, SCHEDULE_OF, TODAY_ORDERS, type ScheduleKind } from './categories';
+import type { Model } from './model';
+import { nextPeriod as periodNext, periodEnd, periodOf, periodStart, type PeriodKey } from './period';
+import { planOf } from './plan';
+
+export type TodayStatus =
+  | 'Không có ngân sách' | 'Hết quỹ, tạm dừng' | 'Ngoài kế hoạch' | 'Vượt mức hôm nay'
+  | 'Chưa lên lịch' | 'Hôm nay không có lịch' | 'Chưa chi' | 'Trong mức';
+
+export interface TodayRow {
+  order: number; name: string; color: string; kind: ScheduleKind; how: string;
+  C: number; Dt: number; Er: number; F: number; G: number; H: number; I: number; J: number;
+  next: ISODate | 'Hằng ngày' | 'Chưa lên lịch';
+  status: TodayStatus;
+}
+export interface ScheduleStat { order: number; name: string; total: number; passed: number; left: number; perTime: number; current: number }
+export interface Reminder { date: ISODate; event: string }
+
+export interface TodayReport {
+  date: ISODate; period: PeriodKey; start: ISODate; end: ISODate; R: number;
+  rows: TodayRow[];
+  total: { C: number; Dt: number; Er: number; H: number; I: number; J: number };
+  allowed: number; spent: number; left: number;
+  planSaving: number; overPlan: number; projectedSaving: number; specialFund: number;
+  schedule: ScheduleStat[];
+  reminders: Reminder[];
+}
+
+const HOW: Record<ScheduleKind, string> = { daily: 'Mỗi ngày', hen_ho: 'Theo lịch', xe: 'Theo lịch', ban_be: 'Theo lịch' };
+
+export function statusOf(r: Pick<TodayRow, 'C' | 'Er' | 'J' | 'H' | 'F' | 'I'>): TodayStatus {
+  if (r.C === 0) return 'Không có ngân sách';
+  if (r.Er <= 0) return 'Hết quỹ, tạm dừng';
+  if (r.J < 0) return r.H === 0 ? 'Ngoài kế hoạch' : 'Vượt mức hôm nay';
+  if (r.F === 0) return 'Chưa lên lịch';
+  if (r.H === 0) return 'Hôm nay không có lịch';
+  if (r.I === 0) return 'Chưa chi';
+  return 'Trong mức';
+}
+
+export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
+  const p = periodOf(D), S = periodStart(p), E = periodEnd(p);
+  const R = Math.max(0, diffDays(E, D) + 1);
+  const dayBefore = addDays(D, -1);
+
+  const base = TODAY_ORDERS.map((o) => {
+    const kind = SCHEDULE_OF[o];
+    const C = m.budget(p, o);
+    const Dt = D > S ? m.sum(o, S, dayBefore) : 0;
+    const Er = C - Dt;
+    const marks = kind === 'daily' ? [] : m.marks(kind, D, E);
+    const F = kind === 'daily' ? R : marks.length;
+    return { o, kind, C, Dt, Er, F, marks };
+  });
+  const SP = base.reduce((s, r) => s + Math.max(0, r.Er), 0);
+  const Etot = base.reduce((s, r) => s + r.Er, 0);
+
+  const rows: TodayRow[] = base.map((r) => {
+    const G = r.F === 0 || SP === 0 ? 0 : (Math.max(0, r.Er) * Math.min(1, Math.max(0, Etot) / SP)) / r.F;
+    const H = r.kind === 'daily' ? G : m.cal(D)?.[r.kind] ? G : 0;
+    const I = m.sum(r.o, D, D);
+    const J = H - I;
+    const part = { C: r.C, Er: r.Er, J, H, F: r.F, I };
+    const next: TodayRow['next'] = r.kind === 'daily' ? 'Hằng ngày' : r.marks[0] ?? 'Chưa lên lịch';
+    return {
+      order: r.o, name: m.name(r.o), color: m.color(r.o), kind: r.kind, how: HOW[r.kind],
+      C: r.C, Dt: r.Dt, Er: r.Er, F: r.F, G, H, I, J, next, status: statusOf(part),
+    };
+  });
+
+  const total = rows.reduce(
+    (t, r) => ({ C: t.C + r.C, Dt: t.Dt + r.Dt, Er: t.Er + r.Er, H: t.H + r.H, I: t.I + r.I, J: t.J + r.J }),
+    { C: 0, Dt: 0, Er: 0, H: 0, I: 0, J: 0 },
+  );
+
+  // QuỹDĐB còn = Σ ngân sách DĐB từ kỳ đầu đến kỳ này − Σ chi DĐB đến hết ngày D
+  let fundBudget = 0;
+  for (let q = m.firstPeriod; q <= p; q = periodNext(q)) fundBudget += m.budget(q, ROLE.special);
+  const specialFund = fundBudget - m.sum(ROLE.special, '0000-01-01', D);
+
+  const planSaving = planOf(m, p).saving;
+  const overPlan =
+    Math.max(0, m.sum(FIXED_ORDERS, S, D) - m.budgetSum(p, FIXED_ORDERS)) +
+    Math.max(0, total.Dt + total.I - total.C) +
+    Math.max(0, m.sum(ROLE.repay, S, D) - m.budget(p, ROLE.repay)) +
+    Math.max(0, -specialFund);
+
+  const schedule: ScheduleStat[] = rows
+    .filter((r) => r.kind !== 'daily')
+    .map((r) => {
+      const all = m.marks(r.kind as 'hen_ho' | 'xe' | 'ban_be', S, E).length;
+      return { order: r.order, name: r.name, total: all, passed: all - r.F, left: r.F, perTime: all === 0 ? 0 : r.C / all, current: r.G };
+    });
+
+  const reminders: Reminder[] = m.data.calendar
+    .filter((c) => c.event && c.date >= D && c.date <= addDays(D, 14))
+    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .slice(0, 5)
+    .map((c) => ({ date: c.date, event: c.event }));
+
+  return {
+    date: D, period: p, start: S, end: E, R, rows, total,
+    allowed: total.H, spent: total.I, left: total.H - total.I,
+    planSaving, overPlan, projectedSaving: planSaving - overPlan, specialFund, schedule, reminders,
+  };
+}

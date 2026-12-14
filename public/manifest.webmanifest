@@ -1,0 +1,17 @@
+{
+  "name": "Sổ tài chính",
+  "short_name": "Sổ tài chính",
+  "description": "Sổ thu chi cá nhân theo kỳ lương 25 → 24",
+  "start_url": "/finance-app/",
+  "scope": "/finance-app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#404040",
+  "lang": "vi",
+  "icons": [
+    { "src": "/finance-app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/finance-app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/finance-app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

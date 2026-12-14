@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+# Repo này là PUBLIC: tuyệt đối không commit dữ liệu thật
+*.xlsx
+*.csv
+.env*
+/finance-data/
+/shots/
+tests/golden.local.test.ts
