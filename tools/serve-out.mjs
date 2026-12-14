@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Phục vụ thư mục `out/` dưới tiền tố /finance-app (giống GitHub Pages) để kiểm thử cục bộ.
+// Phục vụ thư mục `out/` dưới tiền tố /App-PersonalBudgetManagement (giống GitHub Pages) để kiểm thử cục bộ.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(process.argv[2] ?? 'out');
 const port = Number(process.argv[3] ?? 4173);
-const base = '/finance-app';
+const base = '/App-PersonalBudgetManagement';
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain' };
 
 http.createServer((req, res) => {

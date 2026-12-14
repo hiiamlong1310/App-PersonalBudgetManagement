@@ -1,4 +1,4 @@
-# Sổ tài chính (finance-app)
+# Sổ tài chính
 
 Web (Next.js, static export) thay cho sổ Excel Ver5. Dữ liệu **không** nằm trong repo này: lưu ở repo GitHub *private* `finance-data` (CSV), web đọc/ghi qua GitHub REST API bằng fine-grained token.
 
@@ -10,7 +10,7 @@ Web (Next.js, static export) thay cho sổ Excel Ver5. Dữ liệu **không** n�
 npm ci
 npm run test                  # test đơn vị (dữ liệu giả)
 npm run build                 # tạo out/
-node tools/serve-out.mjs out  # http://localhost:4173/finance-app/
+node tools/serve-out.mjs out  # http://localhost:4173/App-PersonalBudgetManagement/
 ```
 
 Trên màn hình kết nối có nút **Dùng thử với dữ liệu giả** (không cần token).
@@ -32,11 +32,11 @@ Kết nối: Nâng cao → API URL `http://localhost:8787`, token `test-token`, 
 
 ## Triển khai
 
-1. Tạo repo `finance-data` (private) và `finance-app` (public). Settings → Pages → Source: **GitHub Actions**.
+1. Tạo repo `finance-data` (private) và `App-PersonalBudgetManagement` (public). Settings → Pages → Source: **GitHub Actions**.
 2. Import dữ liệu: `python tools/import_ver5.py <Ver5.xlsx> <thư-mục-clone-finance-data>` rồi commit + push `finance-data`.
-3. Push `finance-app` lên `main` → workflow `deploy.yml` build và deploy. Nếu tên repo khác `finance-app`, đặt `NEXT_PUBLIC_BASE_PATH=/<tên-repo>` khi build (và sửa `public/manifest.webmanifest`).
+3. Push repo code lên `main` → workflow `deploy.yml` build và deploy. Mặc định đã cài cho repo `App-PersonalBudgetManagement`. Nếu đổi tên repo, đặt `NEXT_PUBLIC_BASE_PATH=/<tên-repo>` khi build (và sửa `public/manifest.webmanifest`).
 4. Tạo fine-grained token riêng cho mỗi thiết bị: chỉ repo `finance-data`, quyền **Contents: Read and write**, hạn 1 năm.
-5. Mở `https://<user>.github.io/finance-app/` → nhập owner, repo, token, PIN. Trên điện thoại: "Thêm vào màn hình chính".
+5. Mở `https://<user>.github.io/App-PersonalBudgetManagement/` → nhập owner, repo, token, PIN. Trên điện thoại: "Thêm vào màn hình chính".
 
 ## Cấu trúc
 

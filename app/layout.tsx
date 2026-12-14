@@ -12,7 +12,7 @@ import { AuthGate } from '@/components/AuthGate';
 import { Shell } from '@/components/Shell';
 import { RegisterSW } from '@/components/RegisterSW';
 
-const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '/finance-app';
+const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '/App-PersonalBudgetManagement';
 
 export const metadata: Metadata = {
   title: 'Sổ tài chính',

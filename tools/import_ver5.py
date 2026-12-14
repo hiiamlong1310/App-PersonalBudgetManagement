@@ -2,7 +2,7 @@
 """Đọc Personal_Budget_Management_Ver5.xlsx (chỉ các ô nhập, theo Phụ lục C) và ghi CSV/JSON vào bản clone `finance-data`.
 
 Dùng:  python tools/import_ver5.py <Ver5.xlsx> <thư-mục-finance-data>
-Script KHÔNG chứa số liệu cá nhân. Không chạy trên repo `finance-app` (public).
+Script KHÔNG chứa số liệu cá nhân. Không chạy trên repo code (public).
 """
 import csv, datetime as dt, io, json, os, re, sys, warnings
 from collections import defaultdict

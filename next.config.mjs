@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'export',
-  basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? '/finance-app',
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? '/App-PersonalBudgetManagement',
   images: { unoptimized: true },
   trailingSlash: true,
   reactStrictMode: true,

@@ -2,7 +2,7 @@
    KHÔNG cache gọi API GitHub (dữ liệu nằm trong IndexedDB, đã mã hoá). */
 const VERSION = 'v1';
 const CACHE = `finance-shell-${VERSION}`;
-const SCOPE = self.registration.scope; // .../finance-app/
+const SCOPE = self.registration.scope; // .../<tên-repo>/
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.add(SCOPE)).then(() => self.skipWaiting()));

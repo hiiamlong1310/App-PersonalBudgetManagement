@@ -1,7 +1,7 @@
 // Kiểm thử đầu-cuối trên trình duyệt thật (Edge) + máy chủ giả lập GitHub. Khởi động lại mock trước khi chạy.
 import { chromium } from 'playwright-core';
 
-const BASE = 'http://localhost:4173/finance-app';
+const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
 const API = 'http://localhost:8787';
 let fails = 0;
 const ok = (c, msg) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${msg}`); if (!c) fails++; };
@@ -96,7 +96,7 @@ await page.waitForSelector('h1:has-text("Hôm nay")');
 ok(true, 'Đúng PIN: mở lại app');
 
 // 6. Sửa & xoá giao dịch
-await page.locator('a[href="/finance-app/nhat-ky/"]:visible').first().click();
+await page.locator('a[href="/App-PersonalBudgetManagement/nhat-ky/"]:visible').first().click();
 await page.getByText('E2E cà phê').first().click();
 await page.getByLabel('Số tiền', { exact: true }).fill('50k');
 await page.getByRole('button', { name: 'Lưu', exact: true }).click();
@@ -113,7 +113,7 @@ ok(!f.includes('E2E xung đột'), 'Xoá giao dịch');
 // 7. Đổi tên danh mục = 1 commit
 const logBefore = (await adminLog()).filter((l) => l.startsWith('COMMIT')).length;
 await page.locator('nav button:has-text("Thêm")').click();
-await page.locator('a[href="/finance-app/huong-dan/"]:visible').click();
+await page.locator('a[href="/App-PersonalBudgetManagement/huong-dan/"]:visible').click();
 const name = page.getByLabel('Tên danh mục Khác', { exact: true });
 await name.fill('Khác (đã đổi)');
 page.once('dialog', (d) => d.accept());

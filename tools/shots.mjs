@@ -1,7 +1,7 @@
 // Chụp màn hình các trang (Edge headless) để kiểm tra giao diện. Cần: serve-out (4173) + mock-github (8787).
 import { chromium } from 'playwright-core';
 
-const BASE = 'http://localhost:4173/finance-app';
+const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
 const TODAY = process.env.TODAY ?? '2026-12-14';
 const sizes = { mobile: { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
 const which = (process.argv[2] ?? 'mobile,desktop').split(',');
@@ -25,13 +25,13 @@ for (const name of which) {
   await page.waitForSelector('h1:has-text("Hôm nay")', { timeout: 15000 });
   await page.waitForTimeout(800);
   for (const p of pages) {
-    const link = page.locator(`a[href="/finance-app${p}"]`).first();
-    const vis = page.locator(`a[href="/finance-app${p}"]:visible`).first();
+    const link = page.locator(`a[href="/App-PersonalBudgetManagement${p}"]`).first();
+    const vis = page.locator(`a[href="/App-PersonalBudgetManagement${p}"]:visible`).first();
     if (p === '/') { /* đang ở trang chủ */ }
     else if (await vis.count()) await vis.click();
     else {
       await page.locator('nav button:has-text("Thêm")').click();
-      await page.locator(`a[href="/finance-app${p}"]:visible`).first().click();
+      await page.locator(`a[href="/App-PersonalBudgetManagement${p}"]:visible`).first().click();
     }
     await page.waitForTimeout(900);
     const file = `shots/${name}${p === '/' ? '-home' : p.replace(/\//g, '-').replace(/-$/, '')}.png`;
