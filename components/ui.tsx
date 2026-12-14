@@ -66,6 +66,28 @@ export function IconBtn({ className = '', children, ...p }: ButtonHTMLAttributes
   );
 }
 
+/** true sau khi trình duyệt rảnh lần đầu (dựng sẵn khung hay dùng để lần mở đầu không bị khựng). */
+function useIdleReady(on: boolean) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!on || ready) return;
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => setReady(true), { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const tm = setTimeout(() => setReady(true), 1500);
+    return () => clearTimeout(tm);
+  }, [on, ready]);
+  return ready;
+}
+
+/** Đang mở khung: tạm dừng nền chuyển động để máy dồn sức cho hiệu ứng của khung. */
+let openModals = 0;
+const markModal = (d: 1 | -1) => {
+  openModals = Math.max(0, openModals + d);
+  document.documentElement.classList.toggle('modal-open', openModals > 0);
+};
+
 /** Giữ phần tử thêm một chút sau khi đóng để chạy hiệu ứng thoát. */
 function usePresence(open: boolean, ms: number) {
   const [mounted, setMounted] = useState(open);
@@ -81,10 +103,16 @@ function usePresence(open: boolean, ms: number) {
   return { mounted, closing };
 }
 
-export function Modal({ open, onClose, title, children, footer, wide }: {
-  open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl';
+/**
+ * Khung nổi (điện thoại: trượt từ dưới lên). Nền khung là trắng đục, không làm mờ phía sau:
+ * làm mờ một khối đang trượt buộc máy vẽ lại vùng mờ ở mọi khung hình → giật trên điện thoại.
+ * `keepMounted`: dựng sẵn lúc rảnh và giữ lại sau khi đóng (ẩn đi) → mở ra chỉ còn chạy hiệu ứng.
+ */
+export function Modal({ open, onClose, title, children, footer, wide, keepMounted }: {
+  open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl'; keepMounted?: boolean;
 }) {
   const { mounted, closing } = usePresence(open, 260);
+  const warm = useIdleReady(!!keepMounted);
   const id = useId();
   useEffect(() => {
     if (!open) return;
@@ -92,15 +120,20 @@ export function Modal({ open, onClose, title, children, footer, wide }: {
     window.addEventListener('keydown', h);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; };
+    markModal(1);
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; markModal(-1); };
   }, [open, onClose]);
-  if (!mounted) return null;
+  const hidden = !mounted;
+  if (hidden && !(keepMounted && warm)) return null;
   return (
-    <div className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 short:p-2 short:pl-[calc(env(safe-area-inset-left)+8px)] short:pr-[calc(env(safe-area-inset-right)+8px)] ${closing ? 'pointer-events-none' : ''}`}>
-      <div className={`absolute inset-0 bg-slate-900/25 backdrop-blur-[3px] ${closing ? 'fade-out' : 'fade-in'}`} onMouseDown={onClose} aria-hidden="true" />
+    <div
+      inert={hidden} aria-hidden={hidden || undefined}
+      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 short:p-2 short:pl-[calc(env(safe-area-inset-left)+8px)] short:pr-[calc(env(safe-area-inset-right)+8px)] ${closing || hidden ? 'pointer-events-none' : ''} ${hidden ? 'invisible' : ''}`}
+    >
+      <div className={`absolute inset-0 bg-slate-900/30 ${hidden ? 'opacity-0' : closing ? 'fade-out' : 'fade-in'}`} onMouseDown={onClose} aria-hidden="true" />
       <div
         role="dialog" aria-modal="true" aria-labelledby={id}
-        className={`glass-strong relative flex max-h-[92dvh] w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] !bg-white/85 sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${closing ? 'sheet-out' : 'sheet-in'}`}
+        className={`sheet-panel relative flex max-h-[92dvh] w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${hidden ? 'translate-y-full sm:translate-y-0' : closing ? 'sheet-out' : 'sheet-in'}`}
       >
         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-900/15 sm:hidden" aria-hidden="true" />
         <header className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-3 sm:pt-4">

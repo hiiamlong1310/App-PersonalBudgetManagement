@@ -146,14 +146,14 @@ ok(true, 'Đúng PIN: mở lại app');
 
 // 6. Sửa & xoá giao dịch
 await page.locator('a[href="/App-PersonalBudgetManagement/nhat-ky/"]:visible').first().click();
-await page.getByText('E2E cà phê').first().click();
+await page.locator('main').getByText('E2E cà phê').first().click();
 await page.getByLabel('Số tiền', { exact: true }).fill('50k');
 await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
 await waitPending(0);
 f = await fileText('transactions/2026-11.csv');
 ok(f.includes('E2E cà phê') && f.includes(',50000,'), 'Sửa giao dịch → 50000');
 page.once('dialog', (d) => d.accept());
-await page.getByText('E2E xung đột').first().click();
+await page.locator('main').getByText('E2E xung đột').first().click();
 await page.getByRole('button', { name: 'Xoá', exact: true }).click();
 await waitPending(0);
 f = await fileText('transactions/2026-11.csv');

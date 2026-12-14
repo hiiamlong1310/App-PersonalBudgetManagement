@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {
-  useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
+  memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type ChangeEvent, type KeyboardEvent, type ReactNode,
 } from 'react';
 import { Check, ChevronLeft, ChevronRight, PencilLine, Plus, Trash2, Undo2, X } from 'lucide-react';
@@ -99,15 +99,25 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
   const noteId = useId();
   const catsId = useId();
 
+  // Khung được giữ sẵn sau khi đóng: làm mới form sau khi hiệu ứng đóng chạy xong, để lúc mở
+  // (khoảnh khắc nhạy nhất) không phải vẽ lại cả form. Các giá trị trùng thì React bỏ qua, không vẽ lại.
+  const empty = <T,>(a: T[]) => (a.length ? [] : a);
   useEffect(() => {
-    if (!open) return;
-    setErr(''); setSaved(null); setTaps([]); setFly([]);
-    if (editing) {
-      setDate(editing.date); setCat(editing.category); setAmountText(show(editing.amount)); setNote(editing.note);
-      setFlow(data.categories.find((c) => c.name === editing.category)?.flow ?? 'out');
-    } else {
-      setDate(today); setCat(''); setAmountText(''); setNote(''); setFlow('out');
+    if (open) {
+      setErr(''); setSaved(null); setTaps(empty); setFly(empty);
+      if (editing) {
+        setDate(editing.date); setCat(editing.category); setAmountText(show(editing.amount)); setNote(editing.note);
+        setFlow(data.categories.find((c) => c.name === editing.category)?.flow ?? 'out');
+      } else {
+        setDate(today); setCat(''); setAmountText(''); setNote(''); setFlow('out');
+      }
+      return;
     }
+    const tm = setTimeout(() => {
+      setErr(''); setSaved(null); setTaps(empty); setFly(empty);
+      setDate(today); setCat(''); setAmountText(''); setNote(''); setFlow('out');
+    }, 320);
+    return () => clearTimeout(tm);
     // Đồng bộ dữ liệu giữa chừng không được xoá form đang nhập.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing, today]);
@@ -131,7 +141,12 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
 
   const amount = parseAmount(amountText);
   const typedWords = amountText !== '' && regroup(amountText) === null;
-  const cats = useMemo(() => data.categories.filter((c) => c.flow === flow), [data.categories, flow]);
+  const byFlow = useMemo(() => ({
+    out: data.categories.filter((c) => c.flow === 'out'),
+    in: data.categories.filter((c) => c.flow === 'in'),
+  }), [data.categories]);
+  const cats = byFlow[flow];
+  const pick = useCallback((name: string) => { setCat(name); setErr(''); }, []);
   const current = data.categories.find((c) => c.name === cat);
   const counts = useMemo(() => {
     const m = new Map<number, number>();
@@ -215,7 +230,7 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
 
   return (
     <Modal
-      open={open} onClose={onClose} wide="xl" title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
+      open={open} onClose={onClose} wide="xl" keepMounted title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
       footer={
         <div className="flex w-full flex-col gap-2">
           {err && <p role="alert" className="fade-in rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700">{err}</p>}
@@ -316,15 +331,18 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
         {/* Danh mục */}
         <section ref={catBox} aria-labelledby={catsId} className="md:col-start-2 md:row-span-2 md:row-start-1">
           <h3 id={catsId} className="mb-2 px-0.5 text-[13.5px] font-semibold text-ink-2">{t('Danh mục')}</h3>
-          <div key={flow} className="stagger grid grid-cols-3 gap-2 min-[360px]:grid-cols-4 sm:grid-cols-6 md:grid-cols-3">
-            {cats.map((c) => <CatTile key={c.order} c={c} on={cat === c.name} onPick={() => { setCat(c.name); setErr(''); }} />)}
-            <Link
-              href="/huong-dan/" onClick={onClose}
-              className="flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-900/15 px-1 text-center text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
-            >
-              <PencilLine size={18} />{t('Sửa danh mục')}
-            </Link>
-          </div>
+          {/* Dựng sẵn cả hai lưới (chi / thu), đổi tab chỉ ẩn/hiện → không phải dựng lại; hiệu ứng lần lượt vẫn chạy lại khi hiện. */}
+          {(['out', 'in'] as const).map((f) => (
+            <div key={f} hidden={flow !== f} className="stagger grid grid-cols-3 gap-2 min-[360px]:grid-cols-4 sm:grid-cols-6 md:grid-cols-3">
+              {byFlow[f].map((c) => <CatTile key={c.order} c={c} on={cat === c.name} onPick={pick} />)}
+              <Link
+                href="/huong-dan/" onClick={onClose}
+                className="flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-900/15 px-1 text-center text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
+              >
+                <PencilLine size={18} />{t('Sửa danh mục')}
+              </Link>
+            </div>
+          ))}
           <p key={cat} className="fade-in mt-2 min-h-[2.6em] px-0.5 text-[12.5px] leading-snug text-faint">{hint}</p>
         </section>
 
@@ -419,11 +437,11 @@ function NoteChip({ n, count, onClick }: { n: Note; count: number; onClick: () =
   );
 }
 
-function CatTile({ c, on, onPick }: { c: Category; on: boolean; onPick: () => void }) {
+const CatTile = memo(function CatTile({ c, on, onPick }: { c: Category; on: boolean; onPick: (name: string) => void }) {
   const fg = onColor(c.color);
   return (
     <button
-      type="button" aria-pressed={on} onClick={onPick}
+      type="button" aria-pressed={on} onClick={() => onPick(c.name)}
       className={`relative flex min-h-[84px] flex-col items-center justify-start gap-1.5 rounded-2xl px-1 pb-2 pt-2.5 text-center transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
       style={on ? { background: mixWhite(c.color, 0.86), boxShadow: `inset 0 0 0 2px ${c.color}, 0 10px 20px -14px ${c.color}` } : undefined}
     >
@@ -441,4 +459,4 @@ function CatTile({ c, on, onPick }: { c: Category; on: boolean; onPick: () => vo
       )}
     </button>
   );
-}
+});
