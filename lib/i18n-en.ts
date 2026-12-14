@@ -528,4 +528,10 @@ export const EN: Record<string, string> = {
   'Chạm 2 lần để xem vì sao': 'Tap twice to see why',
   'Chạm lần nữa để xem vì sao': 'Tap again to see why',
   'Quay lại': 'Back',
+  'Chạm để xem vì sao': 'Tap to see why',
+  'Hạng mục hiển thị': 'Categories shown',
+  'Có thể chi': 'Can spend',
+  'Tất cả': 'All',
+  'Hôm nay chưa có khoản nào có thể chi.': 'Nothing to spend on today.',
+  'Sinh hoạt, Khác…: tính cả kỳ': 'Living, Other…: whole period',
 };

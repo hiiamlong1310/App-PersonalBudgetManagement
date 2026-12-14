@@ -70,6 +70,13 @@ export function buildAdvice(d: TodayReport): Advice[] {
   if (d.specialFund < 0) out.push({ kind: 'special', tone: 'bad', order: ROLE.special, amount: -d.specialFund });
   if (d.overPlan > 0) out.push({ kind: 'over-plan', tone: 'warn', amount: d.overPlan, saving: d.projectedSaving });
 
-  // Đỏ trước vàng; giữ thứ tự danh mục trong cùng một mức
-  return out.map((a, i) => ({ a, i })).sort((x, y) => (x.a.tone === y.a.tone ? x.i - y.i : x.a.tone === 'bad' ? -1 : 1)).map((x) => x.a);
+  // Khoản đã vượt/hết quỹ lên trước, nhiều tiền vượt nhất đứng đầu; sau đó đỏ trước vàng; còn lại giữ thứ tự danh mục
+  const OVER: AdviceKind[] = ['over-today', 'over-period', 'off-plan', 'special', 'over-plan', 'empty'];
+  const over = (a: Advice) => (OVER.includes(a.kind) ? a.amount ?? 0 : -1);
+  return out.map((a, i) => ({ a, i })).sort((x, y) => {
+    const d = over(y.a) - over(x.a);
+    if (d) return d;
+    if (x.a.tone !== y.a.tone) return x.a.tone === 'bad' ? -1 : 1;
+    return x.i - y.i;
+  }).map((x) => x.a);
 }

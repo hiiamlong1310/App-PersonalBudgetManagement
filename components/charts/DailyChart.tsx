@@ -1,5 +1,5 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
 import { COLORS } from '@/lib/domain/categories';
 import type { DailyPoint } from '@/lib/domain/daily';
@@ -33,8 +33,26 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
   title: string; extra?: ReactNode; heading?: 'h2' | 'h3';
 }) {
   const week = range === '7';
-  const shown = week ? lastWeek(points) : points;
+  // 7 ngày: vẽ cả kỳ nhưng chỉ thấy 7 cột, cuộn ngang để xem thêm; mở sẵn ở 7 ngày gần nhất
+  const win = Math.min(7, points.length);
+  const endIdx = Math.max(0, points.indexOf(lastWeek(points).at(-1)!));
+  const shown = points;
   const hasPace = shown.some((d) => d.pace !== undefined);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [cw, setCw] = useState(0);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!week || !el) return;
+    const ro = new ResizeObserver(() => setCw(el.clientWidth));
+    ro.observe(el);
+    setCw(el.clientWidth);
+    return () => ro.disconnect();
+  }, [week]);
+  const AXW = 48; // trục % bên phải (44) + lề trái (4)
+  const colW = cw > 0 ? (cw - 4) / win : 0; // đúng 7 cột lấp đầy khung nhìn
+  useLayoutEffect(() => {
+    if (week && cw > 0 && boxRef.current) boxRef.current.scrollLeft = Math.max(0, (endIdx - win + 1) * colW);
+  }, [week, cw, colW, endIdx, win]);
 
   const data = shown.map((d) => ({
     d: week ? `${t(WD[d.weekday])}|${fmtDM(d.date)}` : d.date.slice(8),
@@ -61,23 +79,10 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
     );
   };
 
-  return (
-    <div className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <H className="chart-title text-[15px]">{title}</H>
-        <div className="flex flex-wrap gap-1.5">
-          <Seg label={t('Khoảng ngày')} value={range} onChange={onRange} options={[{ id: '7', label: t('7 ngày') }, { id: 'all', label: t('Cả kỳ') }]} />
-          {extra}
-        </div>
-      </div>
-      {last && (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
-          <span>{t('Đã dùng')} <b className={`amt font-display text-[15px] ${ahead || (last.cum ?? 0) > 1 ? 'amt-out' : 'text-ink'}`}>{Math.round((last.cum ?? 0) * 100)}%</b></span>
-          {last.pace !== undefined && <span>{t('Nhịp đều')} <b className="amt font-display text-[15px] text-ink">{Math.round(last.pace * 100)}%</b></span>}
-        </div>
-      )}
-      <ChartBox height={week ? 250 : 270}>
-        <ComposedChart data={data} margin={{ top: week ? 18 : 8, right: 0, left: week ? 4 : -8, bottom: 0 }}>
+  const chart = (w?: number, h?: number) => {
+    const size = w && h ? [w, h] : null;
+    return (
+      <ComposedChart data={data} {...(size ? { width: size[0], height: size[1] } : {})} margin={{ top: week ? 18 : 8, right: 0, left: week ? 4 : -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           {week
             ? <XAxis dataKey="d" interval={0} tick={WeekTick} tickLine={false} axisLine={false} height={34} />
@@ -100,7 +105,36 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
           {hasPace && <Line yAxisId="r" dataKey="pace" name="pace" stroke="#94a3b8" strokeDasharray="3 3" dot={false} strokeWidth={1.5} {...A} />}
           <Line yAxisId="r" dataKey="cum" name="cum" stroke="#0f172a" strokeWidth={2.25} dot={week ? { r: 2.5, fill: '#0f172a' } : false} connectNulls={false} {...A} animationDuration={1100} />
         </ComposedChart>
-      </ChartBox>
+    );
+  };
+
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <H className="chart-title text-[15px]">{title}</H>
+        <div className="flex flex-wrap gap-1.5">
+          <Seg label={t('Khoảng ngày')} value={range} onChange={onRange} options={[{ id: '7', label: t('7 ngày') }, { id: 'all', label: t('Cả kỳ') }]} />
+          {extra}
+        </div>
+      </div>
+      {last && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+          <span>{t('Đã dùng')} <b className={`amt font-display text-[15px] ${ahead || (last.cum ?? 0) > 1 ? 'amt-out' : 'text-ink'}`}>{Math.round((last.cum ?? 0) * 100)}%</b></span>
+          {last.pace !== undefined && <span>{t('Nhịp đều')} <b className="amt font-display text-[15px] text-ink">{Math.round(last.pace * 100)}%</b></span>}
+        </div>
+      )}
+      {week ? (
+        <div ref={boxRef} data-week-scroll className="scroll-thin mt-2 overflow-x-auto overscroll-x-contain">
+          {cw > 0 && (
+            <div style={{ width: Math.max(cw, colW * points.length + AXW), height: 250 }}>
+              {chart(Math.max(cw, colW * points.length + AXW), 250)}
+            </div>
+          )}
+          {cw === 0 && <div style={{ height: 250 }} />}
+        </div>
+      ) : (
+        <ChartBox height={270}>{chart()}</ChartBox>
+      )}
       <Legend items={[
         ...used.map((o) => ({ label: shortCat(model.name(o)), color: model.color(o) })),
         { label: '% luỹ kế', line: 'solid' as const, color: '#0f172a' },

@@ -39,7 +39,7 @@ describe('cảnh báo chi tiêu', () => {
     expect(a[0].gap).toBeCloseTo(0.25);
   });
 
-  it('vượt mức, hết quỹ, ngoài lịch: đỏ, đứng trước cảnh báo vàng', () => {
+  it('khoản vượt xếp theo số tiền vượt giảm dần, đứng trước cảnh báo vàng', () => {
     const a = buildAdvice(report([
       row({ order: 1, name: 'Ăn uống', Dt: 130, Er: 170 }),                         // nhanh (vàng)
       row({ order: 3, name: 'Xe', I: 30, J: -20 }),                                   // vượt mức hôm nay 20
@@ -47,7 +47,7 @@ describe('cảnh báo chi tiêu', () => {
       row({ order: 5, name: 'Bạn bè', kind: 'ban_be', H: 0, I: 15, J: -15 }),          // chi ngoài lịch 15
     ]));
     expect(a.map((x) => [x.kind, x.tone, x.amount ?? null])).toEqual([
-      ['over-today', 'bad', 20], ['over-period', 'bad', 50], ['off-plan', 'bad', 15], ['fast', 'warn', null],
+      ['over-period', 'bad', 50], ['over-today', 'bad', 20], ['off-plan', 'bad', 15], ['fast', 'warn', null],
     ]);
   });
 
@@ -56,9 +56,9 @@ describe('cảnh báo chi tiêu', () => {
       [row({ order: 2, name: 'Hẹn hò', kind: 'hen_ho', F: 0, G: 0, H: 0, J: 0, Dt: 0, Er: 300 })],
       { specialFund: -40, overPlan: 70, projectedSaving: 930 },
     ));
-    expect(a.map((x) => x.kind)).toEqual(['special', 'unscheduled', 'over-plan']);
-    expect(a[1].amount).toBe(300);
-    expect(a[2]).toMatchObject({ amount: 70, saving: 930 });
+    expect(a.map((x) => x.kind)).toEqual(['over-plan', 'special', 'unscheduled']);
+    expect(a[2].amount).toBe(300);
+    expect(a[0]).toMatchObject({ amount: 70, saving: 930 });
   });
 
   it('ngày đầu kỳ: chưa đủ dữ liệu để nói nhanh hay chậm', () => {

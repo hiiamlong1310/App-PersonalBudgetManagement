@@ -274,10 +274,20 @@ ok(await page.getByRole('radio', { name: '7 ngày' }).getAttribute('aria-checked
 const pareto = await page.getByRole('heading', { name: 'Chi theo ngày' }).boundingBox();
 ok(pareto && pareto.y < 220, `Báo cáo: biểu đồ chi theo ngày ở trên cùng (y=${pareto && Math.round(pareto.y)})`);
 const ticks = () => page.locator('main .recharts-xAxis .recharts-cartesian-axis-tick').count();
-ok(await ticks() === 7, `Báo cáo: chế độ 7 ngày có 7 nhãn ngày (${await ticks()})`);
+const scrollBox = page.locator('main [data-week-scroll]').first();
+const visibleTicks = () => scrollBox.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return [...el.querySelectorAll('svg tspan')].filter((t) => { if (!/^\d\d\/\d\d$/.test(t.textContent ?? '')) return false; const b = t.getBoundingClientRect(), c = (b.left + b.right) / 2; return c > r.left && c < r.right; }).length;
+});
+const sc = await scrollBox.evaluate((el) => ({ w: el.scrollWidth, c: el.clientWidth, l: el.scrollLeft }));
+const vt = await visibleTicks();
+ok(vt === 7 && sc.w > sc.c + 50 && sc.l > 0, `Báo cáo: 7 ngày thấy ${vt} nhãn, cuộn ngang được (l=${sc.l}, rộng ${sc.w}/${sc.c}), mở sẵn ở ngày mới nhất`);
+await scrollBox.evaluate((el) => { el.scrollLeft = 0; });
+await page.waitForTimeout(200);
+ok(await visibleTicks() === 7, 'Báo cáo: cuộn về đầu kỳ vẫn thấy 7 ngày');
 await page.getByRole('radio', { name: 'Cả kỳ' }).click();
 await page.waitForTimeout(400);
-ok(await ticks() > 7, `Báo cáo: bấm “Cả kỳ” → cả kỳ (${await ticks()} nhãn)`);
+ok(await scrollBox.count() === 0 && await ticks() > 7, `Báo cáo: bấm “Cả kỳ” → cả kỳ, không cuộn (${await ticks()} nhãn)`);
 await page.getByRole('radio', { name: '7 ngày' }).click();
 ok(await page.getByRole('heading', { name: 'Chi theo danh mục' }).isVisible(), 'Báo cáo: chi theo danh mục / ngân sách hiện ngay dưới');
 const kpi = page.getByRole('button', { name: 'Các con số chính' });
@@ -317,19 +327,41 @@ if (await advToggle.count()) {
 const advName = (await adv.first().innerText()).split(':')[0].trim();
 const advBtn = adv.first().locator('button').first();
 await advBtn.click();
-ok(await page.getByText('Chạm lần nữa để xem vì sao').isVisible() && await page.locator('[role=dialog]:visible').count() === 0, 'Cảnh báo: chạm 1 lần → chỉ nhắc chạm lần nữa');
-await advBtn.click();
 const why = page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày"))');
 await why.waitFor();
 await page.waitForTimeout(700);
 const whyTicks = await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count();
 const whyBars = await why.locator('.recharts-bar').count();
-ok((await why.innerText()).includes(advName) && whyTicks === 7 && whyBars === 1, `Cảnh báo: chạm lần 2 → vì sao "${advName}" + biểu đồ 7 ngày chỉ 1 danh mục (${whyTicks} ngày, ${whyBars} loại cột)`);
+ok((await why.innerText()).includes(advName) && whyBars === 1, `Cảnh báo: chạm 1 lần → vì sao "${advName}" + biểu đồ chỉ 1 danh mục (${whyTicks} nhãn, ${whyBars} loại cột)`);
+// Xem các khoản chi rồi quay lại: mở lại đúng báo cáo vì sao
+await why.getByRole('link', { name: 'Xem các khoản chi' }).click();
+await page.waitForSelector('h1:has-text("Nhật ký")');
+await page.getByRole('link', { name: 'Quay lại' }).click();
+await page.waitForSelector('h1:has-text("Hôm nay")');
+await page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày")):visible').waitFor({ timeout: 4000 });
+ok((await page.locator('[role=dialog]:visible').innerText()).includes(advName), 'Quay lại từ Nhật ký: báo cáo vì sao mở lại đúng cảnh báo cũ');
 await why.getByRole('radio', { name: 'Cả kỳ' }).click();
 await page.waitForTimeout(400);
-ok(await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count() > 7, 'Chi tiết cảnh báo: xem được cả kỳ');
+ok(await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count() > 7 && await why.locator('[data-week-scroll]').count() === 0, 'Chi tiết cảnh báo: xem được cả kỳ');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
+ok(await page.evaluate(() => sessionStorage.getItem('today.why')) === null, 'Đóng báo cáo vì sao: quên trạng thái, lần sau vào Hôm nay không tự mở');
+
+// Chuyển ngày bằng nút ‹ ›; biểu đồ Theo danh mục: Có thể chi / Tất cả
+const dateLine = () => page.locator('main section:has-text("Còn được chi hôm nay") span.truncate').first().innerText();
+const d0 = await dateLine();
+await page.getByRole('button', { name: 'Ngày trước' }).click();
+const d1 = await dateLine();
+await page.getByRole('button', { name: 'Ngày sau' }).click();
+ok(d1 !== d0 && await dateLine() === d0, `Hôm nay: nút ‹ › đổi ngày (${d0} → ${d1} → ${d0})`);
+const catCard = page.locator('main section:has(h2:has-text("Theo danh mục"))');
+ok(await catCard.getByRole('radio', { name: 'Có thể chi' }).getAttribute('aria-checked') === 'true', 'Theo danh mục: mặc định "Có thể chi"');
+const nCan = await catCard.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count();
+await catCard.getByRole('radio', { name: 'Tất cả' }).click();
+await page.waitForTimeout(500);
+const nAll = await catCard.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count();
+ok(nAll === 6 && nCan <= nAll, `Theo danh mục: "Có thể chi" ${nCan} mục → "Tất cả" ${nAll} mục`);
+await catCard.getByRole('radio', { name: 'Có thể chi' }).click();
 
 // Ngân sách có Lịch: đường dẫn cũ /lich/ mở thẳng phần Lịch; đánh dấu ngày → số lần · mức mỗi lần cập nhật
 await page.goto(`${BASE}/lich/?today=2026-12-14`);
@@ -366,8 +398,10 @@ await waitPending(0);
 ok(/^6,Ăn uống,.*,anytime\r?$/m.test(await fileText('categories.csv')), 'Hướng dẫn: đổi Lần chi tới → lưu cột spend trong categories.csv');
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
-const anyBox = page.locator('main div:has(> div:text-is("Chi bất cứ lúc nào · còn trong kỳ"))');
-ok((await anyBox.innerText()).includes('Ăn uống'), 'Hôm nay: Ăn uống chuyển sang phần "Chi bất cứ lúc nào"');
+await page.getByRole('radio', { name: 'Tất cả' }).click();
+await page.waitForTimeout(500);
+const anyBox = page.locator('main section:has(h2:has-text("Theo danh mục"))');
+ok((await anyBox.innerText()).includes('tính cả kỳ'), 'Hôm nay: Ăn uống đổi sang "bất cứ lúc nào" → vẽ trong biểu đồ, chú thích "tính cả kỳ"');
 await page.goto(`${BASE}/huong-dan/?today=2026-12-14`);
 await page.waitForSelector('h1');
 await page.locator('li:has(select[aria-label="Lần chi tới Ăn uống"]) button[aria-expanded]').click();

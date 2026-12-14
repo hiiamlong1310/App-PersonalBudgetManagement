@@ -12,10 +12,15 @@ const clip = (s: string, n = 9) => (s.length > n ? `${s.slice(0, n - 1)}…` : s
  * Dưới tên danh mục là số còn được chi (đỏ khi đã vượt, "—" khi hôm nay không có lịch).
  */
 export function TodayBars({ rows }: { rows: TodayRow[] }) {
-  const data = rows.map((r) => ({
-    name: shortCat(r.name), allowed: Math.round(r.H), spent: r.I, color: r.color,
-    left: Math.round(r.J), idle: r.H === 0 && r.I === 0,
-  }));
+  // Khoản chi bất cứ lúc nào: khung = ngân sách còn lại của cả kỳ (đầu ngày), số dưới tên = còn trong kỳ
+  const data = rows.map((r) => {
+    const any = r.kind === 'anytime';
+    return {
+      name: shortCat(r.name), allowed: any ? Math.max(0, Math.round(r.Er)) : Math.round(r.H), spent: r.I, color: r.color,
+      left: any ? Math.round(r.Er - r.I) : Math.round(r.J), idle: any ? r.C === 0 : r.H === 0 && r.I === 0,
+    };
+  });
+  const hasAny = rows.some((r) => r.kind === 'anytime');
   const Tick = (p: { x?: number | string; y?: number | string; index?: number; payload?: { value?: unknown; index?: number } }) => {
     const i = p.payload?.index ?? p.index ?? data.findIndex((d) => d.name === p.payload?.value);
     const d = data[i];
@@ -45,7 +50,7 @@ export function TodayBars({ rows }: { rows: TodayRow[] }) {
           </Bar>
         </BarChart>
       </ChartBox>
-      <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi', color: 'var(--color-brand-500)' }, { label: 'Số dưới tên: còn được chi' }]} />
+      <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi', color: 'var(--color-brand-500)' }, { label: 'Số dưới tên: còn được chi' }, ...(hasAny ? [{ label: 'Sinh hoạt, Khác…: tính cả kỳ' }] : [])]} />
     </>
   );
 }

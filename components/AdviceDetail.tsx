@@ -21,7 +21,7 @@ const pct = (x: number) => Math.round(x * 100);
  * Vì sao có cảnh báo: câu giải thích bằng số + biểu đồ chi theo ngày chỉ của danh mục bị cảnh báo
  * (cảnh báo chung "chi vượt kế hoạch" thì xem cả chi linh động).
  */
-export function AdviceDetail({ advice, report: d, onClose }: { advice: Advice | null; report: TodayReport; onClose: () => void }) {
+export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: Advice | null; report: TodayReport; onClose: () => void; onLeave: () => void }) {
   const { model } = useApp();
   const [range, setRange] = useState<Range>('7');
   // Giữ nội dung trong lúc khung đang trượt xuống
@@ -99,12 +99,12 @@ export function AdviceDetail({ advice, report: d, onClose }: { advice: Advice | 
 
       <div className="mt-4 flex flex-wrap gap-2 pb-1">
         {name && (
-          <Link href={`/nhat-ky/?c=${encodeURIComponent(name)}`} onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
+          <Link href={`/nhat-ky/?c=${encodeURIComponent(name)}`} onClick={onLeave} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
             <ReceiptText size={16} aria-hidden="true" />{t('Xem các khoản chi')}
           </Link>
         )}
         {(a.kind === 'unscheduled' || a.kind === 'off-plan') && (
-          <Link href="/ngan-sach/#lich" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
+          <Link href="/ngan-sach/#lich" onClick={onLeave} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
             <CalendarDays size={16} aria-hidden="true" />{t('Mở lịch')}
           </Link>
         )}
