@@ -194,6 +194,12 @@ export class SyncEngine {
     });
   }
 
+  /** Đọc/ghi thẳng 1 file ngoài bộ dữ liệu (vd. push.json). Cần có mạng; ném ConflictError nếu sha đã cũ. */
+  getRaw(path: string) { return this.serial(() => this.backend.getFile(path)); }
+  putRaw(path: string, text: string, sha: string | undefined, message: string) {
+    return this.serial(() => this.backend.putFile(path, text, sha, message));
+  }
+
   async reset() { this.pending = []; this.server = { files: {}, shas: {} }; this.serverVer++; await this.persist.clear(); this.emit({ loaded: false }); }
   /** Chỉ dùng để xuất dữ liệu: bản hiển thị (đã gồm thao tác chưa gửi). */
   get snapshotFiles() { return this.state.files; }

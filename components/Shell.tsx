@@ -1,12 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  BookOpen, ChartPie, ChevronLeft, LayoutGrid, Plus, Settings, Sun, TrendingUp, Wallet,
+  Bell, BookOpen, ChartPie, ChevronLeft, LayoutGrid, Plus, Settings, Sun, TrendingUp, Wallet,
 } from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
+import { noticeCount } from '@/lib/domain/notice';
 import { periodLabel, periodOf } from '@/lib/domain/period';
+import { buildToday } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { MoneyFxProvider } from './MoneyFx';
@@ -23,6 +25,7 @@ interface NavDef { href: string; label: string; icon: IconType; group: string; t
 const NAV: NavDef[] = [
   { href: '/', label: 'Hôm nay', icon: Sun, group: 'Hằng ngày', tint: 'from-amber-100 to-orange-200 text-orange-800' },
   { href: '/bao-cao/', label: 'Báo cáo', icon: ChartPie, group: 'Hằng ngày', tint: 'from-sky-100 to-blue-200 text-blue-800' },
+  { href: '/thong-bao/', label: 'Thông báo', icon: Bell, group: 'Hằng ngày', tint: 'from-rose-100 to-pink-200 text-rose-800' },
   { href: '/ngan-sach/', label: 'Ngân sách', icon: Wallet, group: 'Kế hoạch', tint: 'from-violet-100 to-indigo-200 text-indigo-800' },
   { href: '/tong-hop/', label: 'Tổng hợp năm', icon: TrendingUp, group: 'Kế hoạch', tint: 'from-brand2-100 to-brand-200 text-brand2-800' },
   { href: '/huong-dan/', label: 'Hướng dẫn', icon: BookOpen, group: 'Khác', tint: 'from-lime-100 to-green-200 text-green-800' },
@@ -32,9 +35,12 @@ const NAV: NavDef[] = [
 const SUB: { href: string; label: string; parent: string }[] = [
   { href: '/nhat-ky/', label: 'Nhật ký', parent: '/' },
 ];
-const DOCK = ['/', '/bao-cao/', '/ngan-sach/'];
+const DOCK = ['/', '/bao-cao/', '/thong-bao/', '/ngan-sach/'];
+const NOTICE = '/thong-bao/';
 const MORE = NAV.filter((n) => !DOCK.includes(n.href));
 const GROUPS = [...new Set(NAV.map((n) => n.group))];
+/** Đường dẫn `path` có thuộc mục `h` không ('/' chỉ khớp đúng trang chủ). */
+const onPath = (path: string, h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
 
 function Logo({ size = 36 }: { size?: number }) {
   return (
@@ -50,21 +56,45 @@ function Logo({ size = 36 }: { size?: number }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? '/';
-  const { today } = useApp();
+  const { today, model } = useApp();
   const [quick, setQuick] = useState<{ open: boolean; tx: Tx | null }>({ open: false, tx: null });
   const [more, setMore] = useState(false);
   const open = useCallback((tx?: Tx) => setQuick({ open: true, tx: tx ?? null }), []);
   const closeQuick = useCallback(() => setQuick((q) => ({ ...q, open: false })), []);
   const closeMore = useCallback(() => setMore(false), []);
   const ctx = useMemo(() => ({ open }), [open]);
-  const is = (h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
+  const is = (h: string) => onPath(path, h);
   const sub = SUB.find((n) => is(n.href));
-  /** Mục điều hướng đang sáng: trang hiện tại, hoặc trang cha khi đang ở trang con. */
-  const lit = (h: string) => is(h) || sub?.parent === h;
+  // Trang con (Nhật ký) mở từ đâu thì "Quay lại" về đó (Hôm nay hoặc Thông báo); mở thẳng thì về trang cha
+  const [from, setFrom] = useState<string | null>(null);
+  useEffect(() => {
+    if (!SUB.some((n) => onPath(path, n.href))) setFrom(NAV.find((n) => onPath(path, n.href))?.href ?? null);
+  }, [path]);
+  const back = sub ? (from ?? sub.parent) : null;
+  /** Mục điều hướng đang sáng: trang hiện tại, hoặc trang đã mở trang con. */
+  const lit = (h: string) => is(h) || back === h;
   const current = sub ?? NAV.find((n) => is(n.href));
-  const moreActive = MORE.some((m) => is(m.href));
-  const dockIdx = lit('/') ? 0 : is('/bao-cao/') ? 1 : is('/ngan-sach/') ? 3 : moreActive ? 4 : -1;
+  const moreActive = MORE.some((m) => lit(m.href));
+  const dockIdx = lit('/') ? 0 : lit('/bao-cao/') ? 1 : lit(NOTICE) ? 2 : lit('/ngan-sach/') ? 3 : moreActive ? 4 : -1;
+  // Số trên biểu tượng Thông báo: cảnh báo hôm nay + sự kiện hôm nay
+  const notices = useMemo(() => noticeCount(model, buildToday(model, today)), [model, today]);
   const period = t(periodLabel(periodOf(today)));
+
+  // Ô sáng ở thanh dưới: các ô rộng theo độ dài nhãn nên đo vị trí ô đang chọn
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockInd, setDockInd] = useState<{ x: number; w: number; ready: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const bar = dockRef.current;
+    if (!bar) return;
+    const place = () => {
+      const el = bar.querySelector<HTMLElement>('[data-dock-on="true"]');
+      setDockInd((prev) => (el ? { x: el.offsetLeft, w: el.offsetWidth, ready: prev !== null } : null));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [dockIdx]);
 
   // Thanh chỉ báo trượt theo mục đang chọn ở thanh bên
   const navRef = useRef<HTMLElement>(null);
@@ -110,12 +140,14 @@ export function Shell({ children }: { children: ReactNode }) {
                     return (
                       <Link
                         key={n.href} href={n.href} aria-current={is(n.href) ? 'page' : undefined} data-on={on} title={t(n.label)}
+                        aria-label={n.href === NOTICE && notices > 0 ? t('{label}, {n} mục mới', { label: t(n.label), n: notices }) : undefined}
                         className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
                       >
                         <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] transition-all duration-300 ${on ? `bg-gradient-to-br ${n.tint} shadow-[0_4px_10px_-5px_rgba(15,23,42,.35)]` : 'text-faint'}`}>
                           <I size={16} strokeWidth={2.2} />
                         </span>
                         <span className="short:sr-only">{t(n.label)}</span>
+                        {n.href === NOTICE && notices > 0 && <Badge n={notices} rail />}
                       </Link>
                     );
                   })}
@@ -129,7 +161,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <header className="glass-strong sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 pt-[env(safe-area-inset-top)] desk:hidden">
             <div className="flex min-w-0 items-center gap-2.5">
               {sub ? (
-                <Link href={sub.parent} aria-label={t('Quay lại')} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-white/60 active:scale-90">
+                <Link href={back ?? sub.parent} aria-label={t('Quay lại')} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-white/60 active:scale-90">
                   <ChevronLeft size={24} strokeWidth={2.4} />
                 </Link>
               ) : <Logo size={30} />}
@@ -145,31 +177,29 @@ export function Shell({ children }: { children: ReactNode }) {
             <div key={path} className="page">{children}</div>
           </main>
 
-          {/* ── Thanh dưới nổi (điện thoại) ── */}
-          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 desk:hidden">
-            <div className="glass-strong relative grid h-[66px] grid-cols-5 items-center rounded-[26px] px-1">
-              {dockIdx >= 0 && (
+          {/* ── Thanh dưới nổi (điện thoại) + nút nhập nhanh tách riêng bên phải ── */}
+          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 flex items-center gap-2 desk:hidden">
+            <div ref={dockRef} className="glass-strong relative flex h-[66px] min-w-0 flex-1 items-stretch rounded-[26px] px-1">
+              {dockInd && (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-[7px] left-1 top-[7px] rounded-[20px] bg-brand-500/[.12] ring-1 ring-brand-600/10 transition-transform duration-500 ease-[cubic-bezier(.34,1.3,.64,1)]"
-                  style={{ width: 'calc((100% - 8px) / 5)', transform: `translateX(${dockIdx * 100}%)` }}
+                  className={`absolute bottom-[7px] left-0 top-[7px] rounded-[20px] bg-brand-500/[.12] ring-1 ring-brand-600/10 ${dockInd.ready ? 'transition-[transform,width] duration-500 ease-[cubic-bezier(.34,1.3,.64,1)]' : ''}`}
+                  style={{ width: dockInd.w, transform: `translateX(${dockInd.x}px)` }}
                 />
               )}
-              <DockItem n={NAV[0]} active={dockIdx === 0} />
-              <DockItem n={NAV[1]} active={dockIdx === 1} />
-              <div className="relative flex justify-center">
-                <button
-                  onClick={() => open()} aria-label={t('Nhập giao dịch')}
-                  className="-mt-9 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-br from-brand-200 via-brand-300 to-brand2-300 text-brand-900 shadow-[0_12px_26px_-8px_var(--glow),inset_0_1px_0_rgba(255,255,255,.6)] ring-[5px] ring-white/85 transition duration-200 active:scale-90"
-                >
-                  <Plus size={28} strokeWidth={2.6} />
-                </button>
-              </div>
-              <DockItem n={NAV[2]} active={dockIdx === 3} />
-              <button onClick={() => setMore(true)} className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-300 ${dockIdx === 4 ? 'text-brand-800' : 'text-faint'}`}>
+              {[0, 1, 2, 3].map((i) => (
+                <DockItem key={NAV[i].href} n={NAV[i]} active={dockIdx === i} current={is(NAV[i].href)} badge={NAV[i].href === NOTICE ? notices : 0} />
+              ))}
+              <button onClick={() => setMore(true)} data-dock-on={dockIdx === 4} className={`relative flex h-full min-w-0 flex-auto flex-col items-center justify-center gap-1 px-1 text-[10.5px] font-semibold transition-colors duration-300 ${dockIdx === 4 ? 'text-brand-800' : 'text-faint'}`}>
                 <LayoutGrid size={22} strokeWidth={dockIdx === 4 ? 2.4 : 2} className={`transition-transform duration-300 ${dockIdx === 4 ? 'scale-110' : ''}`} />{t('Thêm')}
               </button>
             </div>
+            <button
+              onClick={() => open()} aria-label={t('Nhập giao dịch')} data-quick-fab=""
+              className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 via-brand-300 to-brand2-300 text-brand-900 shadow-[0_14px_28px_-8px_var(--glow),0_4px_10px_-4px_rgba(15,23,42,.25),inset_0_1px_0_rgba(255,255,255,.6)] ring-4 ring-white/85 transition duration-200 active:scale-90"
+            >
+              <Plus size={28} strokeWidth={2.6} />
+            </button>
           </nav>
 
           <Modal open={more} onClose={closeMore} title={t('Thêm')}>
@@ -199,12 +229,32 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function DockItem({ n, active }: { n: NavDef; active: boolean }) {
+/** `active` = ô đang sáng (kể cả khi đang ở trang con mở từ đây); `current` = đúng trang đang xem. */
+function DockItem({ n, active, current, badge = 0 }: { n: NavDef; active: boolean; current: boolean; badge?: number }) {
   const I = n.icon;
   return (
-    <Link href={n.href} aria-current={active ? 'page' : undefined} className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-300 ${active ? 'text-brand-800' : 'text-faint'}`}>
-      <I size={22} strokeWidth={active ? 2.4 : 2} className={`transition-transform duration-300 ${active ? 'scale-110' : ''}`} />
+    <Link
+      href={n.href} aria-current={current ? 'page' : undefined} data-dock-on={active}
+      aria-label={badge > 0 ? t('{label}, {n} mục mới', { label: t(n.label), n: badge }) : undefined}
+      className={`relative flex h-full min-w-0 flex-auto flex-col items-center justify-center gap-1 whitespace-nowrap px-1 text-[10.5px] font-semibold tracking-[-0.02em] transition-colors duration-300 ${active ? 'text-brand-800' : 'text-faint'}`}
+    >
+      <span className="relative">
+        <I size={22} strokeWidth={active ? 2.4 : 2} className={`transition-transform duration-300 ${active ? 'scale-110' : ''}`} />
+        {badge > 0 && <Badge n={badge} />}
+      </span>
       {t(n.label)}
     </Link>
+  );
+}
+
+/** Số đỏ nhỏ trên biểu tượng (thanh dưới) hoặc bên phải nhãn (thanh bên). */
+function Badge({ n, rail }: { n: number; rail?: boolean }) {
+  return (
+    <span
+      aria-hidden="true" data-badge={n}
+      className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10.5px] font-bold leading-none text-white ring-2 ring-white ${rail ? 'ml-auto short:absolute short:right-1 short:top-1 short:ml-0' : 'absolute -right-2.5 -top-1.5'}`}
+    >
+      {n > 9 ? '9+' : n}
+    </span>
   );
 }

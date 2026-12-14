@@ -1,28 +1,23 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
+import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
-import { BellRing, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Coins, Flame, PiggyBank, Search, Sparkles, Target } from 'lucide-react';
-import { AdviceDetail } from '@/components/AdviceDetail';
-import { AdviceList, adviceKey } from '@/components/AdviceList';
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Coins, Flame, PiggyBank, Search, Sparkles, Target } from 'lucide-react';
 import { TodayBars } from '@/components/charts/TodayBars';
 import { Card, Fold, Money, PageTitle, Pill, Seg, Stat } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
 import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
-import { buildAdvice, type Advice } from '@/lib/domain/advice';
 import { mixWhite } from '@/lib/domain/colorScale';
 import { buildToday, type TodayRow, type TodayStatus } from '@/lib/domain/today';
 import { fmt } from '@/lib/format';
-import { pick, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
 const RED: TodayStatus[] = ['Vượt mức hôm nay', 'Ngoài kế hoạch', 'Hết quỹ, tạm dừng', 'Vượt quỹ'];
 const YELLOW: TodayStatus[] = ['Chưa lên lịch', 'Không có ngân sách'];
 const statusTone = (s: TodayStatus) => (RED.includes(s) ? 'bad' : YELLOW.includes(s) ? 'warn' : undefined);
 const nextLabel = (n: TodayRow['next']) => (/^\d{4}-/.test(n) ? fmtDM(n) : t(n));
-const WHY_KEY = 'today.why';
-const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function TodayPage() {
   const { model, today } = useApp();
@@ -30,32 +25,7 @@ export default function TodayPage() {
   const phone = usePhone();
   const D = picked || today;
   const d = useMemo(() => buildToday(model, D), [model, D]);
-  const advice = useMemo(() => buildAdvice(d), [d]);
-  const [why, setWhy] = useState<Advice | null>(null);
   const [show, setShow] = useState<'can' | 'all'>('can');
-  // Quay lại từ Nhật ký/Lịch (hoặc vuốt back): mở lại đúng báo cáo "vì sao" đang xem
-  const pending = useRef<string | null>(null);
-  useEffect(() => {
-    try {
-      const v = JSON.parse(sessionStorage.getItem(WHY_KEY) ?? 'null') as { key: string; picked: string } | null;
-      if (v) { pending.current = v.key; if (v.picked) setPicked(v.picked); }
-    } catch { /* không có sessionStorage: bỏ qua */ }
-  }, []);
-  useEffect(() => {
-    if (!pending.current) return;
-    const a = advice.find((x) => adviceKey(x) === pending.current);
-    pending.current = null;
-    if (a) setWhy(a);
-  }, [advice]);
-  const openWhy = useCallback((a: Advice) => {
-    setWhy(a);
-    try { sessionStorage.setItem(WHY_KEY, JSON.stringify({ key: adviceKey(a), picked })); } catch { /* bỏ qua */ }
-  }, [picked]);
-  const leaveWhy = useCallback(() => setWhy(null), []);
-  const closeWhy = useCallback(() => {
-    setWhy(null);
-    try { sessionStorage.removeItem(WHY_KEY); } catch { /* bỏ qua */ }
-  }, []);
   // Chuyển ngày: nút ‹ › hoặc vuốt ngang trên thẻ chính
   const go = (n: number) => { const x = addDays(D, n); setPicked(x === today ? '' : x); };
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -148,7 +118,6 @@ export default function TodayPage() {
               <span>{t('Đã chi')} <b className="font-display text-[15px]"><Money v={d.spent} tone="out" zero="0" /></b></span>
             </div>
           </section>
-          <AdviceList items={advice} onOpen={openWhy} />
         </div>
 
         <Card
@@ -158,7 +127,6 @@ export default function TodayPage() {
           {barRows.length > 0 ? <TodayBars rows={barRows} /> : <p className="py-10 text-center text-[14px] text-faint">{t('Hôm nay chưa có khoản nào có thể chi.')}</p>}
         </Card>
       </div>
-      <AdviceDetail advice={why} report={d} onClose={closeWhy} onLeave={leaveWhy} />
 
       <div className="space-y-3">
         <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>
@@ -228,25 +196,6 @@ export default function TodayPage() {
                 { key: 'c', header: t('Mức / lần hiện tại'), num: true, render: (r) => fmt(r.current) },
               ]}
             />
-          )}
-        </Fold>
-
-        <Fold
-          title={t('Nhắc việc 14 ngày tới')} icon={BellRing}
-          summary={d.reminders.length > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-600/12 px-2 text-[12.5px] font-bold text-brand-800">{d.reminders.length}</span> : undefined}
-        >
-          {d.reminders.length === 0 ? <p className="py-2 text-[14px] text-faint">{t('Không có sự kiện nào.')}</p> : (
-            <ul className="space-y-1.5">
-              {d.reminders.map((r) => (
-                <li key={r.date + r.event} className="flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
-                  <span className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-brand-600/10 py-1 leading-none text-brand-800">
-                    <span className="font-display text-[16px] font-bold tabular">{fmtDM(r.date).slice(0, 2)}</span>
-                    <span className="mt-0.5 text-[10.5px] font-semibold">{pick(`th ${fmtDM(r.date).slice(3)}`, MONTH_EN[Number(fmtDM(r.date).slice(3)) - 1])}</span>
-                  </span>
-                  <span className="min-w-0 text-[14px] text-ink">{r.event}</span>
-                </li>
-              ))}
-            </ul>
           )}
         </Fold>
       </div>

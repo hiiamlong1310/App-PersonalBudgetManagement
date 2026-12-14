@@ -1,0 +1,37 @@
+# Thông báo buổi sáng cho Sổ tài chính. File này nằm trong repo DỮ LIỆU (riêng tư) tại .github/workflows/thong-bao.yml;
+# bản gốc ở repo code: tools/notify/thong-bao.yml (kèm tools/notify/send.mjs → .github/thong-bao/send.mjs).
+name: Thông báo buổi sáng
+
+on:
+  schedule:
+    - cron: '50 23 * * *' # 06:50 giờ Việt Nam (UTC+7); GitHub thường chạy trễ vài phút nên tới tay khoảng 7 giờ
+  push:
+    branches: [main]
+    paths: [push.json] # vừa bật thông báo trên một thiết bị → gửi lời chào xác nhận
+  workflow_dispatch: # chạy tay trong tab Actions để thử
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thong-bao
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            push.json
+            calendar.csv
+            categories.csv
+            .github/thong-bao
+          sparse-checkout-cone-mode: false
+      - name: Gửi thông báo
+        run: node .github/thong-bao/send.mjs
+        env:
+          MODE: ${{ github.event_name }}

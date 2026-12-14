@@ -1,6 +1,6 @@
 /* Service worker tự viết: cache vỏ ứng dụng (HTML/JS/CSS/font) để mở nhanh và dùng được khi offline.
    KHÔNG cache gọi API GitHub (dữ liệu nằm trong IndexedDB, đã mã hoá). */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `finance-shell-${VERSION}`;
 const SCOPE = self.registration.scope; // .../<tên-repo>/
 
@@ -38,4 +38,33 @@ self.addEventListener('fetch', (e) => {
       return res;
     })),
   );
+});
+
+// Thông báo đẩy 7 giờ sáng (gửi từ GitHub Actions của repo dữ liệu, nội dung đã mã hoá đầu-cuối).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Sổ tài chính', {
+    body: d.body || '',
+    icon: `${SCOPE}icon-192.png`,
+    tag: d.tag || 'so-tai-chinh',
+    data: { path: d.path || 'thong-bao/' },
+  }));
+});
+
+// Chạm vào thông báo: mở (hoặc đưa lên trước) app ở tab Thông báo.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const path = String((e.notification.data && e.notification.data.path) || '').replace(/^\/+/, '');
+  const url = new URL(path, SCOPE).href;
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = list.find((c) => c.url.startsWith(SCOPE));
+    if (win) {
+      await win.focus();
+      if (win.url !== url && 'navigate' in win) await win.navigate(url).catch(() => {});
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
 });

@@ -2,6 +2,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowRightLeft, CalendarRange, ChartBar, CircleDollarSign, Landmark, LayoutGrid, PiggyBank, TableProperties, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { FundDonut } from '@/components/charts/FundDonut';
+import { InOutCard } from '@/components/InOutCard';
 import { ParetoDaily, type Kind, type Range } from '@/components/charts/ParetoDaily';
 import { UsageBar } from '@/components/charts/UsageBar';
 import { Waterfall } from '@/components/charts/Waterfall';
@@ -81,6 +82,9 @@ export default function ReportPage() {
       />
 
       <Swap k={period}>
+        <div className="mb-3">
+          <InOutCard income={r.actual.income} spend={r.actual.fixed + r.actual.flex} repay={r.actual.repay} />
+        </div>
         <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
           <Card><ParetoDaily days={r.daily} model={model} range={range} onRange={setRange} kind={kind} onKind={setKind} /></Card>
 

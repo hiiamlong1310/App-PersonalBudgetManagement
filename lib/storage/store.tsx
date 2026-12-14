@@ -47,6 +47,9 @@ interface AppCtx {
   patchSettings(p: Partial<Settings>): void;
   exportFiles(): Record<string, string>;
   exportZip(): Uint8Array;
+  /** Đọc/ghi file phụ ngoài bộ dữ liệu (push.json). Cần mạng. */
+  readRaw(path: string): Promise<{ text?: string; sha?: string }>;
+  writeRaw(path: string, text: string, sha: string | undefined, message: string): Promise<void>;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -240,6 +243,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     patchSettings: act.patchSettings,
     exportFiles: () => sync.files,
     exportZip: () => zipFiles(sync.files),
+    readRaw: async (path) => {
+      if (!engine) throw new Error('Chưa kết nối');
+      return engine.getRaw(path);
+    },
+    writeRaw: async (path, text, sha, message) => {
+      if (!engine) throw new Error('Chưa kết nối');
+      await engine.putRaw(path, text, sha, message);
+    },
   }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, act]);
 
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>;
