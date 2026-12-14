@@ -14,7 +14,7 @@ import type { Tx } from '@/lib/domain/types';
 import { fmt, parseAmount } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
-import { useMedia } from '@/lib/useMedia';
+import { usePhone } from '@/lib/useMedia';
 
 function CashInput({ account, amount }: { account: string; amount: number }) {
   const { setCash } = useApp();
@@ -47,7 +47,7 @@ function CashInput({ account, amount }: { account: string; amount: number }) {
 export default function JournalPage() {
   const { model, data, today } = useApp();
   const quick = useQuick();
-  const desktop = useMedia('(min-width: 768px)');
+  const desktop = !usePhone();
   const [period, setPeriod] = useState(periodOf(today));
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
@@ -159,7 +159,7 @@ function TxList({ rows, onPick, group, catBg, dot, amount }: {
         return (
           <Fragment key={x.id}>
             {newDay && (
-              <div className="sticky top-[calc(env(safe-area-inset-top)+56px)] z-[1] border-b border-slate-900/[.05] bg-[var(--th-bg)] px-4 py-1.5 text-[12px] font-semibold text-muted">
+              <div className="sticky top-[var(--app-top)] z-[1] border-b border-slate-900/[.05] bg-[var(--th-bg)] px-4 py-1.5 text-[12px] font-semibold text-muted">
                 {t(WEEKDAY_LABEL[weekday(x.date)])}, {fmtDate(x.date)}
               </div>
             )}

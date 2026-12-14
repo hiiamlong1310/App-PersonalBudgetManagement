@@ -4,6 +4,8 @@ import { BellRing, CalendarClock, Coins, Flame, PiggyBank, Sparkles, Target, Wal
 import { TodayBars } from '@/components/charts/TodayBars';
 import { Btn, Card, Money, PageTitle, Pill, Stat, inputCls } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
+import { RowList, TotalRow } from '@/components/table/RowList';
+import { usePhone } from '@/lib/useMedia';
 import { fmtDate, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
 import { periodLabel } from '@/lib/domain/period';
@@ -15,11 +17,13 @@ import { useApp } from '@/lib/storage/store';
 const RED: TodayStatus[] = ['Vượt mức hôm nay', 'Ngoài kế hoạch', 'Hết quỹ, tạm dừng'];
 const YELLOW: TodayStatus[] = ['Chưa lên lịch', 'Không có ngân sách'];
 const statusTone = (s: TodayStatus) => (RED.includes(s) ? 'bad' : YELLOW.includes(s) ? 'warn' : undefined);
+const nextLabel = (n: TodayRow['next']) => (n === 'Hằng ngày' || n === 'Chưa lên lịch' ? t(n) : fmtDM(n));
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function TodayPage() {
   const { model, today } = useApp();
   const [picked, setPicked] = useState('');
+  const phone = usePhone();
   const D = picked || today;
   const d = useMemo(() => buildToday(model, D), [model, D]);
 
@@ -38,7 +42,7 @@ export default function TodayPage() {
     { key: 'H', header: t('Hôm nay được chi'), num: true, render: (r) => <b className="text-ink">{fmt(r.H)}</b> },
     { key: 'I', header: t('Đã chi hôm nay'), num: true, render: (r) => <Money v={r.I} tone="out" /> },
     { key: 'J', header: t('Còn được chi'), num: true, render: (r) => <b><Money v={r.J} /></b> },
-    { key: 'K', header: t('Lần chi tới'), render: (r) => (r.next === 'Hằng ngày' || r.next === 'Chưa lên lịch' ? t(r.next) : fmtDM(r.next)) },
+    { key: 'K', header: t('Lần chi tới'), render: (r) => nextLabel(r.next) },
     { key: 'S', header: t('Trạng thái'), render: (r) => <Pill tone={statusTone(r.status)}>{t(r.status)}</Pill> },
   ];
 
@@ -103,6 +107,25 @@ export default function TodayPage() {
       <Card className="mb-4"><TodayBars rows={d.rows} /></Card>
 
       <Card title={t('Mục tiêu từng danh mục')} icon={Target} className="mb-4">
+        {phone ? (
+          <RowList
+            flat rows={d.rows} rowKey={(r) => r.name} accent={(r) => r.color}
+            title={(r) => r.name}
+            sub={(r) => <span className="inline-flex flex-wrap items-center gap-1.5"><Pill tone={statusTone(r.status)}>{t(r.status)}</Pill><span>{t('Hôm nay được chi')}: <b className="amt font-semibold text-ink-2">{fmt(r.H)}</b></span></span>}
+            value={(r) => <Money v={r.J} />} valueSub={() => t('Còn được chi')}
+            details={(r) => [
+              [t('Đã chi hôm nay'), <Money key="i" v={r.I} tone="out" />],
+              [t('Lần chi tới'), nextLabel(r.next)],
+              [t('Ngân sách kỳ'), fmt(r.C)],
+              [t('Đã chi trước hôm nay'), <Money key="dt" v={r.Dt} tone="out" />],
+              [t('Còn lại đầu ngày'), <Money key="er" v={r.Er} />],
+              [t('Mức mỗi ngày / lần'), fmt(r.G)],
+              [t('Số ngày / lần còn'), r.F],
+              [t('Cách tính'), t(r.how)],
+            ]}
+            footer={<TotalRow label={t('Tổng')} value={<Money v={d.total.J} />} valueSub={`${t('Được chi')} ${fmt(d.total.H)} · ${t('Đã chi')} ${fmt(d.total.I)}`} />}
+          />
+        ) : (
         <DataTable cols={cols} rows={d.rows} rowKey={(r) => r.name} footer={
           <tr className="total">
             <td className="sticky-col">{t('Tổng')}</td><td />
@@ -112,11 +135,21 @@ export default function TodayPage() {
             <td className="num"><Money v={d.total.J} /></td><td /><td />
           </tr>
         } />
+        )}
         <p className="mt-2.5 text-[12.5px] text-faint">{t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}</p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('Khoản theo lịch (kỳ này)')} icon={CalendarClock}>
+          {phone ? (
+            <RowList
+              flat rows={d.schedule} rowKey={(r) => r.name}
+              title={(r) => r.name}
+              sub={(r) => t('Đã qua {a}/{b} lần · còn {c} lần', { a: r.passed, b: r.total, c: r.left })}
+              value={(r) => fmt(r.current)} valueSub={() => t('mỗi lần (hiện tại)')}
+              details={(r) => [[t('Ngân sách / lần'), fmt(r.perTime)], [t('Số lần trong kỳ'), r.total]]}
+            />
+          ) : (
           <DataTable
             rows={d.schedule} rowKey={(r) => r.name}
             cols={[
@@ -128,6 +161,7 @@ export default function TodayPage() {
               { key: 'c', header: t('Mức / lần hiện tại'), num: true, render: (r) => fmt(r.current) },
             ]}
           />
+          )}
         </Card>
         <Card title={t('Nhắc việc 14 ngày tới')} icon={BellRing}>
           {d.reminders.length === 0 ? <p className="py-2 text-[14px] text-faint">{t('Không có sự kiện nào.')}</p> : (

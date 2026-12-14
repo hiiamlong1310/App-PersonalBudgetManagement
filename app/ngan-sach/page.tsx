@@ -2,20 +2,23 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Copy, Target } from 'lucide-react';
 import { PlanCumulative, PlanStack } from '@/components/charts/YearCharts';
-import { Card, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { GroupHead, Reveal, RowList } from '@/components/table/RowList';
+import { Btn, Card, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
 import { buildBudget, type BudgetColumn } from '@/lib/domain/budget';
 import { groupRowBg, groupRowText } from '@/lib/domain/colorScale';
-import { addPeriods, periodLabel, periodOf, prevPeriod } from '@/lib/domain/period';
+import { periodLabel, periodOf, prevPeriod } from '@/lib/domain/period';
 import { GOAL_ITEM } from '@/lib/domain/types';
 import { toneClass, toneOf, type Tone } from '@/lib/domain/tone';
 import { fmt, fmtPct, parseAmount } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
+import { usePhone } from '@/lib/useMedia';
+import { usePlanYear } from '@/lib/usePlanYear';
 import { t } from '@/lib/i18n';
 
 const LABEL_CELL = 'sticky-col min-w-[10.5rem] max-w-[10.5rem] whitespace-normal! leading-snug md:min-w-[16rem] md:max-w-none md:whitespace-nowrap!';
 
-function NumCell({ value, onCommit, allowEmpty, tone }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone }) {
+function NumCell({ value, onCommit, allowEmpty, tone, label }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone; label?: string }) {
   const [v, setV] = useState<string | null>(null);
   const commit = () => {
     if (v === null) return;
@@ -28,7 +31,7 @@ function NumCell({ value, onCommit, allowEmpty, tone }: { value: number | undefi
   };
   return (
     <input
-      inputMode="numeric" value={v ?? (value === undefined ? '' : fmt(value, '0'))}
+      inputMode="numeric" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
       onFocus={(e) => { setV(value === undefined ? '' : String(value)); e.currentTarget.select(); }}
       onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       className={`input-cell amt w-[6.8rem] rounded-lg border border-amber-300/50 px-2 py-0.5 text-right text-[13.5px] font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${toneClass(value, tone)}`}
@@ -36,7 +39,7 @@ function NumCell({ value, onCommit, allowEmpty, tone }: { value: number | undefi
   );
 }
 
-function NoteCell({ item }: { item: string }) {
+function NoteCell({ item, full }: { item: string; full?: boolean }) {
   const { data, setBudgetNote } = useApp();
   const cur = data.budgetNotes.find((n) => n.item === item)?.note ?? '';
   const [v, setV] = useState<string | null>(null);
@@ -45,7 +48,7 @@ function NoteCell({ item }: { item: string }) {
       rows={1} value={v ?? cur} placeholder="…"
       onFocus={() => setV(cur)} onChange={(e) => setV(e.target.value)}
       onBlur={() => { if (v !== null && v !== cur) setBudgetNote(item, v.trim()); setV(null); }}
-      className="h-8 w-[22rem] resize-y rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13px] leading-tight text-muted outline-none transition-[height,background-color,border-color] duration-200 hover:border-slate-900/10 focus:h-24 focus:border-brand-600/50 focus:bg-white focus:text-ink"
+      className={`resize-y rounded-lg border px-2 py-1 text-[13px] leading-tight text-muted outline-none transition-[height,background-color,border-color] duration-200 focus:h-24 focus:border-brand-600/50 focus:bg-white focus:text-ink ${full ? 'mt-1 block h-10 w-full border-slate-900/10 bg-white/70 text-[14px]' : 'h-8 w-[22rem] border-transparent bg-transparent hover:border-slate-900/10'}`}
       aria-label={`${t('Ghi chú')} ${t(item)}`}
     />
   );
@@ -56,17 +59,14 @@ type Spec =
   | { t: 'input'; label: string; order: number | null; item: string; tone?: Tone }
   | { t: 'calc'; label: string; get: (c: BudgetColumn) => ReactNode; total?: ReactNode; strong?: boolean; item?: string; tone?: Tone }
   | { t: 'closing'; label: string };
+type RowSpec = Exclude<Spec, { t: 'group' }>;
 
 export default function BudgetPage() {
   const { model, data, today, setBudget, setClosing, patchSettings, copyBudget } = useApp();
   const first = data.settings.first_period;
-  const [year, setYear] = useState(() => {
-    const cur = periodOf(today);
-    let y = 0;
-    while (addPeriods(first, (y + 1) * 12) <= cur) y++;
-    return y;
-  });
-  const start = addPeriods(first, year * 12);
+  const phone = usePhone();
+  const py = usePlanYear(first, today);
+  const { year, start } = py;
   const sheet = useMemo(() => buildBudget(model, start), [model, start]);
   const T = sheet.total;
   const name = (o: number) => model.name(o);
@@ -103,15 +103,72 @@ export default function BudgetPage() {
   const lastP = sheet.periods[sheet.periods.length - 1];
   const curP = periodOf(today);
 
+  // Điện thoại: xem từng kỳ, mỗi nhóm là một danh sách gọn.
+  const sections: { head: Extract<Spec, { t: 'group' }>; rows: RowSpec[] }[] = [];
+  for (const s of specs) {
+    if (s.t === 'group') sections.push({ head: s, rows: [] });
+    else sections[sections.length - 1].rows.push(s);
+  }
+  const p = py.period;
+  const col = sheet.columns[py.idx];
+  const canCopy = !model.hasBudget(p) && p > first && model.hasBudget(prevPeriod(p));
+  const rowLabel = (s: RowSpec) => (s.t === 'input' && s.order !== null ? s.label : t(s.label));
+  const phoneValue = (s: RowSpec): ReactNode => {
+    if (s.t === 'input') {
+      return <NumCell label={rowLabel(s)} value={s.order === null ? model.goal(p) : model.budget(p, s.order)} onCommit={(n) => setBudget(p, s.item, n ?? 0)} tone={s.tone} />;
+    }
+    if (s.t === 'closing') return <NumCell label={t(s.label)} allowEmpty value={model.closing(p)} onCommit={(n) => setClosing(p, n)} />;
+    return <span className={s.tone ? `amt-${s.tone}` : ''}>{s.get(col)}</span>;
+  };
+  const phoneDetails = (s: RowSpec): ReactNode => {
+    const total = s.t === 'input' ? <Money v={s.order === null ? T.goal : T.byOrder[s.order]} tone={s.tone} /> : s.t === 'calc' ? s.total : undefined;
+    const item = s.t === 'closing' ? 'Số dư thực tế khi chốt (tài khoản + ví)' : s.item;
+    if (total === undefined && !item) return null;
+    return (
+      <div className="space-y-2.5 rounded-2xl bg-white/65 p-3 ring-1 ring-slate-900/[.05]">
+        {total !== undefined && (
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[12.5px] text-muted">{t('Tổng 12 kỳ')}</span>
+            <span className={`amt text-[14px] font-semibold text-ink ${s.t !== 'closing' && s.tone ? `amt-${s.tone}` : ''}`}>{total}</span>
+          </div>
+        )}
+        {item && <div><span className="text-[12.5px] text-muted">{t('Ghi chú kế hoạch')}</span><NoteCell item={item} full /></div>}
+      </div>
+    );
+  };
+
   return (
     <>
       <PageTitle
         title={t('Kế hoạch ngân sách theo kỳ lương')}
         sub={<>{t(periodLabel(start))} – {t(periodLabel(lastP))} · {t('đơn vị: đồng')} · <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> {t('là ô bạn có thể sửa')}</>}
-        right={<PeriodNav label={t('Năm kế hoạch')} sub={`${t(periodLabel(start))} – ${t(periodLabel(lastP))}`} onPrev={() => setYear(Math.max(0, year - 1))} onNext={() => setYear(year + 1)} />}
+        right={phone
+          ? <PeriodNav label={t(periodLabel(p))} sub={t('Kỳ {i}/12 của năm kế hoạch', { i: py.idx + 1 })} onPrev={py.prev} onNext={py.next} onToday={p !== curP ? py.toToday : undefined} />
+          : <PeriodNav label={t('Năm kế hoạch')} sub={`${t(periodLabel(start))} – ${t(periodLabel(lastP))}`} onPrev={() => py.setYear(year - 1)} onNext={() => py.setYear(year + 1)} />}
       />
 
+      {phone && (
+        <Swap k={p} className="mb-4">
+          {canCopy && (
+            <Btn small kind="primary" className="mb-3" onClick={() => copyBudget(prevPeriod(p), p)}>
+              <Copy size={14} />{t('Sao chép kỳ trước')}
+            </Btn>
+          )}
+          {sections.map((sec) => (
+            <section key={sec.head.label}>
+              <GroupHead bg={groupRowBg(sec.head.color)} color={groupRowText(sec.head.color)}>{t(sec.head.label)}</GroupHead>
+              <RowList
+                flat interactiveValue rows={sec.rows} rowKey={(s) => s.label}
+                rowClass={(s) => (s.t === 'calc' && s.label.startsWith('Tỷ lệ trả nợ') ? debtTone(col) : s.t === 'calc' && s.strong ? 'bg-[var(--total-bg)]' : undefined)}
+                title={rowLabel} value={phoneValue} details={phoneDetails}
+              />
+            </section>
+          ))}
+        </Swap>
+      )}
+
       <Swap k={start}>
+        {!phone && (
         <Card flush className="mb-4">
           <div className="tbl-wrap scroll-thin max-h-[78vh] overflow-auto overscroll-x-contain">
             <table className="tbl" style={{ minWidth: 1400 }}>
@@ -182,6 +239,7 @@ export default function BudgetPage() {
             </table>
           </div>
         </Card>
+        )}
 
         <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,440px)_1fr]">
           <Card title={t('Mục tiêu năm')} icon={Target}>
@@ -194,9 +252,18 @@ export default function BudgetPage() {
               <Line k={t('Tăng ca / thưởng cần thêm mỗi năm khi đã hết nợ')} v={fmt(sheet.yearly.extraNeeded)} />
             </dl>
           </Card>
-          <Card><PlanCumulative cols={sheet.columns} /></Card>
+          {!phone && <Card><PlanCumulative cols={sheet.columns} /></Card>}
         </div>
-        <Card className="mb-4"><PlanStack cols={sheet.columns} /></Card>
+        {phone ? (
+          <div className="mb-4">
+            <Reveal phone label={t('biểu đồ cả năm')}>
+              <div className="grid gap-4">
+                <Card><PlanCumulative cols={sheet.columns} /></Card>
+                <Card><PlanStack cols={sheet.columns} /></Card>
+              </div>
+            </Reveal>
+          </div>
+        ) : <Card className="mb-4"><PlanStack cols={sheet.columns} /></Card>}
       </Swap>
       <p className="text-[12.5px] leading-relaxed text-faint">
         {t('Số dư chuyển sang tự lấy số cuối kỳ trước (số thực tế nếu đã chốt, chưa chốt thì lấy sổ sách) và bằng 0 khi kỳ trước chưa kết thúc.')}{' '}

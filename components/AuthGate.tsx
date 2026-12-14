@@ -69,7 +69,7 @@ function Unlock() {
         <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-600/10 text-brand-700"><Lock size={19} /></span>
         <div className="font-display text-[17px] font-bold text-ink">{t('Mở khoá')}</div>
       </div>
-      <Field label={t('Nhập PIN để mở')} hint={config ? t('Kho dữ liệu: {x}', { x: `${config.owner}/${config.repo}` }) : undefined}>
+      <Field label={t('Nhập PIN để mở')} hint={<>{config && <>{t('Kho dữ liệu: {x}', { x: `${config.owner}/${config.repo}` })}<br /></>}{t('Sau khi mở, quay lại trong vòng 10 phút sẽ không phải nhập PIN.')}</>}>
         <input className={`${inputCls} text-center !text-[22px] tracking-[0.4em]`} type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={pin} onChange={(e) => setPin(e.target.value)} />
       </Field>
       {err && <ErrorLine>{t(err)}</ErrorLine>}

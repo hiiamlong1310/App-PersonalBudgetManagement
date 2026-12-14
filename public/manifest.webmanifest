@@ -5,7 +5,7 @@
   "start_url": "/App-PersonalBudgetManagement/",
   "scope": "/App-PersonalBudgetManagement/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f1f5f6",
   "theme_color": "#f1f5f6",
   "lang": "vi",

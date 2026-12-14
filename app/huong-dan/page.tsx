@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Palette, Shapes, Zap } from 'lucide-react';
 import { Btn, Card, inputCls, PageTitle, Pill } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
+import { RowList } from '@/components/table/RowList';
 import { mixWhite } from '@/lib/domain/colorScale';
 import type { Category } from '@/lib/domain/types';
 import { useApp } from '@/lib/storage/store';
+import { usePhone } from '@/lib/useMedia';
 import { t } from '@/lib/i18n';
 
-function NameCell({ c }: { c: Category }) {
+function NameCell({ c, full }: { c: Category; full?: boolean }) {
   const { renameCategory } = useApp();
   const [v, setV] = useState(c.name);
   const [busy, setBusy] = useState(false);
@@ -21,9 +23,9 @@ function NameCell({ c }: { c: Category }) {
     setBusy(false);
   };
   return (
-    <div className="flex items-center gap-2">
-      <i className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white" style={{ background: c.color }} aria-hidden="true" />
-      <input className={`${inputCls} !w-52 !py-1.5 !text-[15px]`} value={v} onChange={(e) => setV(e.target.value)} aria-label={t('Tên danh mục {x}', { x: c.name })} />
+    <div className={`flex items-center gap-2 ${full ? 'mt-1 flex-wrap' : ''}`}>
+      {!full && <i className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white" style={{ background: c.color }} aria-hidden="true" />}
+      <input className={`${inputCls} !py-1.5 !text-[15px] ${full ? 'min-w-0 flex-1 basis-40' : '!w-52'}`} value={v} onChange={(e) => setV(e.target.value)} aria-label={t('Tên danh mục {x}', { x: c.name })} />
       {dirty && <Btn small kind="primary" className="fade-in" disabled={busy} onClick={save}>{busy ? t('Đang đổi…') : t('Đổi tên')}</Btn>}
       {err && <span className="text-xs font-semibold text-red-600">{t(err)}</span>}
     </div>
@@ -38,12 +40,12 @@ function ColorCell({ c }: { c: Category }) {
     />
   );
 }
-function NoteCell({ c }: { c: Category }) {
+function NoteCell({ c, full }: { c: Category; full?: boolean }) {
   const { updateCategory } = useApp();
   const [v, setV] = useState(c.note);
   return (
     <input
-      className="w-[26rem] rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-muted outline-none transition hover:border-slate-900/10 hover:bg-white/60 focus:border-brand-600/50 focus:bg-white focus:text-ink focus:ring-4 focus:ring-brand-500/15"
+      className={`rounded-lg border px-2 py-1.5 text-muted outline-none transition focus:border-brand-600/50 focus:bg-white focus:text-ink focus:ring-4 focus:ring-brand-500/15 ${full ? 'mt-1 block w-full border-slate-900/10 bg-white/70' : 'w-[26rem] border-transparent bg-transparent hover:border-slate-900/10 hover:bg-white/60'}`}
       value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== c.note && updateCategory({ ...c, note: v })} aria-label={t('Ghi chú {x}', { x: c.name })}
     />
   );
@@ -51,6 +53,8 @@ function NoteCell({ c }: { c: Category }) {
 
 export default function GuidePage() {
   const { data } = useApp();
+  const phone = usePhone();
+  const flowLabel = (c: Category) => (c.flow === 'in' ? t('Tiền vào') : t('Tiền ra'));
   const cols: Col<Category>[] = [
     { key: 'n', header: t('Danh mục'), sticky: true, render: (c) => <NameCell c={c} /> },
     { key: 'g', header: t('Nhóm'), render: (c) => <span className="font-medium">{t(c.group)}</span> },
@@ -88,7 +92,21 @@ export default function GuidePage() {
         </Card>
       </div>
       <Card title={t('Danh mục (16)')} icon={Shapes}>
-        <DataTable cols={cols} rows={data.categories} rowKey={(c) => String(c.order)} />
+        {phone ? (
+          <RowList
+            flat rows={data.categories} rowKey={(c) => String(c.order)}
+            accent={(c) => c.color}
+            title={(c) => c.name}
+            sub={(c) => <>{t(c.group)} · <span className={c.flow === 'in' ? 'font-medium text-brand-700' : ''}>{flowLabel(c)}</span></>}
+            details={(c) => (
+              <div className="space-y-3 rounded-2xl bg-white/65 p-3 ring-1 ring-slate-900/[.05]">
+                <div><span className="text-[12.5px] text-muted">{t('Danh mục')}</span><NameCell c={c} full /></div>
+                <div className="flex items-center justify-between gap-3"><span className="text-[12.5px] text-muted">{t('Màu')}</span><ColorCell c={c} /></div>
+                <div><span className="text-[12.5px] text-muted">{t('Ghi gì vào đây')}</span><NoteCell c={c} full /></div>
+              </div>
+            )}
+          />
+        ) : <DataTable cols={cols} rows={data.categories} rowKey={(c) => String(c.order)} />}
       </Card>
     </>
   );

@@ -96,11 +96,11 @@ export function Modal({ open, onClose, title, children, footer, wide }: {
   }, [open, onClose]);
   if (!mounted) return null;
   return (
-    <div className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 ${closing ? 'pointer-events-none' : ''}`}>
+    <div className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6 short:p-2 short:pl-[calc(env(safe-area-inset-left)+8px)] short:pr-[calc(env(safe-area-inset-right)+8px)] ${closing ? 'pointer-events-none' : ''}`}>
       <div className={`absolute inset-0 bg-slate-900/25 backdrop-blur-[3px] ${closing ? 'fade-out' : 'fade-in'}`} onMouseDown={onClose} aria-hidden="true" />
       <div
         role="dialog" aria-modal="true" aria-labelledby={id}
-        className={`glass-strong relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] !bg-white/85 sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${closing ? 'sheet-out' : 'sheet-in'}`}
+        className={`glass-strong relative flex max-h-[92dvh] w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] !bg-white/85 sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${closing ? 'sheet-out' : 'sheet-in'}`}
       >
         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-900/15 sm:hidden" aria-hidden="true" />
         <header className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-3 sm:pt-4">

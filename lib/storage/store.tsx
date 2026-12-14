@@ -7,7 +7,7 @@ import { newId } from '@/lib/format';
 import { AuthError, MemoryBackend, NetworkError, type Backend } from './backend';
 import { decryptText, deriveKey, encryptText, newSalt } from './crypto';
 import { GitHubBackend } from './github';
-import { clearAll, idbPersist, loadConfig, MemoryPersist, saveConfig, type StoredConfig } from './persist';
+import { clearAll, clearSession, idbPersist, loadConfig, loadSession, MemoryPersist, saveConfig, saveSession, touchSession, type StoredConfig } from './persist';
 import { ops, parseDataset, renameCategoryInFiles } from './schema';
 import { SyncEngine, type SyncState } from './sync';
 import { demoFiles } from './demoData';
@@ -29,6 +29,8 @@ interface AppCtx {
   unlock(pin: string): Promise<void>;
   startDemo(): void;
   logout(): Promise<void>;
+  /** Khoá ngay, lần mở sau phải nhập PIN. */
+  lock(): Promise<void>;
   refresh(): Promise<void>;
   flushNow(): Promise<void>;
   addTx(t: { date: string; category: string; amount: number; note: string }): void;
@@ -86,10 +88,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToday(initialToday());
     const onVis = () => { if (document.visibilityState === 'visible') setToday(initialToday()); };
     document.addEventListener('visibilitychange', onVis);
-    loadConfig().then((c) => {
-      setConfig(c ?? null);
-      setPhase(c ? 'locked' : 'setup');
-    }).catch(() => setPhase('setup'));
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
@@ -101,6 +99,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void e.init();
   }, []);
 
+  // Mở app: chưa cấu hình → màn hình kết nối; dùng gần nhất ≤ 10 phút → vào thẳng; còn lại → hỏi PIN
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const c = await loadConfig().catch(() => undefined);
+      if (!alive) return;
+      setConfig(c ?? null);
+      if (!c) { setPhase('setup'); return; }
+      const key = await loadSession(c.salt);
+      if (key) {
+        try {
+          const token = await decryptText(key, c.tokenEnc);
+          if (!alive) return;
+          keyRef.current = key;
+          void touchSession();
+          boot(new GitHubBackend({ owner: c.owner, repo: c.repo, branch: c.branch, token, apiBase: c.apiBase }), idbPersist(key));
+          return;
+        } catch { await clearSession(); }
+      }
+      if (alive) setPhase('locked');
+    })();
+    return () => { alive = false; };
+  }, [boot]);
+
+  // Đang dùng app: ghi nhận thời điểm dùng gần nhất (mỗi 30 giây khi đang mở, và lúc rời/quay lại app)
+  useEffect(() => {
+    if (phase !== 'ready' || demo) return;
+    const touch = () => { void touchSession(); };
+    const iv = setInterval(() => { if (document.visibilityState === 'visible') touch(); }, 30_000);
+    document.addEventListener('visibilitychange', touch);
+    window.addEventListener('pagehide', touch);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', touch); window.removeEventListener('pagehide', touch); };
+  }, [phase, demo]);
+
   const unlock = useCallback(async (pin: string) => {
     const c = config ?? (await loadConfig());
     if (!c) throw new Error('Chưa cấu hình');
@@ -108,6 +140,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let token: string;
     try { token = await decryptText(key, c.tokenEnc); } catch { throw new Error('Sai PIN'); }
     keyRef.current = key;
+    await saveSession(key, c.salt);
     boot(new GitHubBackend({ owner: c.owner, repo: c.repo, branch: c.branch, token, apiBase: c.apiBase }), idbPersist(key));
   }, [config, boot]);
 
@@ -130,6 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await saveConfig(c);
     setConfig(c);
     keyRef.current = key;
+    await saveSession(key, salt);
     boot(backend, idbPersist(key));
   }, [boot]);
 
@@ -137,6 +171,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDemo(true);
     boot(new MemoryBackend(demoFiles()), new MemoryPersist());
   }, [boot]);
+
+  /** Khoá ngay: lần mở sau phải nhập PIN. Thao tác chưa gửi vẫn nằm trong bản lưu tạm đã mã hoá. */
+  const lock = useCallback(async () => {
+    engine?.stop();
+    await clearSession();
+    keyRef.current = null;
+    setEngine(null);
+    setPhase('locked');
+  }, [engine]);
 
   const logout = useCallback(async () => {
     engine?.stop();
@@ -177,7 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [engine]);
 
   const ctx: AppCtx = useMemo(() => ({
-    phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout,
+    phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock,
     refresh: engine ? act.refresh : async () => {},
     flushNow: engine ? act.flushNow : async () => {},
     addTx: act.addTx, updateTx: act.updateTx, deleteTx: act.deleteTx,
@@ -197,7 +240,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     patchSettings: act.patchSettings,
     exportFiles: () => sync.files,
     exportZip: () => zipFiles(sync.files),
-  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, engine, act]);
+  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, act]);
 
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>;
 }

@@ -13,3 +13,7 @@ export function useMedia(query: string): boolean {
   }, [query]);
   return on;
 }
+
+/** Điện thoại (đứng hoặc nằm ngang): dùng danh sách gọn thay cho bảng nhiều cột. */
+export const PHONE_QUERY = '(max-width: 767.98px), (max-height: 520px) and (pointer: coarse)';
+export const usePhone = () => useMedia(PHONE_QUERY);

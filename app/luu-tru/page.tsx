@@ -2,10 +2,12 @@
 import { Archive } from 'lucide-react';
 import { Card, Money, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
+import { RowList, type DetailPair } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
 import type { ArchiveTx } from '@/lib/domain/types';
 import type { Tone } from '@/lib/domain/tone';
 import { useApp } from '@/lib/storage/store';
+import { usePhone } from '@/lib/useMedia';
 import { t } from '@/lib/i18n';
 
 /** Ver4: Thu nhập, Tiết kiệm và khoản Vay = tiền vào (xanh); còn lại là tiền ra (đỏ). */
@@ -16,6 +18,7 @@ const summaryTone = (label: string): Tone | undefined => (label.startsWith('+') 
 
 export default function ArchivePage() {
   const { data } = useApp();
+  const phone = usePhone();
   const key = '2026-10';
   const rows = data.archive.periods[key] ?? [];
   const summary = data.archive.summaries[key];
@@ -34,6 +37,19 @@ export default function ArchivePage() {
             </dl>
           ) : <p className="text-[14px] text-faint">{t('Chưa có dữ liệu lưu trữ.')}</p>}
         </Card>
+        {phone ? (
+          <RowList<ArchiveTx>
+            rows={rows} rowKey={(_r, i) => String(i)}
+            title={(r) => r.category}
+            sub={(r) => [fmtDate(r.date).slice(0, 5), r.description].filter(Boolean).join(' · ')}
+            value={(r) => <Money v={r.amount} tone={archiveTone(r.group, r.category)} />}
+            details={(r) => {
+              const d: DetailPair[] = [[t('Thanh toán'), r.payment || '–'], [t('Nhóm (Ver4)'), t(r.group)]];
+              if (r.note) d.push([t('Ghi chú'), r.note, true]);
+              return d;
+            }}
+          />
+        ) : (
         <DataTable<ArchiveTx>
           rows={rows} rowKey={(_r, i) => String(i)} maxHeight="75vh"
           cols={[
@@ -46,6 +62,7 @@ export default function ArchivePage() {
             { key: 'no', header: t('Ghi chú'), render: (r) => <span className="inline-block max-w-[22rem] truncate align-bottom text-muted">{r.note}</span> },
           ]}
         />
+        )}
       </div>
     </>
   );

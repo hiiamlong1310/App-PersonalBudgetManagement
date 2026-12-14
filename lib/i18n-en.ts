@@ -154,6 +154,20 @@ export const EN: Record<string, string> = {
   'Ngân sách / lần': 'Budget / time',
   'Mức / lần hiện tại': 'Current per time',
   'Nhắc việc 14 ngày tới': 'Reminders, next 14 days',
+  'Đã qua {a}/{b} lần · còn {c} lần': '{a} of {b} done · {c} left',
+  'mỗi lần (hiện tại)': 'per time (now)',
+  'Thu gọn': 'Collapse',
+  'ngân sách': 'of budget',
+  'còn': 'left',
+  'biểu đồ so với ngân sách': 'chart vs. budget',
+  'biểu đồ chi theo ngày (Pareto)': 'daily spending charts (Pareto)',
+  'số liệu từng ngày': 'day-by-day figures',
+  'biểu đồ cả năm': 'year charts',
+  'Kỳ {i}/12 của năm kế hoạch': 'Period {i}/12 of the plan year',
+  'Kỳ này chưa bắt đầu: chỉ hiện số kế hoạch.': 'This period has not started yet: only plan figures are shown.',
+  'Xem chi tiết': 'Show details',
+  'Xem {x}': 'Show {x}',
+  'Ẩn {x}': 'Hide {x}',
   'Không có sự kiện nào.': 'No events.',
   // trạng thái (lib/domain/today.ts)
   'Vượt mức hôm nay': 'Over today’s limit',
@@ -416,6 +430,10 @@ export const EN: Record<string, string> = {
   'Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.':
     'Sign out and delete the token and local cache on this device?\nYour data on GitHub is not deleted. Unsynced changes will be lost.',
   'Đăng xuất / xoá token': 'Sign out / delete token',
+  'Khoá ngay': 'Lock now',
+  'Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.':
+    'If you reopen the app within 10 minutes of last using it, no PIN is needed. To lock right away (e.g. before handing your phone to someone), tap Lock now.',
+  'Sau khi mở, quay lại trong vòng 10 phút sẽ không phải nhập PIN.': 'After unlocking, coming back within 10 minutes won’t ask for the PIN.',
   'Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.':
     'Lost your phone? Revoke that token right away in GitHub → Settings → Developer settings → Fine-grained tokens.',
   'Đồng bộ': 'Sync',

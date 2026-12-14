@@ -2,7 +2,8 @@
 import { useApp } from '@/lib/storage/store';
 import { t } from '@/lib/i18n';
 
-export function SyncBadge({ compact = false }: { compact?: boolean }) {
+/** `rail`: trong cột biểu tượng (điện thoại nằm ngang) chỉ hiện chấm màu + số thao tác chờ. */
+export function SyncBadge({ compact = false, rail = false }: { compact?: boolean; rail?: boolean }) {
   const { sync, demo, flushNow } = useApp();
   let text = t('Đã đồng bộ');
   let cls = 'bg-emerald-50/90 text-emerald-800 ring-emerald-600/15';
@@ -16,13 +17,14 @@ export function SyncBadge({ compact = false }: { compact?: boolean }) {
   return (
     <button
       data-sync onClick={() => void flushNow()} title={sync.error ? t(sync.error) : text}
-      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold ring-1 backdrop-blur transition-colors duration-300 active:scale-95 ${cls}`}
+      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold ring-1 backdrop-blur transition-colors duration-300 active:scale-95 ${rail ? 'short:h-9 short:min-w-9 short:justify-center short:px-2' : ''} ${cls}`}
     >
       <span className="relative flex h-2 w-2" aria-hidden="true">
         {pulse && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-50" />}
         <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
       </span>
-      {compact ? text.split(' ')[0] : text}
+      <span className={rail ? 'short:sr-only' : ''}>{compact ? text.split(' ')[0] : text}</span>
+      {rail && sync.pending > 0 && <span className="hidden short:inline" aria-hidden="true">{sync.pending}</span>}
     </button>
   );
 }

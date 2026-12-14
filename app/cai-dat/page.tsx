@@ -1,14 +1,16 @@
 'use client';
 import { useState } from 'react';
-import { Check, CloudUpload, Database, Download, FileDown, KeyRound, Languages, LogOut, Palette, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
+import { Check, CloudUpload, Database, Download, FileDown, KeyRound, Languages, Lock, LogOut, Palette, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { Btn, Card, KV, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
+import { RowList } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
 import { fmt, parseAmount } from '@/lib/format';
 import { currentLang, t } from '@/lib/i18n';
 import { setLang, setTheme, useLang, useTheme, type Lang, type Theme } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
 import { useApp } from '@/lib/storage/store';
+import { usePhone } from '@/lib/useMedia';
 
 /** Ô xem trước theme: màu cố định của từng theme (không phụ thuộc theme đang bật). */
 const THEME_OPTS: { id: Theme; name: string; desc: string; sw: [string, string, string]; bg: string }[] = [
@@ -21,8 +23,9 @@ const LANG_OPTS: { id: Lang; name: string; flag: string }[] = [
 ];
 
 export default function SettingsPage() {
-  const { config, demo, sync, data, today, refresh, flushNow, logout, exportFiles, exportZip, patchSettings } = useApp();
+  const { config, demo, sync, data, today, refresh, flushNow, logout, lock, exportFiles, exportZip, patchSettings } = useApp();
   const theme = useTheme();
+  const phone = usePhone();
   const lang = useLang();
   const [msg, setMsg] = useState('');
   const files = exportFiles();
@@ -99,9 +102,13 @@ export default function SettingsPage() {
               <KV k="Token" v={t('đã mã hoá bằng PIN trên thiết bị này')} />
             </dl>
           )}
-          <Btn kind="danger" className="mt-4" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
-            <LogOut size={16} />{t('Đăng xuất / xoá token')}
-          </Btn>
+          {!demo && <p className="mt-3 text-[13px] leading-relaxed text-muted">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!demo && <Btn onClick={() => void lock()}><Lock size={16} />{t('Khoá ngay')}</Btn>}
+            <Btn kind="danger" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
+              <LogOut size={16} />{t('Đăng xuất / xoá token')}
+            </Btn>
+          </div>
           <p className="mt-3 text-[12.5px] text-faint">{t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p>
         </Card>
 
@@ -150,6 +157,14 @@ export default function SettingsPage() {
       </div>
 
       <Card title={t('Tải từng file ({n})', { n: names.length })} icon={FileDown} className="mt-4">
+        {phone ? (
+          <RowList
+            flat interactiveValue rows={names} rowKey={(n) => n}
+            title={(n) => <code className="break-all text-[13px] font-medium text-ink-2">{n}</code>}
+            sub={(n) => `${fmt(new TextEncoder().encode(files[n]).length)} B`}
+            value={(n) => <Btn small onClick={() => one(n)} aria-label={`${t('Tải')} ${n}`}><Download size={14} />{t('Tải')}</Btn>}
+          />
+        ) : (
         <DataTable
           rows={names} rowKey={(n) => n} maxHeight="50vh"
           cols={[
@@ -158,6 +173,7 @@ export default function SettingsPage() {
             { key: 'd', header: '', render: (n) => <Btn small onClick={() => one(n)}><Download size={14} />{t('Tải')}</Btn> },
           ]}
         />
+        )}
       </Card>
     </>
   );

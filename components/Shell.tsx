@@ -74,55 +74,55 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <QC.Provider value={ctx}>
       <MoneyFxProvider>
-        <div className="min-h-dvh md:pl-[17.5rem]">
+        <div className="min-h-dvh desk:pl-[17.5rem] short:pl-[calc(env(safe-area-inset-left)+5.25rem)]!">
           {/* ── Thanh bên (máy tính) ── */}
-          <aside className="glass-strong fixed bottom-3 left-3 top-3 z-30 hidden w-64 flex-col rounded-[26px] md:flex">
-            <div className="flex items-center gap-3 px-5 pb-4 pt-5">
+          <aside className="glass-strong fixed bottom-3 left-3 top-3 z-30 hidden w-64 flex-col rounded-[26px] desk:flex short:bottom-2 short:left-[calc(env(safe-area-inset-left)+8px)]! short:top-2 short:w-[4.25rem]! short:rounded-[22px]">
+            <div className="flex items-center gap-3 px-5 pb-4 pt-5 short:justify-center short:px-0 short:pb-2 short:pt-3">
               <Logo />
-              <div className="min-w-0 leading-tight">
+              <div className="min-w-0 leading-tight short:hidden">
                 <div className="font-display text-[16px] font-bold tracking-[-0.01em] text-ink">{t('Sổ tài chính')}</div>
                 <div className="text-[12px] font-medium text-faint">{period}</div>
               </div>
             </div>
-            <div className="px-3">
-              <button onClick={() => open()} className="group flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-brand-200 to-brand2-200 font-semibold text-brand-900 shadow-[0_10px_24px_-12px_var(--glow),inset_0_1px_0_rgba(255,255,255,.65)] ring-1 ring-inset ring-brand-500/25 transition duration-200 hover:brightness-[1.04] active:scale-[.98]">
-                <Plus size={18} strokeWidth={2.6} className="transition-transform duration-300 group-hover:rotate-90" />{t('Nhập giao dịch')}
+            <div className="px-3 short:px-2">
+              <button onClick={() => open()} title={t('Nhập giao dịch')} className="group flex h-11 w-full items-center justify-center gap-2 rounded-2xl short:gap-0 bg-gradient-to-br from-brand-200 to-brand2-200 font-semibold text-brand-900 shadow-[0_10px_24px_-12px_var(--glow),inset_0_1px_0_rgba(255,255,255,.65)] ring-1 ring-inset ring-brand-500/25 transition duration-200 hover:brightness-[1.04] active:scale-[.98]">
+                <Plus size={18} strokeWidth={2.6} className="transition-transform duration-300 group-hover:rotate-90" /><span className="short:sr-only">{t('Nhập giao dịch')}</span>
               </button>
             </div>
-            <nav ref={navRef} aria-label={t('Trang')} className="scroll-thin relative mt-3 flex-1 overflow-y-auto px-3 pb-2">
+            <nav ref={navRef} aria-label={t('Trang')} className="scroll-thin relative mt-3 flex-1 overflow-y-auto px-3 pb-2 short:mt-2 short:px-2">
               {ind && (
                 <span
                   aria-hidden="true"
-                  className={`absolute left-3 right-3 rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,.06),0_6px_16px_-8px_rgba(15,23,42,.18)] ring-1 ring-slate-900/[.04] ${ind.ready ? 'transition-[transform,height] duration-500 ease-[cubic-bezier(.34,1.3,.64,1)]' : ''}`}
+                  className={`absolute left-3 right-3 rounded-[14px] bg-white short:left-2 short:right-2 shadow-[0_1px_2px_rgba(15,23,42,.06),0_6px_16px_-8px_rgba(15,23,42,.18)] ring-1 ring-slate-900/[.04] ${ind.ready ? 'transition-[transform,height] duration-500 ease-[cubic-bezier(.34,1.3,.64,1)]' : ''}`}
                   style={{ top: 0, height: ind.h, transform: `translateY(${ind.top}px)` }}
                 />
               )}
               {GROUPS.map((g) => (
-                <div key={g} className="mb-2">
-                  <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-faint">{t(g)}</div>
+                <div key={g} className="mb-2 short:mb-1 short:border-b short:border-[var(--hairline)] short:pb-1 short:last:border-b-0">
+                  <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-faint short:sr-only">{t(g)}</div>
                   {NAV.filter((n) => n.group === g).map((n) => {
                     const on = is(n.href);
                     const I = n.icon;
                     return (
                       <Link
-                        key={n.href} href={n.href} aria-current={on ? 'page' : undefined}
-                        className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
+                        key={n.href} href={n.href} aria-current={on ? 'page' : undefined} title={t(n.label)}
+                        className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
                       >
                         <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] transition-all duration-300 ${on ? `bg-gradient-to-br ${n.tint} shadow-[0_4px_10px_-5px_rgba(15,23,42,.35)]` : 'text-faint'}`}>
                           <I size={16} strokeWidth={2.2} />
                         </span>
-                        {t(n.label)}
+                        <span className="short:sr-only">{t(n.label)}</span>
                       </Link>
                     );
                   })}
                 </div>
               ))}
             </nav>
-            <div className="flex justify-center border-t border-slate-900/[.06] px-3 py-3"><SyncBadge /></div>
+            <div className="flex justify-center border-t border-slate-900/[.06] px-3 py-3 short:px-1 short:py-2"><SyncBadge rail /></div>
           </aside>
 
           {/* ── Thanh trên (điện thoại) ── */}
-          <header className="glass-strong sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 pt-[env(safe-area-inset-top)] md:hidden">
+          <header className="glass-strong sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 pt-[env(safe-area-inset-top)] desk:hidden">
             <div className="flex min-w-0 items-center gap-2.5">
               <Logo size={30} />
               <div className="min-w-0 leading-tight">
@@ -133,12 +133,12 @@ export function Shell({ children }: { children: ReactNode }) {
             <SyncBadge />
           </header>
 
-          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-4 sm:px-5 md:px-7 md:pb-12 md:pt-7">
+          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-7 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
             <div key={path} className="page">{children}</div>
           </main>
 
           {/* ── Thanh dưới nổi (điện thoại) ── */}
-          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 md:hidden">
+          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 desk:hidden">
             <div className="glass-strong relative grid h-[66px] grid-cols-5 items-center rounded-[26px] px-1">
               {dockIdx >= 0 && (
                 <span

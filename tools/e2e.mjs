@@ -9,6 +9,19 @@ const adminLog = async () => (await fetch(`${API}/__admin/log`)).json();
 const fileText = async (p) => (await fetch(`${API}/__admin/file?path=${encodeURIComponent(p)}`)).text();
 const put = (path, content) => fetch(`${API}/__admin/put`, { method: 'POST', body: JSON.stringify({ path, content }) });
 
+/** Lùi thời điểm dùng gần nhất của phiên mở khoá (giả lập đã rời app `ms` mili giây). Chạy trên trang cùng origin không phải app. */
+const ageSession = (pg, ms) => pg.evaluate((ms) => new Promise((res, rej) => {
+  const r = indexedDB.open('keyval-store');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => {
+    const db = r.result, tx = db.transaction('keyval', 'readwrite'), st = tx.objectStore('keyval');
+    const g = st.get('fin.session.v1');
+    g.onsuccess = () => { const v = g.result; if (v) { v.at -= ms; st.put(v, 'fin.session.v1'); } };
+    tx.oncomplete = () => { db.close(); res(true); };
+    tx.onerror = () => rej(tx.error);
+  };
+}), ms);
+
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
@@ -108,10 +121,20 @@ await waitPending(0, 12000);
 f = await fileText('transactions/2026-11.csv');
 ok(['off1', 'off2', 'off3'].every((x) => f.includes(x)), 'Bật mạng: 3 khoản tự đẩy lên');
 
-// 5. Tải lại: khoá PIN, sai PIN, đúng PIN
+// 5. Tải lại trong 10 phút: vào thẳng. Quá 10 phút: khoá PIN, sai PIN, đúng PIN
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Hôm nay")');
+ok(await page.locator('input[type=password]').count() === 0, 'Tải lại trong vòng 10 phút: vào thẳng, không hỏi PIN');
+await page.goto(`${BASE}/icon-192.png`); // rời app
+await ageSession(page, 9 * 60_000);
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Hôm nay")');
+ok(true, 'Quay lại sau 9 phút: vẫn không hỏi PIN');
+await page.goto(`${BASE}/icon-192.png`);
+await ageSession(page, 11 * 60_000);
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('text=Nhập PIN');
-ok(!(await page.locator('body').innerText()).includes('Được chi hôm nay'), 'Tải lại: bị khoá bởi PIN, chưa lộ dữ liệu');
+ok(!(await page.locator('body').innerText()).includes('Được chi hôm nay'), 'Quay lại sau 11 phút: bị khoá bởi PIN, chưa lộ dữ liệu');
 await page.getByLabel(/Nhập PIN/).fill('0000');
 await page.getByRole('button', { name: 'Mở', exact: true }).click();
 await page.waitForSelector('text=Sai PIN');
@@ -141,6 +164,10 @@ const logBefore = (await adminLog()).filter((l) => l.startsWith('COMMIT')).lengt
 await page.locator('nav button:has-text("Thêm")').click();
 await page.getByRole('link', { name: 'Hướng dẫn' }).click();
 const name = page.getByLabel('Tên danh mục Khác', { exact: true });
+// Điện thoại: danh mục là danh sách gọn, chạm vào dòng để mở ô sửa.
+const catRow = page.locator('li:has(input[aria-label="Tên danh mục Khác"]) button[aria-expanded]');
+await catRow.click();
+ok(await catRow.getAttribute('aria-expanded') === 'true', 'Điện thoại: chạm dòng danh mục → mở ô sửa');
 await name.fill('Khác (đã đổi)');
 page.once('dialog', (d) => d.accept());
 await page.getByRole('button', { name: 'Đổi tên' }).click();
@@ -168,9 +195,8 @@ await page.waitForSelector('h1:has-text("Settings")');
 ok(await page.evaluate(() => document.documentElement.lang) === 'en', 'Chọn English: giao diện đổi sang tiếng Anh');
 await page.goto(`${BASE}/?today=2026-12-14`);
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Tải lại: vẫn giữ theme Purple (trước khi mở khoá)');
-await page.waitForSelector('text=Enter your PIN');
-ok(true, 'Tải lại: màn hình khoá đã là tiếng Anh');
-await unlock('Today');
+await page.waitForSelector('h1:has-text("Today")');
+ok(true, 'Tải lại: vào thẳng, giao diện tiếng Anh');
 ok((await page.locator('nav').first().innerText()).includes('Journal'), 'Mở khoá: điều hướng tiếng Anh');
 await page.locator('nav button:has-text("More")').click();
 await page.getByRole('link', { name: 'Settings' }).click();
@@ -178,6 +204,71 @@ await page.getByRole('radio', { name: /Light/ }).click();
 await page.getByRole('radio', { name: /Tiếng Việt/ }).click();
 await page.waitForSelector('h1:has-text("Cài đặt")');
 ok(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang].join()) === 'light,vi', 'Đổi lại Light + Tiếng Việt');
+await page.getByRole('button', { name: 'Khoá ngay' }).click();
+await page.waitForSelector('text=Nhập PIN');
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('text=Nhập PIN');
+ok(true, 'Khoá ngay: tải lại vẫn phải nhập PIN');
+await unlock('Hôm nay');
+
+// 7c. Điện thoại đứng: không trang nào phải cuộn ngang; bảng nhiều cột thành danh sách chạm-để-xem
+const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'ngan-sach/', 'tong-hop/', 'lich/', 'huong-dan/', 'luu-tru/', 'cai-dat/'];
+const overflow = (pg) => pg.evaluate(() => {
+  const doc = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  const inner = [...document.querySelectorAll('.tbl-wrap')].filter((e) => e.scrollWidth - e.clientWidth > 1).length;
+  return { doc, inner };
+});
+const checkPages = async (pg, tag) => {
+  const bad = [];
+  for (const path of PAGES) {
+    await pg.goto(`${BASE}/${path}?today=2026-12-14`);
+    await pg.waitForSelector('h1');
+    await pg.waitForTimeout(400);
+    const o = await overflow(pg);
+    if (o.doc > 1 || o.inner > 0) bad.push(`${path || '/'} (trang ${o.doc}px, bảng ${o.inner})`);
+  }
+  ok(bad.length === 0, `${tag}: không trang nào phải cuộn ngang${bad.length ? ' → ' + bad.join(', ') : ''}`);
+};
+await checkPages(page, 'Điện thoại đứng 390px');
+await page.goto(`${BASE}/ngan-sach/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Kế hoạch ngân sách")');
+ok(await page.locator('table').count() === 0 && await page.locator('ul input[inputmode=numeric]').count() > 10, 'Ngân sách (điện thoại): từng kỳ, ô nhập ngay trong danh sách');
+ok(/Kỳ \d+\/12 của năm kế hoạch/.test(await page.locator('body').innerText()), 'Ngân sách (điện thoại): có chọn kỳ ‹ › trong năm kế hoạch');
+const firstRow = page.locator('ul li button[aria-expanded]').first();
+await firstRow.click();
+ok(await firstRow.getAttribute('aria-expanded') === 'true' && await page.getByText('Tổng 12 kỳ').first().isVisible(), 'Ngân sách (điện thoại): chạm dòng → hiện Tổng 12 kỳ + ghi chú');
+await page.goto(`${BASE}/bao-cao/?today=2026-12-14`);
+await page.waitForSelector('h1');
+const rev = page.getByRole('button', { name: /^Xem biểu đồ so với ngân sách/ });
+ok(await rev.count() === 1, 'Báo cáo (điện thoại): biểu đồ dày ẩn sau nút “Xem …”');
+await rev.click();
+ok(await page.getByRole('button', { name: /^Ẩn biểu đồ so với ngân sách/ }).count() === 1, 'Báo cáo (điện thoại): bấm “Xem …” → hiện biểu đồ');
+
+// 7d. Điện thoại nằm ngang (844×390, màn hình cảm ứng): thanh điều hướng dọc bên trái, vẫn dùng danh sách gọn
+const ctxL = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+const pl = await ctxL.newPage();
+pl.on('pageerror', (e) => errs.push(e.message));
+await pl.goto(`${BASE}/?today=2026-12-14`);
+await pl.getByLabel(/Tài khoản GitHub/).fill('me');
+await pl.getByLabel(/Fine-grained token/).fill('test-token');
+await pl.getByLabel(/PIN mới/).fill('1234');
+await pl.getByRole('button', { name: 'Nâng cao' }).click();
+await pl.getByLabel(/API URL/).fill(API);
+await pl.getByRole('button', { name: 'Kết nối' }).click();
+await pl.waitForSelector('h1:has-text("Hôm nay")');
+const railW = await pl.locator('aside').evaluate((e) => getComputedStyle(e).display === 'none' ? 0 : e.getBoundingClientRect().width);
+ok(railW > 0 && railW < 90, `Nằm ngang: thanh điều hướng dọc gọn (${Math.round(railW)}px)`);
+await checkPages(pl, 'Nằm ngang 844×390');
+await pl.goto(`${BASE}/ngan-sach/?today=2026-12-14`);
+await pl.waitForSelector('h1');
+ok(await pl.locator('table').count() === 0, 'Nằm ngang: Ngân sách vẫn là danh sách gọn');
+await pl.locator('aside button[title="Nhập giao dịch"]').click();
+const dlg = pl.locator('[role=dialog]');
+await dlg.waitFor();
+await pl.waitForTimeout(500);
+const box = await dlg.boundingBox();
+ok(box && box.y >= 0 && box.y + box.height <= 390 + 1, `Nằm ngang: khung nhập giao dịch nằm gọn trong màn hình (${box && Math.round(box.height)}px)`);
+await ctxL.close();
 
 // 8. Trình duyệt ẩn danh mới: không có token → không thấy dữ liệu
 const ctx2 = await browser.newContext();

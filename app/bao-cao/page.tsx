@@ -1,11 +1,13 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowRightLeft, CalendarRange, ChartBar, CircleDollarSign, Landmark, PiggyBank, TableProperties, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { FundDonut } from '@/components/charts/FundDonut';
 import { ParetoDaily } from '@/components/charts/ParetoDaily';
 import { RankedBudgetBars } from '@/components/charts/RankedBudgetBars';
 import { Waterfall } from '@/components/charts/Waterfall';
 import { DataTable, type Col } from '@/components/table/DataTable';
+import { Reveal, RowList, TotalRow } from '@/components/table/RowList';
+import { usePhone } from '@/lib/useMedia';
 import { Card, Money, PageTitle, PeriodNav, Pill, Stat, Swap, type IconType } from '@/components/ui';
 import { FIXED_ORDERS, FLEX_ORDERS, SPEND_ORDERS } from '@/lib/domain/categories';
 import { mixWhite, scaleBg } from '@/lib/domain/colorScale';
@@ -27,6 +29,7 @@ export default function ReportPage() {
   const { model, today } = useApp();
   const [period, setPeriod] = useState(periodOf(today));
   const r = useMemo(() => buildReport(model, period), [model, period]);
+  const phone = usePhone();
 
   const flowRows: { k: string; a: number; p: number; bold?: boolean; tone?: Tone | 'signed' }[] = [
     { k: 'Đầu kỳ (số dư chuyển sang)', a: r.actual.open, p: r.plan.open },
@@ -102,6 +105,15 @@ export default function ReportPage() {
 
         <div className="mb-4 grid gap-4 lg:grid-cols-2">
           <Card title={t('Dòng tiền: thực tế và kế hoạch')} icon={ArrowRightLeft}>
+            {phone ? (
+              <RowList
+                flat rows={flowRows} rowKey={(x) => x.k}
+                rowClass={(x) => (x.bold ? 'bg-[var(--total-bg)]' : undefined)}
+                title={(x) => (x.bold ? <b>{t(x.k)}</b> : t(x.k))}
+                value={(x) => <Money v={x.a} tone={x.tone} />}
+                valueSub={(x) => t('KH: {x}', { x: fmt(x.p) })}
+              />
+            ) : (
             <DataTable
               rows={flowRows} rowKey={(x) => x.k}
               rowClass={(x) => (x.bold ? 'total' : '')}
@@ -111,12 +123,26 @@ export default function ReportPage() {
                 { key: 'p', header: t('Kế hoạch'), num: true, render: (x) => <Money v={x.p} tone={x.tone} /> },
               ]}
             />
+            )}
           </Card>
           <Card><Waterfall steps={r.waterfall} /></Card>
         </div>
 
         <Card title={t('Chi theo danh mục (xếp theo đã chi)')} icon={ChartBar} className="mb-4">
           <div className="grid gap-5 xl:grid-cols-[1.25fr_1fr]">
+            {phone ? (
+              <RowList
+                flat rows={r.ranking} rowKey={(x) => x.name} accent={(x) => x.color}
+                title={(x, i) => `${i + 1}. ${x.name}`}
+                sub={(x) => <span className="inline-flex flex-wrap items-center gap-1.5"><Pill tone={rankTone(x.status)}>{t(x.status)}</Pill>{fmtPct(x.pct)} {t('ngân sách')}</span>}
+                value={(x) => <Money v={x.spent} tone="out" />}
+                valueSub={(x) => `/ ${fmt(x.budget)}`}
+                details={(x) => [[t('Ngân sách'), fmt(x.budget)], [t('Còn lại'), <Money key="r" v={x.remaining} />], [t('% ngân sách'), fmtPct(x.pct)], [t('Tỷ trọng'), fmtPct(x.share)]]}
+                footer={[r.totalSpend, r.repayRow, r.totalAll].map((row, i) => (
+                  <TotalRow key={row.name} strong={i !== 1} label={t(row.name)} value={<Money v={row.spent} tone="out" />} valueSub={`/ ${fmt(row.budget)} · ${t('còn')} ${fmt(row.remaining)}`} />
+                ))}
+              />
+            ) : (
             <DataTable
               cols={rankCols} rows={r.ranking} rowKey={(x) => x.name}
               footer={
@@ -127,7 +153,8 @@ export default function ReportPage() {
                 </>
               }
             />
-            <RankedBudgetBars rows={r.ranking} />
+            )}
+            <Reveal phone={phone} label={t('biểu đồ so với ngân sách')}><RankedBudgetBars rows={r.ranking} /></Reveal>
           </div>
         </Card>
 
@@ -138,20 +165,45 @@ export default function ReportPage() {
           <p className="mt-3 text-[12.5px] text-faint">{t('Tô màu = đã dùng · đỏ = vượt · nét đứt = còn lại. Dịp đặc biệt tính theo quỹ cộng dồn. Số ở giữa = % đã chi so với ngân sách.')}</p>
         </Card>
 
-        <div className="mb-4 grid gap-4 lg:grid-cols-2">
-          <Card><ParetoDaily title={t('Linh động theo ngày (Pareto)')} days={r.daily} orders={FLEX_ORDERS} kind="flex" model={model} /></Card>
-          <Card><ParetoDaily title={t('Cố định theo ngày (Pareto)')} days={r.daily} orders={FIXED_ORDERS} kind="fixed" model={model} /></Card>
+        <div className="mb-4">
+          <Reveal phone={phone} label={t('biểu đồ chi theo ngày (Pareto)')}>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card><ParetoDaily title={t('Linh động theo ngày (Pareto)')} days={r.daily} orders={FLEX_ORDERS} kind="flex" model={model} /></Card>
+              <Card><ParetoDaily title={t('Cố định theo ngày (Pareto)')} days={r.daily} orders={FIXED_ORDERS} kind="fixed" model={model} /></Card>
+            </div>
+          </Reveal>
         </div>
 
         <Card title={t('Số liệu theo ngày')} icon={TableProperties} className="mb-4">
+          {phone ? (
+            <Reveal phone label={t('số liệu từng ngày')}>
+              <RowList
+                flat rows={r.daily} rowKey={(d) => d.date}
+                rowClass={(d) => (d.isToday ? 'bg-[var(--row-today)]' : undefined)}
+                title={(d) => `${t(WEEKDAY_LABEL[d.weekday])}, ${fmtDM(d.date)}`}
+                sub={(d) => (d.flexCumPct === null ? '' : `${t('% LĐ luỹ kế')}: ${fmtPct(d.flexCumPct)}`)}
+                value={(d) => <Money v={d.flexTotal} tone="out" />} valueSub={() => t('Linh động')}
+                details={(d) => {
+                  const items = SPEND_ORDERS.map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const).filter(([, v]) => v > 0);
+                  return [
+                    ...items.map(([o, v]): [string, ReactNode] => [model.name(o), <Money key={o} v={v} tone="out" />]),
+                    ...(d.fixedCumPct === null ? [] : [[t('% CĐ luỹ kế'), fmtPct(d.fixedCumPct)] as [string, ReactNode]]),
+                  ];
+                }}
+              />
+            </Reveal>
+          ) : (
           <DataTable
             cols={dayCols} rows={r.daily} rowKey={(d) => d.date} maxHeight="60vh"
             rowClass={(d) => (d.isToday ? 'is-today' : d.weekday === 0 || d.weekday === 6 ? 'is-weekend' : undefined)}
           />
+          )}
         </Card>
 
         <Card title={t('Sự kiện trong kỳ')} icon={CalendarRange}>
-          {r.events.length ? <DataTable cols={evCols} rows={r.events} rowKey={(e) => e.date + e.event} /> : <p className="py-2 text-[14px] text-faint">{t('Không có sự kiện nào trong kỳ.')}</p>}
+          {r.events.length ? (phone ? (
+            <RowList flat rows={r.events} rowKey={(e) => e.date + e.event} title={(e) => e.event} sub={(e) => fmtDate(e.date)} value={(e) => <Pill tone={e.soon ? 'warn' : undefined}>{t(e.status)}</Pill>} />
+          ) : <DataTable cols={evCols} rows={r.events} rowKey={(e) => e.date + e.event} />) : <p className="py-2 text-[14px] text-faint">{t('Không có sự kiện nào trong kỳ.')}</p>}
         </Card>
       </Swap>
     </>

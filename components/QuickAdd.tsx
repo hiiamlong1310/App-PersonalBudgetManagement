@@ -11,7 +11,7 @@ import type { Category, Flow, Tx } from '@/lib/domain/types';
 import { parseAmount } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
-import { useMedia } from '@/lib/useMedia';
+import { usePhone } from '@/lib/useMedia';
 import { CategoryIcon } from './CategoryIcon';
 import { useMoneyFx } from './MoneyFx';
 import { Btn, Modal } from './ui';
@@ -79,7 +79,7 @@ const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest'
 
 export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: () => void; editing?: Tx | null }) {
   const { data, today, addTx, updateTx, deleteTx, model } = useApp();
-  const desktop = useMedia('(min-width: 768px)');
+  const desktop = !usePhone(); // điện thoại: không tự bật bàn phím
   const fx = useMoneyFx();
   const [flow, setFlow] = useState<Flow>('out');
   const [date, setDate] = useState(today);

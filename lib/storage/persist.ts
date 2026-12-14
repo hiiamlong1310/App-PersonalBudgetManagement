@@ -44,4 +44,34 @@ export interface StoredConfig {
 }
 export const loadConfig = () => get<StoredConfig>(CONFIG_KEY);
 export const saveConfig = (c: StoredConfig) => set(CONFIG_KEY, c);
-export async function clearAll() { await Promise.all([del(CONFIG_KEY), del(CACHE_KEY)]); }
+export async function clearAll() { await Promise.all([del(CONFIG_KEY), del(CACHE_KEY), del(SESSION_KEY)]); }
+
+// ── Phiên mở khoá: quay lại trong vòng 10 phút kể từ lần dùng gần nhất thì không hỏi PIN ──
+// Lưu chính khoá AES đã dẫn xuất từ PIN (CryptoKey không xuất ra được: không đọc được byte khoá,
+// chỉ dùng để giải mã trên trình duyệt này) kèm thời điểm dùng gần nhất. Token vẫn chỉ nằm ở dạng mã hoá.
+const SESSION_KEY = 'fin.session.v1';
+export const SESSION_MS = 10 * 60 * 1000;
+interface StoredSession { key: CryptoKey; salt: string; at: number }
+
+export async function saveSession(key: CryptoKey, salt: string): Promise<void> {
+  try { await set(SESSION_KEY, { key, salt, at: Date.now() } satisfies StoredSession); } catch { /* trình duyệt không lưu được CryptoKey → luôn hỏi PIN */ }
+}
+/** Ghi nhận "vừa dùng app". */
+export async function touchSession(): Promise<void> {
+  try {
+    const s = await get<StoredSession>(SESSION_KEY);
+    if (s) await set(SESSION_KEY, { ...s, at: Date.now() });
+  } catch { /* bỏ qua */ }
+}
+/** Khoá còn hiệu lực (cùng salt, dùng gần nhất ≤ 10 phút trước) hoặc null. Hết hạn thì xoá luôn. */
+export async function loadSession(salt: string, now = Date.now()): Promise<CryptoKey | null> {
+  try {
+    const s = await get<StoredSession>(SESSION_KEY);
+    if (!s) return null;
+    const age = now - s.at;
+    if (s.salt === salt && s.key instanceof CryptoKey && age <= SESSION_MS && age > -60_000) return s.key;
+    await del(SESSION_KEY);
+  } catch { /* bỏ qua */ }
+  return null;
+}
+export const clearSession = () => del(SESSION_KEY).catch(() => {});

@@ -7,7 +7,7 @@ import { fmtDate, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { addPeriods, periodDays, periodLabel, periodOf } from '@/lib/domain/period';
 import type { CalendarDay } from '@/lib/domain/types';
 import { useApp } from '@/lib/storage/store';
-import { useMedia } from '@/lib/useMedia';
+import { usePhone } from '@/lib/useMedia';
 import { t } from '@/lib/i18n';
 
 type Kind = 'hen_ho' | 'xe' | 'ban_be';
@@ -33,7 +33,7 @@ function EventInput({ day, className = '' }: { day: CalendarDay; className?: str
 
 export default function CalendarPage() {
   const { model, today, setCalendar } = useApp();
-  const desktop = useMedia('(min-width: 768px)');
+  const desktop = !usePhone();
   const [period, setPeriod] = useState(periodOf(today));
   const days = useMemo(
     () => periodDays(period).map((d): CalendarDay => model.cal(d) ?? { date: d, hen_ho: false, xe: false, ban_be: false, event: '' }),
@@ -80,7 +80,7 @@ export default function CalendarPage() {
           <DataTable cols={cols} rows={days} rowKey={(d) => d.date} maxHeight="75vh" rowClass={rowClass} />
         ) : (
           <div className="glass overflow-clip rounded-[22px]">
-            <div className="sticky top-[calc(env(safe-area-inset-top)+56px)] z-[2] grid grid-cols-[52px_46px_46px_46px_minmax(0,1fr)] items-center border-b border-slate-900/[.07] bg-[#f5f7fa] px-2 py-2 text-[11.5px] font-semibold text-muted">
+            <div className="sticky top-[var(--app-top)] z-[2] grid grid-cols-[52px_46px_46px_46px_minmax(0,1fr)] items-center border-b border-slate-900/[.07] bg-[var(--th-bg)] px-2 py-2 text-[11.5px] font-semibold text-muted">
               <span className="pl-1">{t('Ngày')}</span>
               {KINDS.map(({ k, short, order }) => (
                 <span key={k} className="flex flex-col items-center gap-0.5 text-center leading-tight"><i className="h-2 w-2 rounded-full" style={{ background: color(order) }} />{t(short)}</span>
