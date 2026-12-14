@@ -3,12 +3,14 @@ import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 
 const svg = (size, pad) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
-<rect width="100" height="100" fill="#404040"/>
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14B8A6"/><stop offset=".55" stop-color="#0D9488"/><stop offset="1" stop-color="#0E7490"/></linearGradient>
+<radialGradient id="s" cx=".25" cy=".15" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="100" height="100" fill="url(#g)"/>
+<rect width="100" height="100" fill="url(#s)"/>
 <g transform="translate(${pad} ${pad}) scale(${(100 - 2 * pad) / 100})">
-<rect x="14" y="30" width="72" height="46" rx="8" fill="#2E9C8F"/>
-<rect x="14" y="22" width="52" height="12" rx="5" fill="#E0A93B"/>
-<circle cx="70" cy="53" r="7" fill="#fff"/>
-<text x="50" y="62" font-family="Arial" font-weight="700" font-size="22" text-anchor="middle" fill="#fff" dx="-14">₫</text>
+<text x="50" y="69" font-family="'Segoe UI', Arial, sans-serif" font-weight="700" font-size="56" text-anchor="middle" fill="#fff">₫</text>
 </g></svg>`;
 
 const b = await chromium.launch({ channel: 'msedge', headless: true });

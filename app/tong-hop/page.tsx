@@ -1,13 +1,15 @@
 'use client';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActualStack, ActualVsPlan } from '@/components/charts/YearCharts';
-import { Card, Money, PageTitle, PeriodNav } from '@/components/ui';
+import { Card, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, GROUP_COLOR, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
 import { groupRowBg, groupRowText } from '@/lib/domain/colorScale';
 import { addPeriods, periodLabel, periodOf } from '@/lib/domain/period';
 import { buildYearSummary, type YearCol } from '@/lib/domain/yearSummary';
 import { fmt } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
+
+const LABEL_CELL = 'sticky-col min-w-[10.5rem] max-w-[10.5rem] whitespace-normal! leading-snug md:min-w-[16rem] md:max-w-none md:whitespace-nowrap!';
 
 type Spec =
   | { t: 'group'; label: string; color: string }
@@ -27,6 +29,7 @@ export default function YearPage() {
   const T = sum.total;
   const cat = (o: number): Spec => ({ t: 'row', label: model.name(o), get: (c) => fmt(c.byOrder[o]), total: fmt(T.byOrder[o]) });
   const lastP = sum.columns[sum.columns.length - 1].period;
+  const curP = periodOf(today);
 
   const specs: Spec[] = [
     { t: 'group', label: 'THU NHẬP', color: GROUP_COLOR['Thu nhập'] },
@@ -66,38 +69,44 @@ export default function YearPage() {
         sub={`${periodLabel(start)} – ${periodLabel(lastP)} · kỳ chưa bắt đầu để trống`}
         right={<PeriodNav label="Năm kế hoạch" sub={`${periodLabel(start)} – ${periodLabel(lastP)}`} onPrev={() => setYear(Math.max(0, year - 1))} onNext={() => setYear(year + 1)} />}
       />
-      <Card className="mb-3 !p-0">
-        <div className="max-h-[78vh] overflow-auto">
-          <table className="tbl" style={{ minWidth: 1250 }}>
-            <thead>
-              <tr>
-                <th className="sticky-col min-w-[15rem] text-left">Khoản mục</th>
-                {sum.columns.map((c) => <th key={c.period} className="min-w-[6.8rem]">{periodLabel(c.period)}</th>)}
-                <th className="min-w-[7.5rem]">Tổng</th>
-              </tr>
-            </thead>
-            <tbody>
-              {specs.map((s, i) =>
-                s.t === 'group' ? (
-                  <tr key={i} className="group"><td colSpan={sum.columns.length + 2} className="sticky-col" style={{ background: groupRowBg(s.color), color: groupRowText(s.color) }}>{s.label}</td></tr>
-                ) : (
-                  <tr key={i} className={s.strong ? 'total' : ''}>
-                    <td className="sticky-col">{s.label}</td>
-                    {sum.columns.map((c) => (
-                      <td key={c.period} className={`num ${s.warnIf?.(c) ? 'warn' : ''}`}>{c.started || s.always ? s.get(c) : ''}</td>
-                    ))}
-                    <td className="num font-bold">{s.total ?? ''}</td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
+      <Swap k={start}>
+        <Card flush className="mb-4">
+          <div className="tbl-wrap scroll-thin max-h-[78vh] overflow-auto overscroll-x-contain">
+            <table className="tbl" style={{ minWidth: 1250 }}>
+              <thead>
+                <tr>
+                  <th className={`${LABEL_CELL} text-left`}>Khoản mục</th>
+                  {sum.columns.map((c) => <th key={c.period} className={`min-w-[6.8rem] ${c.period === curP ? '!bg-teal-50 !text-teal-900' : ''}`}>{periodLabel(c.period)}</th>)}
+                  <th className="min-w-[7.5rem]">Tổng</th>
+                </tr>
+              </thead>
+              <tbody>
+                {specs.map((s, i) =>
+                  s.t === 'group' ? (
+                    <tr key={i} className="group">
+                      <td colSpan={sum.columns.length + 2} style={{ background: groupRowBg(s.color), color: groupRowText(s.color) }}>
+                        <span className="sticky left-3 inline-block">{s.label}</span>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={i} className={s.strong ? 'total' : ''}>
+                      <td className={LABEL_CELL}>{s.label}</td>
+                      {sum.columns.map((c) => (
+                        <td key={c.period} className={`num ${s.warnIf?.(c) ? 'warn' : ''}`}>{c.started || s.always ? s.get(c) : ''}</td>
+                      ))}
+                      <td className="num font-semibold">{s.total ?? ''}</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card><ActualStack cols={sum.columns.filter((c) => c.started)} /></Card>
+          <Card><ActualVsPlan cols={sum.columns} /></Card>
         </div>
-      </Card>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card><ActualStack cols={sum.columns.filter((c) => c.started)} /></Card>
-        <Card><ActualVsPlan cols={sum.columns} /></Card>
-      </div>
+      </Swap>
     </>
   );
 }

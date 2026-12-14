@@ -9,7 +9,7 @@ const pages = (process.argv[3] ?? '/,/nhat-ky/,/bao-cao/,/lich/,/ngan-sach/,/ton
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 for (const name of which) {
-  const ctx = await browser.newContext({ viewport: sizes[name], deviceScaleFactor: name === 'mobile' ? 2 : 1 });
+  const ctx = await browser.newContext({ viewport: sizes[name], deviceScaleFactor: name === 'mobile' ? 2 : 1, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
@@ -33,10 +33,22 @@ for (const name of which) {
       await page.locator('nav button:has-text("Thêm")').click();
       await page.locator(`a[href="/App-PersonalBudgetManagement${p}"]:visible`).first().click();
     }
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1600);
     const file = `shots/${name}${p === '/' ? '-home' : p.replace(/\//g, '-').replace(/-$/, '')}.png`;
-    await page.screenshot({ path: file, fullPage: true });
-    console.log('saved', file);
+    if (process.env.SCROLLS) {
+      // Ảnh đúng khung màn hình (thấy cả thanh cố định) ở vài vị trí cuộn
+      for (const y of process.env.SCROLLS.split(',').map(Number)) {
+        await page.evaluate((yy) => window.scrollTo(0, yy), y);
+        await page.waitForTimeout(250);
+        const f = file.replace('.png', `@${y}.png`);
+        await page.screenshot({ path: f });
+        console.log('saved', f);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+    } else {
+      await page.screenshot({ path: file, fullPage: true });
+      console.log('saved', file);
+    }
   }
   if (errs.length) console.log(`[${name}] console errors:\n` + [...new Set(errs)].join('\n'));
   await ctx.close();

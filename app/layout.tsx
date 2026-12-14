@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource/roboto-condensed/latin-400.css';
-import '@fontsource/roboto-condensed/latin-ext-400.css';
-import '@fontsource/roboto-condensed/vietnamese-400.css';
-import '@fontsource/roboto-condensed/latin-700.css';
-import '@fontsource/roboto-condensed/latin-ext-700.css';
-import '@fontsource/roboto-condensed/vietnamese-700.css';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/be-vietnam-pro/vietnamese-600.css';
+import '@fontsource/be-vietnam-pro/latin-ext-600.css';
+import '@fontsource/be-vietnam-pro/latin-600.css';
+import '@fontsource/be-vietnam-pro/vietnamese-700.css';
+import '@fontsource/be-vietnam-pro/latin-ext-700.css';
+import '@fontsource/be-vietnam-pro/latin-700.css';
 import './globals.css';
 import { AppProvider } from '@/lib/storage/store';
 import { AuthGate } from '@/components/AuthGate';
@@ -22,13 +23,16 @@ export const metadata: Metadata = {
   icons: { icon: `${base}/icon-192.png`, apple: `${base}/icon-192.png` },
   appleWebApp: { capable: true, title: 'Sổ tài chính', statusBarStyle: 'default' },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#404040' };
+export const viewport: Viewport = {
+  width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f3f6fa', colorScheme: 'light',
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi">
       <head><meta name="robots" content="noindex, nofollow" /></head>
       <body>
+        <div className="aurora" aria-hidden="true"><i /><i /><i /><i /></div>
         <AppProvider>
           <AuthGate><Shell>{children}</Shell></AuthGate>
         </AppProvider>

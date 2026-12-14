@@ -12,16 +12,21 @@ export interface Col<T> {
   width?: number | string;
 }
 
-/** Kiểu bảng thống nhất: tiêu đề #404040, kẻ lưới mảnh, dòng tổng nền #F2F2F2, cuộn ngang với cột đầu cố định. */
+/** Bảng thống nhất: nền trắng mờ, tiêu đề dính trên, cột đầu dính trái, cuộn trong khung. */
 export function DataTable<T>({
-  cols, rows, footer, rowKey, rowClass, rowStyle, maxHeight, onRowClick,
+  cols, rows, footer, rowKey, rowClass, rowStyle, maxHeight, onRowClick, flat,
 }: {
   cols: Col<T>[]; rows: T[]; footer?: ReactNode; rowKey: (r: T, i: number) => string;
   rowClass?: (r: T, i: number) => string | undefined; rowStyle?: (r: T, i: number) => CSSProperties | undefined;
   maxHeight?: string; onRowClick?: (r: T) => void;
+  /** Không viền/bo góc riêng (khi đã nằm sát mép trong một Card). */
+  flat?: boolean;
 }) {
   return (
-    <div className="overflow-auto rounded-md border border-[#bfbfbf]" style={{ maxHeight }}>
+    <div
+      className={`tbl-wrap scroll-thin overflow-auto overscroll-x-contain ${flat ? '' : 'rounded-2xl ring-1 ring-slate-900/[.07] shadow-[0_1px_2px_rgba(15,23,42,.04)]'}`}
+      style={{ maxHeight }}
+    >
       <table className="tbl">
         <thead>
           <tr>
@@ -32,7 +37,10 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={rowKey(r, i)} className={`${rowClass?.(r, i) ?? ''} ${onRowClick ? 'cursor-pointer hover:brightness-95' : ''}`} style={rowStyle?.(r, i)} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+            <tr
+              key={rowKey(r, i)} className={`${rowClass?.(r, i) ?? ''} ${onRowClick ? 'clickable' : ''}`} style={rowStyle?.(r, i)}
+              onClick={onRowClick ? () => onRowClick(r) : undefined}
+            >
               {cols.map((c) => (
                 <td key={c.key} className={`${c.num ? 'num' : ''} ${c.sticky ? 'sticky-col' : ''} ${c.className?.(r, i) ?? ''}`} style={c.style?.(r, i)}>
                   {c.render(r, i)}

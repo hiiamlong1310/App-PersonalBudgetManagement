@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Btn, Card, PageTitle } from '@/components/ui';
+import { CloudUpload, Database, Download, FileDown, KeyRound, LogOut, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
+import { Btn, Card, KV, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
 import { fmtDate } from '@/lib/domain/dates';
 import { fmt, parseAmount } from '@/lib/format';
@@ -25,40 +26,43 @@ export default function SettingsPage() {
   return (
     <>
       <PageTitle title="Cài đặt" />
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card title="Kết nối GitHub">
-          {demo ? <p className="text-sm">Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).</p> : (
-            <dl className="space-y-1 text-[14px]">
-              <div className="flex justify-between"><dt className="text-[#595959]">Repo dữ liệu</dt><dd className="font-bold">{config?.owner}/{config?.repo}</dd></div>
-              <div className="flex justify-between"><dt className="text-[#595959]">Nhánh</dt><dd className="font-bold">{config?.branch}</dd></div>
-              <div className="flex justify-between"><dt className="text-[#595959]">Token</dt><dd className="font-bold">đã mã hoá bằng PIN trên thiết bị này</dd></div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Kết nối GitHub" icon={KeyRound}>
+          {demo ? <p className="text-[14px]">Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).</p> : (
+            <dl className="space-y-0.5 text-[13.5px]">
+              <KV k="Repo dữ liệu" v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
+              <KV k="Nhánh" v={config?.branch} />
+              <KV k="Token" v="đã mã hoá bằng PIN trên thiết bị này" />
             </dl>
           )}
-          <Btn kind="danger" className="mt-3" onClick={() => { if (confirm('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.')) void logout(); }}>Đăng xuất / xoá token</Btn>
-          <p className="mt-2 text-xs text-[#7f7f7f]">Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.</p>
+          <Btn kind="danger" className="mt-4" onClick={() => { if (confirm('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.')) void logout(); }}>
+            <LogOut size={16} />Đăng xuất / xoá token
+          </Btn>
+          <p className="mt-3 text-[12.5px] text-faint">Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.</p>
         </Card>
 
-        <Card title="Đồng bộ">
-          <dl className="space-y-1 text-[14px]">
-            <div className="flex justify-between"><dt className="text-[#595959]">Trạng thái</dt><dd className="font-bold">{status[sync.status]}</dd></div>
-            <div className="flex justify-between"><dt className="text-[#595959]">Thao tác chưa gửi</dt><dd className={`font-bold ${sync.pending ? 'text-[#7a5a00]' : ''}`}>{sync.pending}</dd></div>
-            <div className="flex justify-between"><dt className="text-[#595959]">Lần đồng bộ cuối</dt><dd className="font-bold">{sync.lastSync ? new Date(sync.lastSync).toLocaleString('vi-VN') : '—'}</dd></div>
+        <Card title="Đồng bộ" icon={RefreshCw}>
+          <dl className="space-y-0.5 text-[13.5px]">
+            <KV k="Trạng thái" v={status[sync.status]} />
+            <KV k="Thao tác chưa gửi" v={<span className={sync.pending ? 'text-amber-700' : ''}>{sync.pending}</span>} />
+            <KV k="Lần đồng bộ cuối" v={sync.lastSync ? new Date(sync.lastSync).toLocaleString('vi-VN') : '—'} />
           </dl>
-          {sync.error && <p role="alert" className="mt-2 text-sm font-bold text-[#d9534f]">{sync.error}</p>}
-          <div className="mt-3 flex gap-2">
-            <Btn onClick={() => void refresh()}>Làm mới từ GitHub</Btn>
-            <Btn onClick={() => void flushNow()} disabled={!sync.pending}>Đẩy ngay</Btn>
+          {sync.error && <p role="alert" className="fade-in mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700 ring-1 ring-red-200">{sync.error}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Btn onClick={() => void refresh()}><RotateCw size={16} />Làm mới từ GitHub</Btn>
+            <Btn onClick={() => void flushNow()} disabled={!sync.pending}><CloudUpload size={16} />Đẩy ngay</Btn>
           </div>
         </Card>
 
-        <Card title="Số liệu gốc">
-          <dl className="space-y-2 text-[14px]">
-            <div className="flex justify-between"><dt className="text-[#595959]">Kỳ đầu tiên</dt><dd className="font-bold">{data.settings.first_period}</dd></div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-[#595959]">Số dư đầu kỳ đầu tiên</dt>
+        <Card title="Số liệu gốc" icon={SlidersHorizontal}>
+          <dl className="space-y-0.5 text-[13.5px]">
+            <KV k="Kỳ đầu tiên" v={data.settings.first_period} />
+            <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+              <dt className="text-muted">Số dư đầu kỳ đầu tiên</dt>
               <dd>
                 <input
-                  inputMode="numeric" className="input-cell w-36 rounded border border-[#d6c98a] px-2 py-1 text-right tabular-nums"
+                  inputMode="numeric"
+                  className="input-cell w-40 rounded-xl border border-amber-300/60 px-3 py-2 text-right text-[15px] font-semibold tabular outline-none transition focus:border-teal-600/60 focus:bg-white focus:ring-4 focus:ring-teal-500/15"
                   value={opening ?? fmt(data.settings.opening_balance, '0')}
                   onFocus={(e) => { setOpening(String(data.settings.opening_balance)); e.currentTarget.select(); }}
                   onChange={(e) => setOpening(e.target.value)}
@@ -67,27 +71,27 @@ export default function SettingsPage() {
                 />
               </dd>
             </div>
-            <div className="flex justify-between"><dt className="text-[#595959]">Ngày nhận lương (đầu kỳ)</dt><dd className="font-bold">{data.settings.pay_day}</dd></div>
-            <div className="flex justify-between"><dt className="text-[#595959]">Hôm nay</dt><dd className="font-bold">{fmtDate(today)}</dd></div>
+            <KV k="Ngày nhận lương (đầu kỳ)" v={data.settings.pay_day} />
+            <KV k="Hôm nay" v={fmtDate(today)} />
           </dl>
         </Card>
 
-        <Card title="Xuất dữ liệu / backup">
-          <Btn kind="primary" onClick={zip}>Tải toàn bộ (.zip)</Btn>
-          {msg && <p className="mt-2 text-sm text-[#1f6f65]">{msg}</p>}
-          <p className="mt-2 text-xs text-[#7f7f7f]">
-            Repo <b>{config ? config.repo : 'finance-data'}</b> trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc <code>git clone</code>. CSV mở được bằng Excel (UTF-8 có BOM).
+        <Card title="Xuất dữ liệu / backup" icon={Database}>
+          <Btn kind="primary" onClick={zip}><Download size={17} />Tải toàn bộ (.zip)</Btn>
+          {msg && <p className="fade-in mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
+          <p className="mt-3 text-[12.5px] leading-relaxed text-faint">
+            Repo <b className="text-ink-2">{config ? config.repo : 'finance-data'}</b> trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc <code className="rounded bg-slate-900/[.06] px-1">git clone</code>. CSV mở được bằng Excel (UTF-8 có BOM).
           </p>
         </Card>
       </div>
 
-      <Card title={`Tải từng file (${names.length})`} className="mt-3 !p-0">
+      <Card title={`Tải từng file (${names.length})`} icon={FileDown} className="mt-4">
         <DataTable
           rows={names} rowKey={(n) => n} maxHeight="50vh"
           cols={[
-            { key: 'n', header: 'File', sticky: true, render: (n) => <code>{n}</code> },
-            { key: 's', header: 'Kích thước', num: true, render: (n) => `${fmt(new TextEncoder().encode(files[n]).length)} B` },
-            { key: 'd', header: '', render: (n) => <Btn small onClick={() => one(n)}>Tải</Btn> },
+            { key: 'n', header: 'File', sticky: true, render: (n) => <code className="text-[13px] text-ink-2">{n}</code> },
+            { key: 's', header: 'Kích thước', num: true, render: (n) => <span className="text-muted">{fmt(new TextEncoder().encode(files[n]).length)} B</span> },
+            { key: 'd', header: '', render: (n) => <Btn small onClick={() => one(n)}><Download size={14} />Tải</Btn> },
           ]}
         />
       </Card>

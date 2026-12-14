@@ -1,101 +1,196 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Archive, BookOpen, CalendarDays, ChartPie, LayoutGrid, Plus, ReceiptText, Settings, Sun, TrendingUp, Wallet,
+} from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
+import { periodLabel, periodOf } from '@/lib/domain/period';
+import { useApp } from '@/lib/storage/store';
 import { QuickAdd } from './QuickAdd';
 import { SyncBadge } from './SyncBadge';
-import { Modal } from './ui';
+import { Modal, type IconType } from './ui';
 
 interface QuickCtx { open: (t?: Tx) => void }
 const QC = createContext<QuickCtx>({ open: () => {} });
 export const useQuick = () => useContext(QC);
 
-const MAIN = [
-  { href: '/', label: 'Hôm nay', icon: '◎' },
-  { href: '/nhat-ky/', label: 'Nhật ký', icon: '≣' },
-  { href: '/bao-cao/', label: 'Báo cáo', icon: '▥' },
+interface NavDef { href: string; label: string; icon: IconType; group: string; tint: string }
+const NAV: NavDef[] = [
+  { href: '/', label: 'Hôm nay', icon: Sun, group: 'Hằng ngày', tint: 'from-amber-400 to-orange-500' },
+  { href: '/nhat-ky/', label: 'Nhật ký', icon: ReceiptText, group: 'Hằng ngày', tint: 'from-teal-500 to-emerald-600' },
+  { href: '/bao-cao/', label: 'Báo cáo', icon: ChartPie, group: 'Hằng ngày', tint: 'from-sky-500 to-blue-600' },
+  { href: '/lich/', label: 'Lịch', icon: CalendarDays, group: 'Hằng ngày', tint: 'from-pink-400 to-rose-500' },
+  { href: '/ngan-sach/', label: 'Ngân sách', icon: Wallet, group: 'Kế hoạch', tint: 'from-violet-500 to-indigo-600' },
+  { href: '/tong-hop/', label: 'Tổng hợp năm', icon: TrendingUp, group: 'Kế hoạch', tint: 'from-cyan-500 to-teal-600' },
+  { href: '/huong-dan/', label: 'Hướng dẫn', icon: BookOpen, group: 'Khác', tint: 'from-lime-500 to-green-600' },
+  { href: '/luu-tru/', label: 'Lưu trữ Kỳ 10', icon: Archive, group: 'Khác', tint: 'from-stone-400 to-stone-600' },
+  { href: '/cai-dat/', label: 'Cài đặt', icon: Settings, group: 'Khác', tint: 'from-slate-500 to-slate-700' },
 ];
-const MORE = [
-  { href: '/lich/', label: 'Lịch', icon: '▦' },
-  { href: '/ngan-sach/', label: 'Ngân sách', icon: '◫' },
-  { href: '/tong-hop/', label: 'Tổng hợp năm', icon: '∑' },
-  { href: '/huong-dan/', label: 'Hướng dẫn', icon: '?' },
-  { href: '/luu-tru/', label: 'Lưu trữ Kỳ 10', icon: '▤' },
-  { href: '/cai-dat/', label: 'Cài đặt', icon: '⚙' },
-];
+const DOCK = ['/', '/nhat-ky/', '/bao-cao/'];
+const MORE = NAV.filter((n) => !DOCK.includes(n.href));
+const GROUPS = [...new Set(NAV.map((n) => n.group))];
+
+function Logo({ size = 36 }: { size?: number }) {
+  return (
+    <span
+      className="relative flex shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-teal-500 via-teal-600 to-cyan-700 font-display font-bold text-white shadow-[0_6px_16px_-6px_rgba(13,148,136,.8),inset_0_1px_0_rgba(255,255,255,.35)]"
+      style={{ width: size, height: size, fontSize: size * 0.5 }}
+      aria-hidden="true"
+    >
+      ₫
+    </span>
+  );
+}
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname() ?? '/';
+  const { today } = useApp();
   const [quick, setQuick] = useState<{ open: boolean; tx: Tx | null }>({ open: false, tx: null });
   const [more, setMore] = useState(false);
   const open = useCallback((tx?: Tx) => setQuick({ open: true, tx: tx ?? null }), []);
+  const closeQuick = useCallback(() => setQuick((q) => ({ ...q, open: false })), []);
+  const closeMore = useCallback(() => setMore(false), []);
   const ctx = useMemo(() => ({ open }), [open]);
   const is = (h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
+  const current = NAV.find((n) => is(n.href));
   const moreActive = MORE.some((m) => is(m.href));
+  const dockIdx = is('/') ? 0 : is('/nhat-ky/') ? 1 : is('/bao-cao/') ? 3 : moreActive ? 4 : -1;
+
+  // Thanh chỉ báo trượt theo mục đang chọn ở thanh bên
+  const navRef = useRef<HTMLElement>(null);
+  const [ind, setInd] = useState<{ top: number; h: number; ready: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!el) { setInd(null); return; }
+    setInd((prev) => ({ top: el.offsetTop, h: el.offsetHeight, ready: prev !== null }));
+  }, [path]);
 
   return (
     <QC.Provider value={ctx}>
-      <div className="min-h-dvh md:pl-56">
-        {/* Thanh bên cho máy tính */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-[#d4d4d4] bg-[#fafafa] md:flex">
-          <div className="flex items-center gap-2 px-4 py-4">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#404040] text-xl text-white">₫</div>
-            <div className="font-bold text-black">Sổ tài chính</div>
+      <div className="min-h-dvh md:pl-[17.5rem]">
+        {/* ── Thanh bên (máy tính) ── */}
+        <aside className="glass-strong fixed bottom-3 left-3 top-3 z-30 hidden w-64 flex-col rounded-[26px] md:flex">
+          <div className="flex items-center gap-3 px-5 pb-4 pt-5">
+            <Logo />
+            <div className="min-w-0 leading-tight">
+              <div className="font-display text-[16px] font-bold tracking-[-0.01em] text-ink">Sổ tài chính</div>
+              <div className="text-[12px] font-medium text-faint">{periodLabel(periodOf(today))}</div>
+            </div>
           </div>
-          <nav className="flex-1 space-y-0.5 px-2">
-            {[...MAIN, ...MORE].map((n) => (
-              <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-md px-3 py-2 text-[15px] font-bold ${is(n.href) ? 'bg-[#404040] text-white' : 'text-[#404040] hover:bg-[#ececec]'}`}>
-                <span className="w-5 text-center">{n.icon}</span>{n.label}
-              </Link>
+          <div className="px-3">
+            <button onClick={() => open()} className="group flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-teal-700 to-cyan-800 font-semibold text-white shadow-[0_10px_24px_-10px_rgba(13,148,136,.85),inset_0_1px_0_rgba(255,255,255,.22)] transition duration-200 hover:brightness-110 active:scale-[.98]">
+              <Plus size={18} strokeWidth={2.6} className="transition-transform duration-300 group-hover:rotate-90" />Nhập giao dịch
+            </button>
+          </div>
+          <nav ref={navRef} aria-label="Trang" className="scroll-thin relative mt-3 flex-1 overflow-y-auto px-3 pb-2">
+            {ind && (
+              <span
+                aria-hidden="true"
+                className={`absolute left-3 right-3 rounded-[14px] bg-white shadow-[0_1px_2px_rgba(15,23,42,.06),0_6px_16px_-8px_rgba(15,23,42,.18)] ring-1 ring-slate-900/[.04] ${ind.ready ? 'transition-[transform,height] duration-500 ease-[cubic-bezier(.34,1.3,.64,1)]' : ''}`}
+                style={{ top: 0, height: ind.h, transform: `translateY(${ind.top}px)` }}
+              />
+            )}
+            {GROUPS.map((g) => (
+              <div key={g} className="mb-2">
+                <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-faint">{g}</div>
+                {NAV.filter((n) => n.group === g).map((n) => {
+                  const on = is(n.href);
+                  const I = n.icon;
+                  return (
+                    <Link
+                      key={n.href} href={n.href} aria-current={on ? 'page' : undefined}
+                      className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
+                    >
+                      <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] transition-all duration-300 ${on ? `bg-gradient-to-br ${n.tint} text-white shadow-[0_4px_10px_-4px_rgba(15,23,42,.45)]` : 'text-faint'}`}>
+                        <I size={16} strokeWidth={2.2} />
+                      </span>
+                      {n.label}
+                    </Link>
+                  );
+                })}
+              </div>
             ))}
           </nav>
-          <div className="space-y-2 p-3">
-            <button onClick={() => open()} className="w-full rounded-md bg-[#2e9c8f] py-2.5 font-bold text-white hover:brightness-95">＋ Nhập giao dịch</button>
-            <div className="text-center"><SyncBadge /></div>
-          </div>
+          <div className="flex justify-center border-t border-slate-900/[.06] px-3 py-3"><SyncBadge /></div>
         </aside>
 
-        {/* Thanh trên cho điện thoại */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#e3e3e3] bg-white/95 px-3 py-2 backdrop-blur md:hidden">
-          <span className="font-bold text-black">Sổ tài chính</span>
+        {/* ── Thanh trên (điện thoại) ── */}
+        <header className="glass-strong sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 pt-[env(safe-area-inset-top)] md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Logo size={30} />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate font-display text-[15px] font-bold text-ink">{current?.label ?? 'Sổ tài chính'}</div>
+              <div className="text-[11px] font-medium text-faint">{periodLabel(periodOf(today))}</div>
+            </div>
+          </div>
           <SyncBadge />
         </header>
 
-        <main className="mx-auto min-w-0 max-w-[1400px] px-3 pb-28 pt-3 md:px-6 md:pb-10 md:pt-5">{children}</main>
+        <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-4 sm:px-5 md:px-7 md:pb-12 md:pt-7">
+          <div key={path} className="page">{children}</div>
+        </main>
 
-        {/* Thanh điều hướng dưới (điện thoại) */}
-        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-end border-t border-[#d4d4d4] bg-white md:hidden">
-          {MAIN.slice(0, 2).map((n) => <NavItem key={n.href} {...n} active={is(n.href)} />)}
-          <button onClick={() => open()} aria-label="Nhập giao dịch" className="relative -top-3 mx-auto flex h-14 w-14 flex-col items-center justify-center rounded-full bg-[#2e9c8f] text-white shadow-lg active:scale-95">
-            <span className="text-2xl leading-none">＋</span><span className="text-[10px] font-bold">Nhập</span>
-          </button>
-          <NavItem {...MAIN[2]} active={is(MAIN[2].href)} />
-          <button onClick={() => setMore(true)} className={`flex flex-col items-center py-2 text-[11px] font-bold ${moreActive ? 'text-black' : 'text-[#7f7f7f]'}`}>
-            <span className="text-lg leading-none">⋯</span>Thêm
-          </button>
+        {/* ── Thanh dưới nổi (điện thoại) ── */}
+        <nav aria-label="Điều hướng chính" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 md:hidden">
+          <div className="glass-strong relative grid h-[66px] grid-cols-5 items-center rounded-[26px] px-1">
+            {dockIdx >= 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute bottom-[7px] left-1 top-[7px] rounded-[20px] bg-teal-600/[.1] ring-1 ring-teal-700/10 transition-transform duration-500 ease-[cubic-bezier(.34,1.3,.64,1)]"
+                style={{ width: 'calc((100% - 8px) / 5)', transform: `translateX(${dockIdx * 100}%)` }}
+              />
+            )}
+            <DockItem n={NAV[0]} active={dockIdx === 0} />
+            <DockItem n={NAV[1]} active={dockIdx === 1} />
+            <div className="relative flex justify-center">
+              <button
+                onClick={() => open()} aria-label="Nhập giao dịch"
+                className="-mt-9 flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-br from-teal-500 via-teal-600 to-cyan-700 text-white shadow-[0_12px_26px_-8px_rgba(13,148,136,.9),inset_0_1px_0_rgba(255,255,255,.35)] ring-[5px] ring-white/80 transition duration-200 active:scale-90"
+              >
+                <Plus size={28} strokeWidth={2.6} />
+              </button>
+            </div>
+            <DockItem n={NAV[2]} active={dockIdx === 3} />
+            <button onClick={() => setMore(true)} className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-300 ${dockIdx === 4 ? 'text-teal-800' : 'text-faint'}`}>
+              <LayoutGrid size={22} strokeWidth={dockIdx === 4 ? 2.4 : 2} className={`transition-transform duration-300 ${dockIdx === 4 ? 'scale-110' : ''}`} />Thêm
+            </button>
+          </div>
         </nav>
 
-        <Modal open={more} onClose={() => setMore(false)} title="Thêm">
-          <div className="grid grid-cols-2 gap-2">
-            {MORE.map((n) => (
-              <Link key={n.href} href={n.href} onClick={() => setMore(false)} className={`flex items-center gap-2 rounded-lg border px-3 py-3 font-bold ${is(n.href) ? 'border-black bg-[#f2f2f2]' : 'border-[#d4d4d4]'}`}>
-                <span className="w-5 text-center text-lg">{n.icon}</span>{n.label}
-              </Link>
-            ))}
+        <Modal open={more} onClose={closeMore} title="Thêm">
+          <div className="stagger grid grid-cols-2 gap-2.5 pb-2 sm:grid-cols-3">
+            {MORE.map((n) => {
+              const I = n.icon;
+              const on = is(n.href);
+              return (
+                <Link
+                  key={n.href} href={n.href} onClick={closeMore}
+                  className={`flex flex-col gap-3 rounded-[20px] p-3.5 font-semibold transition duration-200 active:scale-[.97] ${on ? 'bg-white shadow-[0_8px_20px_-12px_rgba(15,23,42,.35)] ring-2 ring-teal-600/40' : 'bg-white/60 ring-1 ring-slate-900/[.06] hover:bg-white'}`}
+                >
+                  <span className={`flex h-10 w-10 items-center justify-center rounded-[13px] bg-gradient-to-br ${n.tint} text-white shadow-[0_6px_14px_-6px_rgba(15,23,42,.5)]`}>
+                    <I size={20} strokeWidth={2.2} />
+                  </span>
+                  <span className="text-[14.5px] leading-tight text-ink">{n.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </Modal>
 
-        <QuickAdd open={quick.open} editing={quick.tx} onClose={() => setQuick({ open: false, tx: null })} />
+        <QuickAdd open={quick.open} editing={quick.tx} onClose={closeQuick} />
       </div>
     </QC.Provider>
   );
 }
 
-function NavItem({ href, label, icon, active }: { href: string; label: string; icon: string; active: boolean }) {
+function DockItem({ n, active }: { n: NavDef; active: boolean }) {
+  const I = n.icon;
   return (
-    <Link href={href} className={`flex flex-col items-center py-2 text-[11px] font-bold ${active ? 'text-black' : 'text-[#7f7f7f]'}`}>
-      <span className="text-lg leading-none">{icon}</span>{label}
+    <Link href={n.href} aria-current={active ? 'page' : undefined} className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-300 ${active ? 'text-teal-800' : 'text-faint'}`}>
+      <I size={22} strokeWidth={active ? 2.4 : 2} className={`transition-transform duration-300 ${active ? 'scale-110' : ''}`} />
+      {n.label}
     </Link>
   );
 }

@@ -36,11 +36,11 @@ const addTx = async (amount, cat, note) => {
 const waitPending = async (n, ms = 8000) => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
-    const txt = await page.locator('header button').first().innerText();
+    const txt = await page.locator('[data-sync]:visible').first().innerText();
     if (n === 0 ? !/Chưa đồng bộ|Offline/.test(txt) : txt.includes(`(${n})`)) return txt;
     await page.waitForTimeout(150);
   }
-  return page.locator('header button').first().innerText();
+  return page.locator('[data-sync]:visible').first().innerText();
 };
 
 // 1. Kết nối sai token
