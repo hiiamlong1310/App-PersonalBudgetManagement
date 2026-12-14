@@ -109,33 +109,35 @@ export default function TodayPage() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className={`text-[13.5px] font-semibold ${hero.label}`}>{t('Còn được chi hôm nay')}</div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Link href="/nhat-ky/" aria-label={t('Nhật ký giao dịch')} title={t('Tìm giao dịch')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
-                  <Search size={18} aria-hidden="true" />
-                </Link>
+                <div className={`text-[12.5px] font-medium ${hero.soft}`}>{t('{wd}, {date} · còn {n} ngày', { wd: t(WEEKDAY_LABEL[weekday(D)]), date: fmtDM(D), n: d.R })}</div>
                 {picked && picked !== today && (
-                  <button type="button" onClick={() => setPicked('')} className={`h-10 rounded-xl bg-white/55 px-3 text-[13px] font-semibold ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
+                  <button type="button" onClick={() => setPicked('')} className={`mt-2 h-9 rounded-xl bg-white/55 px-3 text-[13px] font-semibold ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
                     {t('Về hôm nay')}
                   </button>
                 )}
-                <label className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`} title={t('Xem ngày khác')}>
-                  <CalendarDays size={18} aria-hidden="true" />
-                  <input
-                    type="date" aria-label={t('Ngày xem')} value={D}
-                    onChange={(e) => setPicked(e.target.value)}
-                    onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt cũ: tự mở khi chạm */ } }}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  />
-                </label>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <Link href="/nhat-ky/" aria-label={t('Nhật ký giao dịch')} title={t('Tìm giao dịch')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
+                    <Search size={18} aria-hidden="true" />
+                  </Link>
+                  <label className={`relative cursor-pointer flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`} title={t('Xem ngày khác')}>
+                    <CalendarDays size={18} aria-hidden="true" />
+                    <input
+                      type="date" aria-label={t('Ngày xem')} value={D}
+                      onChange={(e) => setPicked(e.target.value)}
+                      onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt cũ: tự mở khi chạm */ } }}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => go(-1)} aria-label={t('Ngày trước')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" /></button>
+                  <button type="button" onClick={() => go(1)} aria-label={t('Ngày sau')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" /></button>
+                </div>
               </div>
             </div>
-            <div className={`mt-1 flex items-center justify-between gap-1 text-[13px] font-medium ${hero.soft}`}>
-              <button type="button" onClick={() => go(-1)} aria-label={t('Ngày trước')} className={`-ml-2 flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-white/50 active:scale-90 ${hero.icon}`}><ChevronLeft size={22} strokeWidth={2.4} /></button>
-              <span className="min-w-0 truncate text-center">{t('{wd}, {date} · còn {n} ngày', { wd: t(WEEKDAY_LABEL[weekday(D)]), date: fmtDM(D), n: d.R })}</span>
-              <button type="button" onClick={() => go(1)} aria-label={t('Ngày sau')} className={`-mr-2 flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-white/50 active:scale-90 ${hero.icon}`}><ChevronRight size={22} strokeWidth={2.4} /></button>
-            </div>
-            <div className="amt mt-1 font-display text-[40px] font-bold leading-none tracking-[-0.02em] sm:text-[46px]">
+            <div className="amt mt-2 font-display text-[40px] font-bold leading-none tracking-[-0.02em] sm:text-[46px]">
               {fmt(d.left)}<span className={`ml-1 text-[20px] font-semibold ${hero.soft}`}>đ</span>
             </div>
             <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/60" role="progressbar" aria-label={t('Đã chi so với được chi hôm nay')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>

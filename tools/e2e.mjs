@@ -348,7 +348,7 @@ await page.waitForTimeout(400);
 ok(await page.evaluate(() => sessionStorage.getItem('today.why')) === null, 'Đóng báo cáo vì sao: quên trạng thái, lần sau vào Hôm nay không tự mở');
 
 // Chuyển ngày bằng nút ‹ ›; biểu đồ Theo danh mục: Có thể chi / Tất cả
-const dateLine = () => page.locator('main section:has-text("Còn được chi hôm nay") span.truncate').first().innerText();
+const dateLine = () => page.locator('main section:has-text("Còn được chi hôm nay") div:text-matches("^(Thứ|CN)")').first().innerText();
 const d0 = await dateLine();
 await page.getByRole('button', { name: 'Ngày trước' }).click();
 const d1 = await dateLine();
