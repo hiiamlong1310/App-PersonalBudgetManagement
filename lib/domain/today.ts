@@ -1,17 +1,17 @@
 import { addDays, diffDays, type ISODate } from './dates';
-import { FIXED_ORDERS, ROLE, SCHEDULE_OF, TODAY_ORDERS, type ScheduleKind } from './categories';
+import { CAL_KIND, FIXED_ORDERS, ROLE, TODAY_ORDERS, type CalKind, type ScheduleKind } from './categories';
 import type { Model } from './model';
 import { nextPeriod as periodNext, periodEnd, periodOf, periodStart, type PeriodKey } from './period';
 import { planOf } from './plan';
 
 export type TodayStatus =
   | 'Không có ngân sách' | 'Hết quỹ, tạm dừng' | 'Ngoài kế hoạch' | 'Vượt mức hôm nay'
-  | 'Chưa lên lịch' | 'Hôm nay không có lịch' | 'Chưa chi' | 'Trong mức';
+  | 'Chưa lên lịch' | 'Hôm nay không có lịch' | 'Chưa chi' | 'Trong mức' | 'Vượt quỹ';
 
 export interface TodayRow {
   order: number; name: string; color: string; kind: ScheduleKind; how: string;
   C: number; Dt: number; Er: number; F: number; G: number; H: number; I: number; J: number;
-  next: ISODate | 'Hằng ngày' | 'Chưa lên lịch';
+  next: ISODate | 'Hằng ngày' | 'Chưa lên lịch' | 'Bất cứ lúc nào';
   status: TodayStatus;
 }
 export interface ScheduleStat { order: number; name: string; total: number; passed: number; left: number; perTime: number; current: number }
@@ -21,17 +21,21 @@ export interface TodayReport {
   date: ISODate; period: PeriodKey; start: ISODate; end: ISODate; R: number;
   rows: TodayRow[];
   total: { C: number; Dt: number; Er: number; H: number; I: number; J: number };
+  /** Số ở thẻ chính: chỉ các khoản chia hằng ngày / theo lịch (khoản "bất cứ lúc nào" xem riêng). */
   allowed: number; spent: number; left: number;
   planSaving: number; overPlan: number; projectedSaving: number; specialFund: number;
   schedule: ScheduleStat[];
   reminders: Reminder[];
 }
 
-const HOW: Record<ScheduleKind, string> = { daily: 'Mỗi ngày', hen_ho: 'Theo lịch', xe: 'Theo lịch', ban_be: 'Theo lịch' };
+const HOW: Record<ScheduleKind, string> = { daily: 'Mỗi ngày', anytime: 'Khi còn quỹ', hen_ho: 'Theo lịch', xe: 'Theo lịch', ban_be: 'Theo lịch' };
+export const isCal = (k: ScheduleKind): k is CalKind => k === 'hen_ho' || k === 'xe' || k === 'ban_be';
 
-export function statusOf(r: Pick<TodayRow, 'C' | 'Er' | 'J' | 'H' | 'F' | 'I'>): TodayStatus {
+/** `anytime`: khoản chi bất cứ lúc nào miễn còn quỹ → chỉ báo khi hết/vượt quỹ, không có "mức hôm nay". */
+export function statusOf(r: Pick<TodayRow, 'C' | 'Er' | 'J' | 'H' | 'F' | 'I'>, anytime = false): TodayStatus {
   if (r.C === 0) return 'Không có ngân sách';
   if (r.Er <= 0) return 'Hết quỹ, tạm dừng';
+  if (anytime) return r.J < 0 ? 'Vượt quỹ' : r.I === 0 ? 'Chưa chi' : 'Trong mức';
   if (r.J < 0) return r.H === 0 ? 'Ngoài kế hoạch' : 'Vượt mức hôm nay';
   if (r.F === 0) return 'Chưa lên lịch';
   if (r.H === 0) return 'Hôm nay không có lịch';
@@ -45,12 +49,14 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
   const dayBefore = addDays(D, -1);
 
   const base = TODAY_ORDERS.map((o) => {
-    const kind = SCHEDULE_OF[o];
+    const mode = m.spend(o);
+    const kind: ScheduleKind = mode === 'calendar' ? CAL_KIND[o] ?? 'daily' : mode;
     const C = m.budget(p, o);
     const Dt = D > S ? m.sum(o, S, dayBefore) : 0;
     const Er = C - Dt;
-    const marks = kind === 'daily' ? [] : m.marks(kind, D, E);
-    const F = kind === 'daily' ? R : marks.length;
+    const marks = isCal(kind) ? m.marks(kind, D, E) : [];
+    // Hằng ngày: chia cho số ngày còn lại; theo lịch: số lần còn lại; bất cứ lúc nào: cả phần còn lại dùng được ngay
+    const F = kind === 'daily' ? R : kind === 'anytime' ? 1 : marks.length;
     return { o, kind, C, Dt, Er, F, marks };
   });
   const SP = base.reduce((s, r) => s + Math.max(0, r.Er), 0);
@@ -58,14 +64,14 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
 
   const rows: TodayRow[] = base.map((r) => {
     const G = r.F === 0 || SP === 0 ? 0 : (Math.max(0, r.Er) * Math.min(1, Math.max(0, Etot) / SP)) / r.F;
-    const H = r.kind === 'daily' ? G : m.cal(D)?.[r.kind] ? G : 0;
+    const H = isCal(r.kind) ? (m.cal(D)?.[r.kind] ? G : 0) : G;
     const I = m.sum(r.o, D, D);
     const J = H - I;
     const part = { C: r.C, Er: r.Er, J, H, F: r.F, I };
-    const next: TodayRow['next'] = r.kind === 'daily' ? 'Hằng ngày' : r.marks[0] ?? 'Chưa lên lịch';
+    const next: TodayRow['next'] = r.kind === 'daily' ? 'Hằng ngày' : r.kind === 'anytime' ? 'Bất cứ lúc nào' : r.marks[0] ?? 'Chưa lên lịch';
     return {
       order: r.o, name: m.name(r.o), color: m.color(r.o), kind: r.kind, how: HOW[r.kind],
-      C: r.C, Dt: r.Dt, Er: r.Er, F: r.F, G, H, I, J, next, status: statusOf(part),
+      C: r.C, Dt: r.Dt, Er: r.Er, F: r.F, G, H, I, J, next, status: statusOf(part, r.kind === 'anytime'),
     };
   });
 
@@ -73,6 +79,8 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
     (t, r) => ({ C: t.C + r.C, Dt: t.Dt + r.Dt, Er: t.Er + r.Er, H: t.H + r.H, I: t.I + r.I, J: t.J + r.J }),
     { C: 0, Dt: 0, Er: 0, H: 0, I: 0, J: 0 },
   );
+
+  const day = rows.filter((r) => r.kind !== 'anytime').reduce((t, r) => ({ H: t.H + r.H, I: t.I + r.I }), { H: 0, I: 0 });
 
   // QuỹDĐB còn = Σ ngân sách DĐB từ kỳ đầu đến kỳ này − Σ chi DĐB đến hết ngày D
   let fundBudget = 0;
@@ -87,9 +95,9 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
     Math.max(0, -specialFund);
 
   const schedule: ScheduleStat[] = rows
-    .filter((r) => r.kind !== 'daily')
+    .filter((r) => isCal(r.kind))
     .map((r) => {
-      const all = m.marks(r.kind as 'hen_ho' | 'xe' | 'ban_be', S, E).length;
+      const all = m.marks(r.kind as CalKind, S, E).length;
       return { order: r.order, name: r.name, total: all, passed: all - r.F, left: r.F, perTime: all === 0 ? 0 : r.C / all, current: r.G };
     });
 
@@ -101,7 +109,7 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
 
   return {
     date: D, period: p, start: S, end: E, R, rows, total,
-    allowed: total.H, spent: total.I, left: total.H - total.I,
+    allowed: day.H, spent: day.I, left: day.H - day.I,
     planSaving, overPlan, projectedSaving: planSaving - overPlan, specialFund, schedule, reminders,
   };
 }

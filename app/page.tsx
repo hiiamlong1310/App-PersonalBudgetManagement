@@ -1,24 +1,28 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { BellRing, CalendarClock, CalendarDays, Coins, Flame, PiggyBank, Sparkles, Target } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { BellRing, CalendarClock, CalendarDays, Coins, Flame, PiggyBank, Search, Sparkles, Target } from 'lucide-react';
+import { AdviceDetail } from '@/components/AdviceDetail';
 import { AdviceList } from '@/components/AdviceList';
+import { shortCat } from '@/components/charts/common';
 import { TodayBars } from '@/components/charts/TodayBars';
+import { UsageBar } from '@/components/charts/UsageBar';
 import { Card, Fold, Money, PageTitle, Pill, Stat } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
 import { fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
-import { buildAdvice } from '@/lib/domain/advice';
+import { buildAdvice, type Advice } from '@/lib/domain/advice';
 import { mixWhite } from '@/lib/domain/colorScale';
 import { buildToday, type TodayRow, type TodayStatus } from '@/lib/domain/today';
-import { fmt } from '@/lib/format';
+import { fmt, fmtK } from '@/lib/format';
 import { pick, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
-const RED: TodayStatus[] = ['Vượt mức hôm nay', 'Ngoài kế hoạch', 'Hết quỹ, tạm dừng'];
+const RED: TodayStatus[] = ['Vượt mức hôm nay', 'Ngoài kế hoạch', 'Hết quỹ, tạm dừng', 'Vượt quỹ'];
 const YELLOW: TodayStatus[] = ['Chưa lên lịch', 'Không có ngân sách'];
 const statusTone = (s: TodayStatus) => (RED.includes(s) ? 'bad' : YELLOW.includes(s) ? 'warn' : undefined);
-const nextLabel = (n: TodayRow['next']) => (n === 'Hằng ngày' || n === 'Chưa lên lịch' ? t(n) : fmtDM(n));
+const nextLabel = (n: TodayRow['next']) => (/^\d{4}-/.test(n) ? fmtDM(n) : t(n));
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function TodayPage() {
@@ -28,6 +32,11 @@ export default function TodayPage() {
   const D = picked || today;
   const d = useMemo(() => buildToday(model, D), [model, D]);
   const advice = useMemo(() => buildAdvice(d), [d]);
+  const [why, setWhy] = useState<Advice | null>(null);
+  const closeWhy = useCallback(() => setWhy(null), []);
+  // Khoản chi bất cứ lúc nào (Sinh hoạt, Khác…): không có "mức hôm nay" nên xem riêng dưới biểu đồ
+  const dayRows = d.rows.filter((r) => r.kind !== 'anytime');
+  const anyRows = d.rows.filter((r) => r.kind === 'anytime');
 
   const cols: Col<TodayRow>[] = [
     {
@@ -71,6 +80,9 @@ export default function TodayPage() {
                 <div className={`text-[12.5px] font-medium ${hero.soft}`}>{t('{wd}, {date} · còn {n} ngày', { wd: t(WEEKDAY_LABEL[weekday(D)]), date: fmtDM(D), n: d.R })}</div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
+                <Link href="/nhat-ky/" aria-label={t('Nhật ký giao dịch')} title={t('Tìm giao dịch')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
+                  <Search size={18} aria-hidden="true" />
+                </Link>
                 {picked && picked !== today && (
                   <button type="button" onClick={() => setPicked('')} className={`h-10 rounded-xl bg-white/55 px-3 text-[13px] font-semibold ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
                     {t('Về hôm nay')}
@@ -98,11 +110,37 @@ export default function TodayPage() {
               <span>{t('Đã chi')} <b className="font-display text-[15px]"><Money v={d.spent} tone="out" zero="0" /></b></span>
             </div>
           </section>
-          <AdviceList items={advice} />
+          <AdviceList items={advice} onOpen={setWhy} />
         </div>
 
-        <Card title={t('Theo danh mục')} className="lg:h-full"><TodayBars rows={d.rows} /></Card>
+        <Card title={t('Theo danh mục')} className="lg:h-full">
+          <TodayBars rows={dayRows} />
+          {anyRows.length > 0 && (
+            <div className="mt-2 border-t border-slate-900/[.06] pt-2">
+              <div className="mb-1 text-[12px] font-medium text-faint">{t('Chi bất cứ lúc nào · còn trong kỳ')}</div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {anyRows.map((r) => {
+                  const spent = r.Dt + r.I;
+                  const left = r.C - spent;
+                  return (
+                    <div key={r.order} className="min-w-0">
+                      <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-muted">
+                          <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden="true" />
+                          <span className="truncate">{shortCat(r.name)}</span>
+                        </span>
+                        <b className={`amt shrink-0 font-display text-[14px] ${left < 0 ? 'amt-out' : 'text-ink'}`}>{fmtK(left)}</b>
+                      </div>
+                      <UsageBar spent={spent} budget={r.C} color={r.color} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </Card>
       </div>
+      <AdviceDetail advice={why} report={d} onClose={closeWhy} />
 
       <div className="space-y-3">
         <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>

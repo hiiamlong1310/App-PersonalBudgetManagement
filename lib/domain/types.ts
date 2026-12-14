@@ -3,6 +3,8 @@ import type { PeriodKey } from './period';
 
 export type Group = 'Thu nhập' | 'Cố định' | 'Linh động' | 'Nợ' | 'Tiết kiệm';
 export type Flow = 'in' | 'out';
+/** "Lần chi tới": chia đều mỗi ngày / chia theo ngày đánh dấu ở Lịch / chi bất cứ lúc nào miễn còn quỹ. */
+export type SpendMode = 'daily' | 'calendar' | 'anytime';
 
 export interface Tx {
   id: string;
@@ -21,6 +23,8 @@ export interface Category {
   flow: Flow;
   color: string;
   note: string;
+  /** Bỏ trống = mặc định theo vai trò (xem DEFAULT_SPEND). */
+  spend?: SpendMode;
 }
 
 export interface BudgetRow { period: PeriodKey; item: string; amount: number }
@@ -37,14 +41,6 @@ export interface Settings {
   schema_version: number;
 }
 
-export interface ArchiveTx {
-  date: ISODate; category: string; description: string; amount: number; payment: string; note: string; group: string;
-}
-export interface ArchiveSummary {
-  period: PeriodKey;
-  items: { label: string; amount: number }[];
-}
-
 export interface Dataset {
   settings: Settings;
   categories: Category[];
@@ -54,7 +50,6 @@ export interface Dataset {
   closings: Closing[];
   cash: CashRow[];
   transactions: Tx[];
-  archive: { periods: Record<string, ArchiveTx[]>; summaries: Record<string, ArchiveSummary> };
 }
 
 export const GOAL_ITEM = 'Mục tiêu tiết kiệm';

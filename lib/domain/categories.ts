@@ -1,4 +1,4 @@
-import type { Category, Group } from './types';
+import type { Category, Group, SpendMode } from './types';
 
 /** Vai trò nghiệp vụ gắn với `order` của danh mục, nên đổi tên danh mục không làm hỏng quy tắc. */
 export const ROLE = {
@@ -30,10 +30,10 @@ export const DEFAULT_CATEGORIES: Category[] = [
   c(6, 'Ăn uống', 'Linh động', 'out', '#F2A600', 'Bữa ăn, ăn vặt, nước uống, đồ ăn mua ở tạp hoá. Mục Tiêu Hôm Nay chia đều mỗi ngày.'),
   c(7, 'Hẹn hò', 'Linh động', 'out', '#EE7FAC', 'Mọi khoản khi đi cùng người yêu. Chia theo Lịch.'),
   c(8, 'Xe & đi lại', 'Linh động', 'out', '#008A17', 'Xăng, grab đi làm, gửi xe, rửa xe, thay nhớt. Chia theo Lịch.'),
-  c(9, 'Sinh hoạt & cá nhân', 'Linh động', 'out', '#6A4CE2', 'Giặt, sửa đồ, cắt tóc, mỹ phẩm, gym, đồ dùng. Chia đều mỗi ngày.'),
+  c(9, 'Sinh hoạt & cá nhân', 'Linh động', 'out', '#6A4CE2', 'Giặt, sửa đồ, cắt tóc, mỹ phẩm, gym, đồ dùng. Chi bất cứ lúc nào, miễn còn quỹ.'),
   c(10, 'Bạn bè & hiếu hỉ', 'Linh động', 'out', '#F47230', 'Đi chơi với bạn bè, mừng cưới, quà, thăm hỏi. Chia theo Lịch.'),
   c(11, 'Dịp đặc biệt', 'Linh động', 'out', '#257DE0', 'Kỷ niệm, sinh nhật, lễ, du lịch. Quỹ cộng dồn: phần chưa dùng chuyển sang kỳ sau.'),
-  c(12, 'Khác', 'Linh động', 'out', '#00B894', 'Khoản nhỏ không thuộc mục nào ở trên. Chia đều mỗi ngày.'),
+  c(12, 'Khác', 'Linh động', 'out', '#00B894', 'Khoản nhỏ không thuộc mục nào ở trên. Chi bất cứ lúc nào, miễn còn quỹ.'),
   c(13, 'Vay (tiền vào)', 'Nợ', 'in', '#7D8796', 'Tiền vay nhận vào. Nội dung ghi tên người cho vay.'),
   c(14, 'Trả nợ', 'Nợ', 'out', '#7D8796', 'Trả Shopee, thẻ tín dụng, trả bạn bè. Nội dung ghi tên chủ nợ.'),
   c(15, 'Gửi tiết kiệm', 'Tiết kiệm', 'out', '#2F6DB3', 'Chuyển vào tiết kiệm. Cho người khác mượn cũng ghi ở đây.'),
@@ -46,8 +46,21 @@ export const FLEX_ORDERS = [ROLE.food, ROLE.dating, ROLE.vehicle, ROLE.living, R
 export const SPEND_ORDERS = [...FIXED_ORDERS, ...FLEX_ORDERS];
 /** 6 danh mục có mặt trong "Mục Tiêu Hôm Nay" (không có Dịp đặc biệt). */
 export const TODAY_ORDERS = [ROLE.food, ROLE.dating, ROLE.vehicle, ROLE.living, ROLE.friends, ROLE.other];
-export type ScheduleKind = 'daily' | 'hen_ho' | 'xe' | 'ban_be';
-export const SCHEDULE_OF: Record<number, ScheduleKind> = {
-  [ROLE.food]: 'daily', [ROLE.dating]: 'hen_ho', [ROLE.vehicle]: 'xe',
-  [ROLE.living]: 'daily', [ROLE.friends]: 'ban_be', [ROLE.other]: 'daily',
+/** Cách chia ngân sách trong "Mục Tiêu Hôm Nay": hen_ho/xe/ban_be = cột đánh dấu trong Lịch. */
+export type CalKind = 'hen_ho' | 'xe' | 'ban_be';
+export type ScheduleKind = 'daily' | 'anytime' | CalKind;
+/** Danh mục có cột riêng trong Lịch (chỉ những danh mục này mới chọn được "Theo lịch"). */
+export const CAL_KIND: Partial<Record<number, CalKind>> = { [ROLE.dating]: 'hen_ho', [ROLE.vehicle]: 'xe', [ROLE.friends]: 'ban_be' };
+/** Mặc định khi file danh mục chưa có cột `spend`. Sinh hoạt và Khác: chi bất cứ lúc nào, miễn còn quỹ. */
+export const DEFAULT_SPEND: Record<number, SpendMode> = {
+  [ROLE.food]: 'daily', [ROLE.dating]: 'calendar', [ROLE.vehicle]: 'calendar',
+  [ROLE.living]: 'anytime', [ROLE.friends]: 'calendar', [ROLE.other]: 'anytime',
 };
+/** Các lựa chọn "Lần chi tới" của một danh mục. */
+export const spendOptions = (order: number): SpendMode[] => (CAL_KIND[order] ? ['daily', 'calendar', 'anytime'] : ['daily', 'anytime']);
+/** Cách chia hiệu lực: giá trị đã lưu nếu hợp lệ, ngược lại mặc định. */
+export function spendOf(c: Pick<Category, 'order' | 'spend'> | undefined, order = c?.order ?? 0): SpendMode {
+  const v = c?.spend;
+  return v && spendOptions(order).includes(v) ? v : DEFAULT_SPEND[order] ?? 'daily';
+}
+export const SPEND_LABEL: Record<SpendMode, string> = { daily: 'Hằng ngày', calendar: 'Theo lịch', anytime: 'Bất cứ lúc nào' };

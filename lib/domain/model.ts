@@ -1,7 +1,7 @@
 import { addDays, type ISODate } from './dates';
-import { FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from './categories';
+import { FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE, spendOf } from './categories';
 import { addPeriods, listPeriods, periodEnd, periodStart, prevPeriod, type PeriodKey } from './period';
-import { GOAL_ITEM, type CalendarDay, type Category, type Dataset, type Tx } from './types';
+import { GOAL_ITEM, type CalendarDay, type Category, type Dataset, type SpendMode, type Tx } from './types';
 
 export interface Flows {
   income: number; loan: number; withdraw: number; fixed: number; flex: number; repay: number; deposit: number;
@@ -31,6 +31,8 @@ export class Model {
   name(order: number): string { return this.byOrder.get(order)?.name ?? `#${order}`; }
   names(orders: readonly number[]): string[] { return orders.map((o) => this.name(o)); }
   color(order: number): string { return this.byOrder.get(order)?.color ?? '#999999'; }
+  /** "Lần chi tới" của danh mục: hằng ngày / theo lịch / bất cứ lúc nào. */
+  spend(order: number): SpendMode { return spendOf(this.byOrder.get(order), order); }
 
   budget(p: PeriodKey, order: number): number { return this.budgetMap.get(`${p}|${this.name(order)}`) ?? 0; }
   budgetSum(p: PeriodKey, orders: readonly number[]): number { return orders.reduce((s, o) => s + this.budget(p, o), 0); }

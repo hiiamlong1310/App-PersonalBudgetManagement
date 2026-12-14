@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Archive, BookOpen, CalendarDays, ChartPie, LayoutGrid, Plus, ReceiptText, Settings, Sun, TrendingUp, Wallet,
+  BookOpen, ChartPie, ChevronLeft, LayoutGrid, Plus, Settings, Sun, TrendingUp, Wallet,
 } from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
 import { periodLabel, periodOf } from '@/lib/domain/period';
@@ -22,16 +22,17 @@ export const useQuick = () => useContext(QC);
 interface NavDef { href: string; label: string; icon: IconType; group: string; tint: string }
 const NAV: NavDef[] = [
   { href: '/', label: 'Hôm nay', icon: Sun, group: 'Hằng ngày', tint: 'from-amber-100 to-orange-200 text-orange-800' },
-  { href: '/nhat-ky/', label: 'Nhật ký', icon: ReceiptText, group: 'Hằng ngày', tint: 'from-emerald-100 to-brand-200 text-brand-800' },
   { href: '/bao-cao/', label: 'Báo cáo', icon: ChartPie, group: 'Hằng ngày', tint: 'from-sky-100 to-blue-200 text-blue-800' },
-  { href: '/lich/', label: 'Lịch', icon: CalendarDays, group: 'Hằng ngày', tint: 'from-pink-100 to-rose-200 text-rose-800' },
   { href: '/ngan-sach/', label: 'Ngân sách', icon: Wallet, group: 'Kế hoạch', tint: 'from-violet-100 to-indigo-200 text-indigo-800' },
   { href: '/tong-hop/', label: 'Tổng hợp năm', icon: TrendingUp, group: 'Kế hoạch', tint: 'from-brand2-100 to-brand-200 text-brand2-800' },
   { href: '/huong-dan/', label: 'Hướng dẫn', icon: BookOpen, group: 'Khác', tint: 'from-lime-100 to-green-200 text-green-800' },
-  { href: '/luu-tru/', label: 'Lưu trữ Kỳ 10', icon: Archive, group: 'Khác', tint: 'from-stone-100 to-stone-200 text-stone-700' },
   { href: '/cai-dat/', label: 'Cài đặt', icon: Settings, group: 'Khác', tint: 'from-slate-100 to-slate-200 text-slate-700' },
 ];
-const DOCK = ['/', '/nhat-ky/', '/bao-cao/'];
+/** Trang con không có trên thanh điều hướng: mở từ trang cha (Nhật ký = nút kính lúp ở Hôm nay). */
+const SUB: { href: string; label: string; parent: string }[] = [
+  { href: '/nhat-ky/', label: 'Nhật ký', parent: '/' },
+];
+const DOCK = ['/', '/bao-cao/', '/ngan-sach/'];
 const MORE = NAV.filter((n) => !DOCK.includes(n.href));
 const GROUPS = [...new Set(NAV.map((n) => n.group))];
 
@@ -57,16 +58,19 @@ export function Shell({ children }: { children: ReactNode }) {
   const closeMore = useCallback(() => setMore(false), []);
   const ctx = useMemo(() => ({ open }), [open]);
   const is = (h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
-  const current = NAV.find((n) => is(n.href));
+  const sub = SUB.find((n) => is(n.href));
+  /** Mục điều hướng đang sáng: trang hiện tại, hoặc trang cha khi đang ở trang con. */
+  const lit = (h: string) => is(h) || sub?.parent === h;
+  const current = sub ?? NAV.find((n) => is(n.href));
   const moreActive = MORE.some((m) => is(m.href));
-  const dockIdx = is('/') ? 0 : is('/nhat-ky/') ? 1 : is('/bao-cao/') ? 3 : moreActive ? 4 : -1;
+  const dockIdx = lit('/') ? 0 : is('/bao-cao/') ? 1 : is('/ngan-sach/') ? 3 : moreActive ? 4 : -1;
   const period = t(periodLabel(periodOf(today)));
 
   // Thanh chỉ báo trượt theo mục đang chọn ở thanh bên
   const navRef = useRef<HTMLElement>(null);
   const [ind, setInd] = useState<{ top: number; h: number; ready: boolean } | null>(null);
   useLayoutEffect(() => {
-    const el = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const el = navRef.current?.querySelector<HTMLElement>('a[data-on="true"]');
     if (!el) { setInd(null); return; }
     setInd((prev) => ({ top: el.offsetTop, h: el.offsetHeight, ready: prev !== null }));
   }, [path]);
@@ -101,11 +105,11 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div key={g} className="mb-2 short:mb-1 short:border-b short:border-[var(--hairline)] short:pb-1 short:last:border-b-0">
                   <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.09em] text-faint short:sr-only">{t(g)}</div>
                   {NAV.filter((n) => n.group === g).map((n) => {
-                    const on = is(n.href);
+                    const on = lit(n.href);
                     const I = n.icon;
                     return (
                       <Link
-                        key={n.href} href={n.href} aria-current={on ? 'page' : undefined} title={t(n.label)}
+                        key={n.href} href={n.href} aria-current={is(n.href) ? 'page' : undefined} data-on={on} title={t(n.label)}
                         className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
                       >
                         <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] transition-all duration-300 ${on ? `bg-gradient-to-br ${n.tint} shadow-[0_4px_10px_-5px_rgba(15,23,42,.35)]` : 'text-faint'}`}>
@@ -124,7 +128,11 @@ export function Shell({ children }: { children: ReactNode }) {
           {/* ── Thanh trên (điện thoại) ── */}
           <header className="glass-strong sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 pt-[env(safe-area-inset-top)] desk:hidden">
             <div className="flex min-w-0 items-center gap-2.5">
-              <Logo size={30} />
+              {sub ? (
+                <Link href={sub.parent} aria-label={t('Quay lại')} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-white/60 active:scale-90">
+                  <ChevronLeft size={24} strokeWidth={2.4} />
+                </Link>
+              ) : <Logo size={30} />}
               <div className="min-w-0 leading-tight">
                 <div className="truncate font-display text-[15px] font-bold text-ink">{t(current?.label ?? 'Sổ tài chính')}</div>
                 <div className="text-[11px] font-medium text-faint">{period}</div>

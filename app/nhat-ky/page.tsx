@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleCheck, Plus, ReceiptText, Search, TriangleAlert, X } from 'lucide-react';
 import { Btn, Collapse, Empty, inputCls, KV, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { useMoneyFx } from '@/components/MoneyFx';
@@ -57,6 +57,11 @@ export default function JournalPage() {
   const [day, setDay] = useState('');
   const [openSum, setOpenSum] = useState(false);
   const S = periodStart(period), E = periodEnd(period);
+  // Mở từ chi tiết cảnh báo: /nhat-ky/?c=<tên danh mục> → lọc sẵn danh mục đó
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('c');
+    if (c && data.categories.some((x) => x.name === c)) setCat(`c:${c}`);
+  }, [data.categories]);
 
   const rec = useMemo(() => reconcileCash(model, today), [model, today]);
   const catByName = useMemo(() => new Map(data.categories.map((c) => [c.name, c])), [data.categories]);

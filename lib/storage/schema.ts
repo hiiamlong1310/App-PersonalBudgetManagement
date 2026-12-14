@@ -1,4 +1,4 @@
-import type { ArchiveSummary, ArchiveTx, BudgetRow, CalendarDay, CashRow, Category, Closing, Settings, Tx } from '@/lib/domain/types';
+import type { BudgetRow, CalendarDay, CashRow, Category, Closing, Settings, SpendMode, Tx } from '@/lib/domain/types';
 import { periodOf } from '@/lib/domain/period';
 import { DEFAULT_CATEGORIES } from '@/lib/domain/categories';
 import type { Dataset } from '@/lib/domain/types';
@@ -7,7 +7,7 @@ import type { Op } from './ops';
 
 export const H = {
   tx: ['id', 'date', 'category', 'amount', 'note', 'created_at', 'updated_at'],
-  categories: ['order', 'name', 'group', 'flow', 'color', 'note'],
+  categories: ['order', 'name', 'group', 'flow', 'color', 'note', 'spend'],
   budgets: ['period', 'item', 'amount'],
   budgetNotes: ['item', 'note'],
   calendar: ['date', 'hen_ho', 'xe', 'ban_be', 'event'],
@@ -30,6 +30,8 @@ export const PATH = {
   settings: 'settings.json',
 };
 
+const SPEND: SpendMode[] = ['daily', 'calendar', 'anytime'];
+
 export function parseDataset(files: Record<string, string>): Dataset {
   const settings = { ...DEFAULT_SETTINGS, ...parseJson<Partial<Settings>>(files[PATH.settings], {}) };
   const catRows = parseCsv(files[PATH.categories]);
@@ -37,11 +39,11 @@ export function parseDataset(files: Record<string, string>): Dataset {
     ? catRows.map((r): Category => ({
         order: num(r.order), name: r.name, group: r.group as Category['group'], flow: r.flow === 'in' ? 'in' : 'out',
         color: r.color, note: r.note ?? '',
+        ...(SPEND.includes(r.spend as SpendMode) ? { spend: r.spend as SpendMode } : {}),
       })).sort((a, b) => a.order - b.order)
     : DEFAULT_CATEGORIES;
 
   const transactions: Tx[] = [];
-  const archive: Dataset['archive'] = { periods: {}, summaries: {} };
   for (const [path, text] of Object.entries(files)) {
     if (/^transactions\/\d{4}-\d{2}\.csv$/.test(path)) {
       for (const r of parseCsv(text)) {
@@ -50,15 +52,6 @@ export function parseDataset(files: Record<string, string>): Dataset {
           created_at: r.created_at ?? '', updated_at: r.updated_at ?? '',
         });
       }
-    } else if (/^archive\/\d{4}-\d{2}\.csv$/.test(path)) {
-      const key = path.slice(8, 15);
-      archive.periods[key] = parseCsv(text).map((r): ArchiveTx => ({
-        date: r.date, category: r.category, description: r.description ?? '', amount: num(r.amount),
-        payment: r.payment ?? '', note: r.note ?? '', group: r.group ?? '',
-      }));
-    } else if (/^archive\/\d{4}-\d{2}-summary\.json$/.test(path)) {
-      const s = parseJson<ArchiveSummary | null>(text, null);
-      if (s) archive.summaries[path.slice(8, 15)] = s;
     }
   }
   return {
@@ -72,7 +65,6 @@ export function parseDataset(files: Record<string, string>): Dataset {
     closings: parseCsv(files[PATH.closings]).map((r): Closing => ({ period: r.period, actual_balance: num(r.actual_balance) })),
     cash: parseCsv(files[PATH.cash]).map((r): CashRow => ({ account: r.account, amount: num(r.amount), updated_at: r.updated_at ?? '' })),
     transactions,
-    archive,
   };
 }
 
@@ -113,7 +105,7 @@ export const ops = {
     return { kind: 'csv', path: PATH.cash, header: H.cash, keys: ['account'], action: 'upsert', row: rowOf({ account, amount, updated_at }) };
   },
   categoryUpsert(c: Category): Op {
-    return { kind: 'csv', path: PATH.categories, header: H.categories, keys: ['order'], action: 'upsert', row: rowOf({ ...c }), sort: ['order'] };
+    return { kind: 'csv', path: PATH.categories, header: H.categories, keys: ['order'], action: 'upsert', row: rowOf({ ...c, spend: c.spend ?? '' }), sort: ['order'] };
   },
   settingsPatch(patch: Partial<Settings>): Op {
     return { kind: 'json', path: PATH.settings, patch: patch as Record<string, unknown> };

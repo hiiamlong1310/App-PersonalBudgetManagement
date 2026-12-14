@@ -197,7 +197,7 @@ await page.goto(`${BASE}/?today=2026-12-14`);
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Tải lại: vẫn giữ theme Purple (trước khi mở khoá)');
 await page.waitForSelector('h1:has-text("Today")');
 ok(true, 'Tải lại: vào thẳng, giao diện tiếng Anh');
-ok((await page.locator('nav').first().innerText()).includes('Journal'), 'Mở khoá: điều hướng tiếng Anh');
+ok((await page.locator('nav').first().innerText()).includes('Report'), 'Mở khoá: điều hướng tiếng Anh');
 await page.locator('nav button:has-text("More")').click();
 await page.getByRole('link', { name: 'Settings' }).click();
 await page.getByRole('radio', { name: /Light/ }).click();
@@ -212,7 +212,7 @@ ok(true, 'Khoá ngay: tải lại vẫn phải nhập PIN');
 await unlock('Hôm nay');
 
 // 7c. Điện thoại đứng: không trang nào phải cuộn ngang; bảng nhiều cột thành danh sách chạm-để-xem
-const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'ngan-sach/', 'tong-hop/', 'lich/', 'huong-dan/', 'luu-tru/', 'cai-dat/'];
+const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'ngan-sach/', 'tong-hop/', 'huong-dan/', 'cai-dat/'];
 const overflow = (pg) => pg.evaluate(() => {
   const doc = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   const inner = [...document.querySelectorAll('.tbl-wrap')].filter((e) => e.scrollWidth - e.clientWidth > 1).length;
@@ -284,6 +284,95 @@ const kpi = page.getByRole('button', { name: 'Các con số chính' });
 ok(await kpi.getAttribute('aria-expanded') === 'false', 'Báo cáo: các phần khác thu gọn');
 await kpi.click();
 ok(await kpi.getAttribute('aria-expanded') === 'true', 'Báo cáo: chạm để mở phần thu gọn');
+
+// 7e. Điều hướng mới: Hôm nay · Báo cáo · ＋ · Ngân sách · Thêm; Nhật ký = nút kính lúp trong Hôm nay
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Hôm nay")');
+const dock = (await page.locator('nav[aria-label="Điều hướng chính"]').innerText()).replace(/\s+/g, ' ');
+ok(/Hôm nay.*Báo cáo.*Ngân sách.*Thêm/.test(dock) && !dock.includes('Nhật ký'), `Thanh dưới: Hôm nay, Báo cáo, ＋, Ngân sách, Thêm (${dock})`);
+await page.locator('nav button:has-text("Thêm")').click();
+const moreTxt = await page.locator('[role=dialog]:visible').innerText();
+ok(!/Lưu trữ|Lịch|Nhật ký/.test(moreTxt), 'Mục Thêm: không còn Lưu trữ Kỳ 10, Lịch, Nhật ký');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+await page.getByRole('link', { name: 'Nhật ký giao dịch' }).click();
+await page.waitForSelector('h1:has-text("Nhật ký")');
+ok(true, 'Hôm nay: nút kính lúp mở Nhật ký');
+await page.getByRole('link', { name: 'Quay lại' }).click();
+await page.waitForSelector('h1:has-text("Hôm nay")');
+ok(true, 'Nhật ký: nút quay lại về Hôm nay');
+
+// Cảnh báo: xổ ra rồi thu gọn; chạm 2 lần → vì sao + biểu đồ chỉ của danh mục bị cảnh báo
+const advUl = page.locator('ul[aria-label="Cảnh báo chi tiêu"]');
+const adv = advUl.locator(':scope > li');
+ok(await adv.count() === 1, 'Hôm nay: cảnh báo mặc định 1 dòng');
+const advToggle = advUl.locator('button[aria-expanded]');
+if (await advToggle.count()) {
+  await advToggle.click();
+  const opened = await adv.count();
+  ok(opened > 1 && await advToggle.getAttribute('aria-label') === 'Thu gọn', `Cảnh báo: bấm +n → xổ ${opened} dòng, nút đổi thành Thu gọn`);
+  await advToggle.click();
+  ok(await adv.count() === 1 && await advToggle.getAttribute('aria-expanded') === 'false', 'Cảnh báo: bấm lại → thu gọn về 1 dòng');
+}
+const advName = (await adv.first().innerText()).split(':')[0].trim();
+const advBtn = adv.first().locator('button').first();
+await advBtn.click();
+ok(await page.getByText('Chạm lần nữa để xem vì sao').isVisible() && await page.locator('[role=dialog]:visible').count() === 0, 'Cảnh báo: chạm 1 lần → chỉ nhắc chạm lần nữa');
+await advBtn.click();
+const why = page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày"))');
+await why.waitFor();
+await page.waitForTimeout(700);
+const whyTicks = await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count();
+const whyBars = await why.locator('.recharts-bar').count();
+ok((await why.innerText()).includes(advName) && whyTicks === 7 && whyBars === 1, `Cảnh báo: chạm lần 2 → vì sao "${advName}" + biểu đồ 7 ngày chỉ 1 danh mục (${whyTicks} ngày, ${whyBars} loại cột)`);
+await why.getByRole('radio', { name: 'Cả kỳ' }).click();
+await page.waitForTimeout(400);
+ok(await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count() > 7, 'Chi tiết cảnh báo: xem được cả kỳ');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+
+// Ngân sách có Lịch: đường dẫn cũ /lich/ mở thẳng phần Lịch; đánh dấu ngày → số lần · mức mỗi lần cập nhật
+await page.goto(`${BASE}/lich/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Kế hoạch ngân sách")');
+await page.waitForTimeout(600);
+const calFold = page.getByRole('button', { name: 'Lịch chi & nhắc việc' });
+ok(await calFold.getAttribute('aria-expanded') === 'true', 'Lịch cũ (/lich/) → trang Ngân sách, phần Lịch tự mở');
+await page.goto(`${BASE}/ngan-sach/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Kế hoạch ngân sách")');
+ok(await calFold.getAttribute('aria-expanded') === 'false', 'Ngân sách: phần Lịch thu gọn sẵn');
+await calFold.click();
+const friendBox = page.getByLabel('Bạn bè & hiếu hỉ 20/12', { exact: true });
+await friendBox.click();
+await page.waitForTimeout(500);
+ok(await friendBox.isChecked(), 'Ngân sách → Lịch: chạm ô Bạn bè 20/12 → đã đánh dấu');
+await waitPending(0);
+ok(/^2026-12-20,[01],[01],1,/m.test(await fileText('calendar.csv')), 'Ngân sách → Lịch: đánh dấu Bạn bè 20/12 → lưu calendar.csv');
+ok(await page.locator('main').getByText(/^1 lần · .+\/lần$/).count() > 0, 'Ngân sách: khoản theo lịch hiện số lần · mức mỗi lần');
+await friendBox.click();
+await page.waitForTimeout(500);
+await waitPending(0);
+await page.goto(`${BASE}/luu-tru/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Hôm nay")');
+ok(true, 'Lưu trữ Kỳ 10 đã bỏ: đường dẫn cũ về Hôm nay');
+
+// Hướng dẫn: sửa "Lần chi tới"; khoản "bất cứ lúc nào" xem riêng dưới biểu đồ Hôm nay
+await page.goto(`${BASE}/huong-dan/?today=2026-12-14`);
+await page.waitForSelector('h1');
+await page.locator('li:has(select[aria-label="Lần chi tới Ăn uống"]) button[aria-expanded]').click();
+const foodSpend = page.getByLabel('Lần chi tới Ăn uống', { exact: true });
+ok(await foodSpend.inputValue() === 'daily' && await page.getByLabel('Lần chi tới Sinh hoạt & cá nhân', { exact: true }).inputValue() === 'anytime', 'Hướng dẫn: Ăn uống hằng ngày, Sinh hoạt bất cứ lúc nào (mặc định)');
+await foodSpend.selectOption('anytime');
+await waitPending(0);
+ok(/^6,Ăn uống,.*,anytime\r?$/m.test(await fileText('categories.csv')), 'Hướng dẫn: đổi Lần chi tới → lưu cột spend trong categories.csv');
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Hôm nay")');
+const anyBox = page.locator('main div:has(> div:text-is("Chi bất cứ lúc nào · còn trong kỳ"))');
+ok((await anyBox.innerText()).includes('Ăn uống'), 'Hôm nay: Ăn uống chuyển sang phần "Chi bất cứ lúc nào"');
+await page.goto(`${BASE}/huong-dan/?today=2026-12-14`);
+await page.waitForSelector('h1');
+await page.locator('li:has(select[aria-label="Lần chi tới Ăn uống"]) button[aria-expanded]').click();
+await page.getByLabel('Lần chi tới Ăn uống', { exact: true }).selectOption('daily');
+await waitPending(0);
 
 // 7d. Điện thoại nằm ngang (844×390, màn hình cảm ứng): thanh điều hướng dọc bên trái, vẫn dùng danh sách gọn
 const ctxL = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });

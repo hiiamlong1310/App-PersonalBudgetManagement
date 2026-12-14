@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { toneClass, type Tone } from '@/lib/domain/tone';
 import { fmt } from '@/lib/format';
@@ -83,15 +83,30 @@ export function Hint({ children, label, className = '' }: { children: ReactNode;
  * Khối thu gọn: chỉ hiện tiêu đề + một con số tóm tắt; bấm vào mới mở nội dung.
  * Nội dung chỉ được dựng ở lần mở đầu tiên (biểu đồ, bảng dài không làm chậm lúc vào trang).
  */
-export function Fold({ title, icon: Icon, summary, children, className = '', hint, defaultOpen = false }: {
+export function Fold({ title, icon: Icon, summary, children, className = '', hint, defaultOpen = false, anchor }: {
   title: ReactNode; icon?: IconType; summary?: ReactNode; children: ReactNode; className?: string; hint?: ReactNode; defaultOpen?: boolean;
+  /** id để mở thẳng bằng liên kết `#anchor` (tự mở và cuộn tới). */
+  anchor?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [seen, setSeen] = useState(defaultOpen);
   const id = useId();
+  const ref = useRef<HTMLElement>(null);
   const toggle = () => { setSeen(true); setOpen((o) => !o); };
+  useEffect(() => {
+    if (!anchor) return;
+    const go = () => {
+      if (window.location.hash !== `#${anchor}`) return;
+      setSeen(true); setOpen(true);
+      window.setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    };
+    go();
+    const late = window.setTimeout(go, 150); // điều hướng trong app: địa chỉ (#) có thể cập nhật sau khi trang dựng
+    window.addEventListener('hashchange', go);
+    return () => { window.clearTimeout(late); window.removeEventListener('hashchange', go); };
+  }, [anchor]);
   return (
-    <section className={`glass min-w-0 overflow-hidden rounded-[22px] ${className}`}>
+    <section ref={ref} id={anchor} className={`glass min-w-0 scroll-mt-20 overflow-hidden rounded-[22px] ${className}`}>
       <h2 className="font-display text-[15px] font-semibold tracking-[-0.005em] text-ink">
         <button
           type="button" onClick={toggle} aria-expanded={open} aria-controls={id}

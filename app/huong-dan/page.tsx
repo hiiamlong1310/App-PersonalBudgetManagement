@@ -4,8 +4,9 @@ import { Palette, Shapes, Zap } from 'lucide-react';
 import { Btn, Card, inputCls, PageTitle, Pill } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
+import { SPEND_LABEL, spendOf, spendOptions, TODAY_ORDERS } from '@/lib/domain/categories';
 import { mixWhite } from '@/lib/domain/colorScale';
-import type { Category } from '@/lib/domain/types';
+import type { Category, SpendMode } from '@/lib/domain/types';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
 import { t } from '@/lib/i18n';
@@ -40,6 +41,19 @@ function ColorCell({ c }: { c: Category }) {
     />
   );
 }
+/** "Lần chi tới": chỉ 6 danh mục của Mục Tiêu Hôm Nay. "Theo lịch" chỉ có ở Hẹn hò, Xe, Bạn bè (có cột trong Lịch). */
+function SpendCell({ c, full }: { c: Category; full?: boolean }) {
+  const { updateCategory } = useApp();
+  if (!TODAY_ORDERS.includes(c.order as (typeof TODAY_ORDERS)[number])) return <span className="text-faint">—</span>;
+  return (
+    <select
+      value={spendOf(c)} onChange={(e) => updateCategory({ ...c, spend: e.target.value as SpendMode })} aria-label={t('Lần chi tới {x}', { x: c.name })}
+      className={`${inputCls} !py-1.5 !text-[15px] ${full ? '' : '!w-44'}`}
+    >
+      {spendOptions(c.order).map((o) => <option key={o} value={o}>{t(SPEND_LABEL[o])}</option>)}
+    </select>
+  );
+}
 function NoteCell({ c, full }: { c: Category; full?: boolean }) {
   const { updateCategory } = useApp();
   const [v, setV] = useState(c.note);
@@ -59,12 +73,13 @@ export default function GuidePage() {
     { key: 'n', header: t('Danh mục'), sticky: true, render: (c) => <NameCell c={c} /> },
     { key: 'g', header: t('Nhóm'), render: (c) => <span className="font-medium">{t(c.group)}</span> },
     { key: 'f', header: t('Dòng tiền'), render: (c) => (c.flow === 'in' ? <span className="font-medium text-brand-700">{t('Tiền vào')}</span> : <span className="text-muted">{t('Tiền ra')}</span>) },
+    { key: 's', header: t('Lần chi tới'), render: (c) => <SpendCell c={c} /> },
     { key: 'c', header: t('Màu'), render: (c) => <ColorCell c={c} />, style: (c) => ({ background: mixWhite(c.color, 0.85) }) },
     { key: 'no', header: t('Ghi gì vào đây'), render: (c) => <NoteCell c={c} /> },
   ];
   return (
     <>
-      <PageTitle title={t('Hướng dẫn & danh mục')} hint={t('Sửa tên, màu, ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')} />
+      <PageTitle title={t('Hướng dẫn & danh mục')} hint={t('Sửa tên, màu, lần chi tới và ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')} />
       <div className="mb-4 grid gap-4 md:grid-cols-2">
         <Card title={t('Cách dùng nhanh')} icon={Zap}>
           <ol className="space-y-2.5 text-[14px] leading-relaxed">
@@ -72,7 +87,7 @@ export default function GuidePage() {
               <>{t('Mỗi khoản thu/chi: bấm')} <b>{t('＋ Nhập')}</b>{t(', gõ số tiền (35k = 35,000), chọn danh mục, lưu.')}</>,
               <>{t('Kỳ lương chạy từ ngày')} <b>25</b> {t('đến ngày')} <b>24</b> {t('tháng sau. Ngày 25 sang kỳ mới.')}</>,
               <>{t('Cho người khác mượn tiền ghi vào')} <b>Gửi tiết kiệm</b>{t('; nhận lại ghi vào')} <b>Rút tiết kiệm</b>.</>,
-              <>{t('Đánh dấu ngày định chi ở')} <b>{t('Lịch')}</b> {t('cho Hẹn hò, Xe, Bạn bè — trang')} <b>{t('Hôm nay')}</b> {t('sẽ chia ngân sách theo lịch.')}</>,
+              <>{t('Khoản "Theo lịch": đánh dấu ngày định chi ở')} <b>{t('Lịch')}</b> {t('trong trang')} <b>{t('Ngân sách')}</b> {t('— trang')} <b>{t('Hôm nay')}</b> {t('sẽ chia ngân sách theo lịch.')}</>,
               <>{t('Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô')} <b>{t('Chốt kỳ')}</b> {t('ở trang Ngân sách.')}</>,
             ].map((x, i) => (
               <li key={i} className="flex gap-3">
@@ -91,16 +106,22 @@ export default function GuidePage() {
           </div>
         </Card>
       </div>
-      <Card title={t('Danh mục (16)')} icon={Shapes}>
+      <Card
+        title={t('Danh mục (16)')} icon={Shapes}
+        hint={t('Lần chi tới — Hằng ngày: chia đều cho số ngày còn lại của kỳ. Theo lịch: chia cho số ngày đánh dấu ở Lịch (trang Ngân sách). Bất cứ lúc nào: chi khi cần, miễn còn quỹ kỳ này; chỉ cảnh báo khi hết quỹ.')}
+      >
         {phone ? (
           <RowList
             flat rows={data.categories} rowKey={(c) => String(c.order)}
             accent={(c) => c.color}
             title={(c) => c.name}
-            sub={(c) => <>{t(c.group)} · <span className={c.flow === 'in' ? 'font-medium text-brand-700' : ''}>{flowLabel(c)}</span></>}
+            sub={(c) => <>{t(c.group)} · <span className={c.flow === 'in' ? 'font-medium text-brand-700' : ''}>{flowLabel(c)}</span>{TODAY_ORDERS.includes(c.order as (typeof TODAY_ORDERS)[number]) && <> · {t(SPEND_LABEL[spendOf(c)])}</>}</>}
             details={(c) => (
               <div className="space-y-3 rounded-2xl bg-white/65 p-3 ring-1 ring-slate-900/[.05]">
                 <div><span className="text-[12.5px] text-muted">{t('Danh mục')}</span><NameCell c={c} full /></div>
+                {TODAY_ORDERS.includes(c.order as (typeof TODAY_ORDERS)[number]) && (
+                  <div className="flex items-center justify-between gap-3"><span className="text-[12.5px] text-muted">{t('Lần chi tới')}</span><SpendCell c={c} full /></div>
+                )}
                 <div className="flex items-center justify-between gap-3"><span className="text-[12.5px] text-muted">{t('Màu')}</span><ColorCell c={c} /></div>
                 <div><span className="text-[12.5px] text-muted">{t('Ghi gì vào đây')}</span><NoteCell c={c} full /></div>
               </div>

@@ -1,3 +1,4 @@
+import { ROLE } from './categories';
 import { diffDays } from './dates';
 import type { TodayReport } from './today';
 
@@ -18,6 +19,8 @@ export type AdviceKind =
 export interface Advice {
   kind: AdviceKind;
   tone: 'bad' | 'warn';
+  /** Danh mục bị cảnh báo (không có với cảnh báo chung như tổng vượt kế hoạch). */
+  order?: number;
   name?: string;
   color?: string;
   /** Số tiền chính của cảnh báo (luôn dương). */
@@ -42,12 +45,14 @@ export function buildAdvice(d: TodayReport): Advice[] {
   const sched = new Map(d.schedule.map((s) => [s.order, s]));
 
   for (const r of d.rows) {
-    const base = { name: r.name, color: r.color };
+    const base = { order: r.order, name: r.name, color: r.color };
+    if (r.status === 'Vượt quỹ') { out.push({ ...base, kind: 'over-period', tone: 'bad', amount: Math.max(0, r.Dt + r.I - r.C) }); continue; }
     if (r.status === 'Hết quỹ, tạm dừng') { out.push({ ...base, kind: r.Er < 0 ? 'over-period' : 'empty', tone: 'bad', amount: Math.max(0, -r.Er) }); continue; }
     if (r.status === 'Vượt mức hôm nay') { out.push({ ...base, kind: 'over-today', tone: 'bad', amount: -r.J }); continue; }
     if (r.status === 'Ngoài kế hoạch') { out.push({ ...base, kind: 'off-plan', tone: 'bad', amount: r.I }); continue; }
     if (r.status === 'Chưa lên lịch') { out.push({ ...base, kind: 'unscheduled', tone: 'warn', amount: r.Er }); continue; }
-    if (r.C <= 0 || r.Er <= 0) continue;
+    // Khoản chi bất cứ lúc nào: chi dồn một lần là bình thường, chỉ nhắc khi hết/vượt quỹ
+    if (r.C <= 0 || r.Er <= 0 || r.kind === 'anytime') continue;
 
     let expected: number, plan: number;
     let per: 'day' | 'time';
@@ -62,7 +67,7 @@ export function buildAdvice(d: TodayReport): Advice[] {
     if (expected > 0 && gap >= FAST_GAP - 1e-9) out.push({ ...base, kind: 'fast', tone: 'warn', gap, per, level: r.G, plan });
   }
 
-  if (d.specialFund < 0) out.push({ kind: 'special', tone: 'bad', amount: -d.specialFund });
+  if (d.specialFund < 0) out.push({ kind: 'special', tone: 'bad', order: ROLE.special, amount: -d.specialFund });
   if (d.overPlan > 0) out.push({ kind: 'over-plan', tone: 'warn', amount: d.overPlan, saving: d.projectedSaving });
 
   // Đỏ trước vàng; giữ thứ tự danh mục trong cùng một mức
