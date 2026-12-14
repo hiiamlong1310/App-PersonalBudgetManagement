@@ -63,7 +63,7 @@ export default function CalendarPage() {
     <>
       <PageTitle
         title={t('Lịch chi & nhắc việc')}
-        sub={t('Đánh dấu ngày định chi cho khoản theo lịch · Mục Tiêu Hôm Nay chia ngân sách theo số lần đã đánh dấu.')}
+        hint={t('Đánh dấu ngày định chi cho khoản theo lịch · Mục Tiêu Hôm Nay chia ngân sách theo số lần đã đánh dấu.')}
         right={<PeriodNav label={t(periodLabel(period))} onPrev={() => setPeriod(addPeriods(period, -1))} onNext={() => setPeriod(addPeriods(period, 1))} onToday={() => setPeriod(periodOf(today))} />}
       />
       <Swap k={period}>

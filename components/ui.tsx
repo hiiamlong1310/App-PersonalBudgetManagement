@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { toneClass, type Tone } from '@/lib/domain/tone';
 import { fmt } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -12,35 +12,150 @@ export function Money({ v, zero, tone, className = '' }: { v: number | null | un
   return <span className={`amt ${toneClass(v, tone)} ${className}`}>{fmt(v, zero)}</span>;
 }
 
-/** Khối kính. `flush` = bỏ lề trong (cho bảng tràn sát mép). */
-export function Card({ title, right, children, className = '', flush, icon: Icon }: {
-  title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; flush?: boolean; icon?: IconType;
+/** Khối kính. `flush` = bỏ lề trong (cho bảng tràn sát mép). `hint` = chữ giải thích ẩn sau nút ⓘ. */
+export function Card({ title, right, children, className = '', flush, icon: Icon, hint }: {
+  title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; flush?: boolean; icon?: IconType; hint?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const head = title || right || hint;
   return (
     <section className={`glass min-w-0 overflow-hidden rounded-[22px] ${className}`}>
-      {(title || right) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3.5 sm:px-5">
+      {head && (
+        <header className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3 sm:px-5">
           <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-semibold tracking-[-0.005em] text-ink">
             {Icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-700"><Icon size={16} strokeWidth={2.2} /></span>}
             <span className="min-w-0">{title}</span>
+            {hint && <InfoBtn open={open} onClick={() => setOpen((o) => !o)} controls={id} />}
           </h2>
           {right}
         </header>
       )}
-      <div className={flush ? '' : `px-4 pb-4 sm:px-5 ${title || right ? 'pt-1' : 'pt-4'}`}>{children}</div>
+      {hint && <Collapse open={open} id={id}><HintText className="mx-4 mb-2 sm:mx-5">{hint}</HintText></Collapse>}
+      <div className={flush ? '' : `px-4 pb-4 sm:px-5 ${head ? 'pt-1' : 'pt-4'}`}>{children}</div>
     </section>
   );
 }
 
-export function PageTitle({ title, sub, right, eyebrow }: { title: string; sub?: ReactNode; right?: ReactNode; eyebrow?: ReactNode }) {
+/** Mở / đóng mượt (cao từ 0 → đủ nội dung). Đóng thì `inert` để không bấm nhầm vào phần ẩn. */
+export function Collapse({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-      <div className="min-w-0">
-        {eyebrow && <div className="mb-1 text-[12px] font-semibold uppercase tracking-[0.08em] text-brand-700">{eyebrow}</div>}
-        <h1 className="font-display text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink md:text-[30px]">{title}</h1>
-        {sub && <div className="mt-1.5 text-pretty text-[13.5px] leading-snug text-muted">{sub}</div>}
+    <div id={id} className="grid transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: open ? '1fr' : '0fr' }} inert={!open}>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
+/** Nút ⓘ: bấm để xem chữ giải thích (mặc định ẩn cho gọn). */
+export function InfoBtn({ open, onClick, controls }: { open: boolean; onClick: () => void; controls: string }) {
+  return (
+    <button
+      type="button" onClick={onClick} aria-expanded={open} aria-controls={controls} aria-label={t('Giải thích')} title={t('Giải thích')}
+      className={`-my-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-slate-900/[.05] active:scale-90 ${open ? 'text-brand-700' : 'text-faint'}`}
+    >
+      <Info size={17} strokeWidth={2.2} />
+    </button>
+  );
+}
+
+function HintText({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`rounded-2xl bg-white/60 px-3.5 py-2.5 text-pretty text-[13px] font-normal leading-relaxed text-muted ring-1 ring-slate-900/[.05] ${className}`}>{children}</div>;
+}
+
+/** Chữ giải thích đứng riêng: chỉ hiện nút ⓘ, bấm mới mở. */
+export function Hint({ children, label, className = '' }: { children: ReactNode; label?: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className={className}>
+      <button
+        type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id}
+        className={`-ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-[12.5px] font-medium transition hover:bg-slate-900/[.04] ${open ? 'text-brand-700' : 'text-faint'}`}
+      >
+        <Info size={15} strokeWidth={2.2} aria-hidden="true" />{label ?? t('Giải thích')}
+      </button>
+      <Collapse open={open} id={id}><HintText className="mt-1">{children}</HintText></Collapse>
+    </div>
+  );
+}
+
+/**
+ * Khối thu gọn: chỉ hiện tiêu đề + một con số tóm tắt; bấm vào mới mở nội dung.
+ * Nội dung chỉ được dựng ở lần mở đầu tiên (biểu đồ, bảng dài không làm chậm lúc vào trang).
+ */
+export function Fold({ title, icon: Icon, summary, children, className = '', hint, defaultOpen = false }: {
+  title: ReactNode; icon?: IconType; summary?: ReactNode; children: ReactNode; className?: string; hint?: ReactNode; defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [seen, setSeen] = useState(defaultOpen);
+  const id = useId();
+  const toggle = () => { setSeen(true); setOpen((o) => !o); };
+  return (
+    <section className={`glass min-w-0 overflow-hidden rounded-[22px] ${className}`}>
+      <h2 className="font-display text-[15px] font-semibold tracking-[-0.005em] text-ink">
+        <button
+          type="button" onClick={toggle} aria-expanded={open} aria-controls={id}
+          className="flex min-h-[56px] w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-white/40 sm:px-5"
+        >
+          {Icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-700"><Icon size={16} strokeWidth={2.2} /></span>}
+          <span className="min-w-0 flex-1">{title}</span>
+          {summary !== undefined && summary !== null && <span className="amt shrink-0 font-sans text-[14px] font-semibold text-ink-2">{summary}</span>}
+          <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-faint transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </h2>
+      <Collapse open={open} id={id}>
+        {seen && (
+          <div className="px-4 pb-4 pt-1 sm:px-5">
+            {hint && <Hint className="mb-2">{hint}</Hint>}
+            {children}
+          </div>
+        )}
+      </Collapse>
+    </section>
+  );
+}
+
+/** Nút chọn 2–3 chế độ (7 ngày / cả kỳ…). */
+export function Seg<T extends string>({ value, onChange, options, label }: {
+  value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 rounded-full bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+      {options.map((o) => {
+        const on = o.id === value;
+        return (
+          <button
+            key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
+            className={`h-9 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Đầu trang. Điện thoại: thanh trên cùng đã có tên trang nên tiêu đề lớn chỉ dành cho trình đọc màn hình.
+ * `hint` = chữ giải thích, ẩn sau nút ⓘ.
+ */
+export function PageTitle({ title, sub, right, hint }: { title: string; sub?: ReactNode; right?: ReactNode; hint?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="mb-3 desk:mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 desk:items-end">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1">
+            <h1 className="sr-only font-display text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink desk:not-sr-only md:text-[30px]">{title}</h1>
+            {hint && <InfoBtn open={open} onClick={() => setOpen((o) => !o)} controls={id} />}
+          </div>
+          {sub && <div className="text-pretty text-[13.5px] font-medium leading-snug text-muted desk:mt-1 desk:font-normal">{sub}</div>}
+        </div>
+        {right}
       </div>
-      {right}
+      {hint && <Collapse open={open} id={id}><HintText className="mt-2">{hint}</HintText></Collapse>}
     </div>
   );
 }
@@ -206,9 +321,9 @@ export function Swap({ k, children, className = '' }: { k: string; children: Rea
 
 export function PeriodNav({ label, onPrev, onNext, onToday, sub }: { label: string; onPrev: () => void; onNext: () => void; onToday?: () => void; sub?: string }) {
   return (
-    <div className="glass inline-flex items-center gap-0.5 rounded-full p-1">
+    <div className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto">
       <IconBtn onClick={onPrev} aria-label={t('Kỳ trước')}><ChevronLeft size={19} /></IconBtn>
-      <div className="min-w-[8.5rem] px-1 text-center leading-tight">
+      <div className="min-w-[8.5rem] flex-1 px-1 text-center leading-tight">
         <div key={label} className="fade-in font-display text-[15px] font-semibold text-ink">{label}</div>
         {sub && <div key={sub} className="fade-in text-[11px] text-faint">{sub}</div>}
       </div>

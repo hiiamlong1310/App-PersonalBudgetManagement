@@ -1,20 +1,42 @@
 'use client';
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Tooltip, XAxis } from 'recharts';
 import type { TodayRow } from '@/lib/domain/today';
 import { fmt, fmtK } from '@/lib/format';
-import { A, AXIS, bottomLabel, ChartBox, DASH, GRID, Legend, shortCat, TIP } from './common';
+import { A, bottomLabel, ChartBox, DASH, GRID, Legend, shortCat, TIP } from './common';
 import { t } from '@/lib/i18n';
 
-/** "Được chi" vẽ khung nét đứt, "đã chi" tô màu danh mục; nhãn ở đáy cột. */
+const clip = (s: string, n = 9) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/**
+ * Hôm nay theo danh mục: khung nét đứt = được chi, cột màu = đã chi (số ở đáy cột).
+ * Dưới tên danh mục là số còn được chi (đỏ khi đã vượt, "—" khi hôm nay không có lịch).
+ */
 export function TodayBars({ rows }: { rows: TodayRow[] }) {
-  const data = rows.map((r) => ({ name: shortCat(r.name), allowed: Math.round(r.H), spent: r.I, color: r.color }));
+  const data = rows.map((r) => ({
+    name: shortCat(r.name), allowed: Math.round(r.H), spent: r.I, color: r.color,
+    left: Math.round(r.J), idle: r.H === 0 && r.I === 0,
+  }));
+  const Tick = (p: { x?: number | string; y?: number | string; index?: number; payload?: { value?: unknown; index?: number } }) => {
+    const i = p.payload?.index ?? p.index ?? data.findIndex((d) => d.name === p.payload?.value);
+    const d = data[i];
+    if (!d) return <g />;
+    return (
+      <g transform={`translate(${Number(p.x)},${Number(p.y)})`}>
+        <text textAnchor="middle" fontSize={11}>
+          <tspan x={0} dy={10} style={{ fill: '#64748b' }}>{clip(d.name)}</tspan>
+          <tspan x={0} dy={15} fontWeight={700} fontSize={12} style={{ fill: d.left < 0 ? 'var(--money-out)' : '#0f172a' }}>
+            {d.idle ? '—' : fmtK(d.left)}
+          </tspan>
+        </text>
+      </g>
+    );
+  };
   return (
     <>
-      <ChartBox title={t('Hôm nay: được chi (nét đứt) và đã chi (tô màu)')} height={240}>
-        <BarChart data={data} barGap={-30} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+      <ChartBox height={236}>
+        <BarChart data={data} barGap={-30} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="name" {...AXIS} interval={0} />
-          <YAxis {...AXIS} tickFormatter={fmtK} width={44} />
+          <XAxis dataKey="name" interval={0} tick={Tick} tickLine={false} axisLine={false} height={38} />
           <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'allowed' ? t('Được chi') : t('Đã chi')]} />
           <Bar dataKey="allowed" barSize={30} radius={[8, 8, 2, 2]} {...DASH} {...A} />
           <Bar dataKey="spent" barSize={30} radius={[8, 8, 2, 2]} {...A} animationBegin={150}>
@@ -23,7 +45,7 @@ export function TodayBars({ rows }: { rows: TodayRow[] }) {
           </Bar>
         </BarChart>
       </ChartBox>
-      <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi (màu danh mục)', color: 'var(--color-brand-500)' }]} />
+      <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi', color: 'var(--color-brand-500)' }, { label: 'Số dưới tên: còn được chi' }]} />
     </>
   );
 }

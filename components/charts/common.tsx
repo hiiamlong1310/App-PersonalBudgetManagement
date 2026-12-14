@@ -52,7 +52,7 @@ export function Legend({ items }: { items: { label: ReactNode; color?: string; l
             ? <i className="inline-block w-4" style={{ borderTop: `2px ${it.line} ${it.color ?? '#0f172a'}` }} />
             : it.box === 'dashed'
               ? <i className="inline-block h-2.5 w-2.5 rounded-[3px] border border-dashed border-slate-400" />
-              : <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: it.color }} />}
+              : it.color ? <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: it.color }} /> : null}
           {typeof it.label === 'string' ? t(it.label) : it.label}
         </span>
       ))}

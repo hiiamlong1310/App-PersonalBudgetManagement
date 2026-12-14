@@ -64,7 +64,7 @@ export default function GuidePage() {
   ];
   return (
     <>
-      <PageTitle title={t('Hướng dẫn & danh mục')} sub={t('Sửa tên, màu, ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')} />
+      <PageTitle title={t('Hướng dẫn & danh mục')} hint={t('Sửa tên, màu, ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')} />
       <div className="mb-4 grid gap-4 md:grid-cols-2">
         <Card title={t('Cách dùng nhanh')} icon={Zap}>
           <ol className="space-y-2.5 text-[14px] leading-relaxed">

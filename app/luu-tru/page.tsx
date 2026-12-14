@@ -24,7 +24,7 @@ export default function ArchivePage() {
   const summary = data.archive.summaries[key];
   return (
     <>
-      <PageTitle title={t('Lưu trữ · Nhật ký Kỳ 10/2026')} sub={t('25/10/2026 – 24/11/2026 · chỉ để tra cứu, không tính vào báo cáo · danh mục cũ của Ver4')} />
+      <PageTitle title={t('Lưu trữ · Nhật ký Kỳ 10/2026')} hint={t('25/10/2026 – 24/11/2026 · chỉ để tra cứu, không tính vào báo cáo · danh mục cũ của Ver4')} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
         <Card title={t('Chốt Kỳ 10/2026')} icon={Archive} className="self-start">
           {summary ? (

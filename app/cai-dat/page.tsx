@@ -44,8 +44,7 @@ export default function SettingsPage() {
     <>
       <PageTitle title={t('Cài đặt')} />
 
-      <Card title={t('Giao diện & ngôn ngữ')} icon={Palette} className="mb-4">
-        <p className="mb-3 text-[12.5px] text-faint">{t('Lưu riêng trên thiết bị này. Mở lại app vẫn giữ lựa chọn.')}</p>
+      <Card title={t('Giao diện & ngôn ngữ')} icon={Palette} className="mb-4" hint={t('Lưu riêng trên thiết bị này. Mở lại app vẫn giữ lựa chọn.')}>
         <div className="grid gap-5 md:grid-cols-2">
           <fieldset>
             <legend className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink-2"><Palette size={15} />{t('Theme')}</legend>
@@ -94,7 +93,10 @@ export default function SettingsPage() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={t('Kết nối GitHub')} icon={KeyRound}>
+        <Card
+          title={t('Kết nối GitHub')} icon={KeyRound}
+          hint={<>{!demo && <p className="mb-2">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}<p>{t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p></>}
+        >
           {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : (
             <dl className="space-y-0.5 text-[13.5px]">
               <KV k={t('Repo dữ liệu')} v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
@@ -102,14 +104,12 @@ export default function SettingsPage() {
               <KV k="Token" v={t('đã mã hoá bằng PIN trên thiết bị này')} />
             </dl>
           )}
-          {!demo && <p className="mt-3 text-[13px] leading-relaxed text-muted">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             {!demo && <Btn onClick={() => void lock()}><Lock size={16} />{t('Khoá ngay')}</Btn>}
             <Btn kind="danger" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
               <LogOut size={16} />{t('Đăng xuất / xoá token')}
             </Btn>
           </div>
-          <p className="mt-3 text-[12.5px] text-faint">{t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p>
         </Card>
 
         <Card title={t('Đồng bộ')} icon={RefreshCw}>
@@ -147,12 +147,12 @@ export default function SettingsPage() {
           </dl>
         </Card>
 
-        <Card title={t('Xuất dữ liệu / backup')} icon={Database}>
+        <Card
+          title={t('Xuất dữ liệu / backup')} icon={Database}
+          hint={t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config ? config.repo : 'finance-data' })}
+        >
           <Btn kind="primary" onClick={zip}><Download size={17} />{t('Tải toàn bộ (.zip)')}</Btn>
           {msg && <p className="fade-in mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
-          <p className="mt-3 text-[12.5px] leading-relaxed text-faint">
-            {t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config ? config.repo : 'finance-data' })}
-          </p>
         </Card>
       </div>
 

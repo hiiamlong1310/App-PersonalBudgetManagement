@@ -1,17 +1,17 @@
 'use client';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Hash, Plus, ReceiptText, Scale, Search } from 'lucide-react';
-import { Btn, Card, Empty, inputCls, KV, Money, PageTitle, PeriodNav, Stat, Swap } from '@/components/ui';
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleCheck, Plus, ReceiptText, Search, TriangleAlert, X } from 'lucide-react';
+import { Btn, Collapse, Empty, inputCls, KV, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { useMoneyFx } from '@/components/MoneyFx';
 import { useQuick } from '@/components/Shell';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { categoryCellBg, percentileRank } from '@/lib/domain/colorScale';
 import { amountLevel, toneOf, type Tone } from '@/lib/domain/tone';
-import { fmtDate, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
+import { fmtDate, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { addPeriods, periodEnd, periodLabel, periodOf, periodStart } from '@/lib/domain/period';
 import { reconcileCash } from '@/lib/domain/cash';
-import type { Tx } from '@/lib/domain/types';
-import { fmt, parseAmount } from '@/lib/format';
+import type { Group, Tx } from '@/lib/domain/types';
+import { fmt, fmtK, parseAmount } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
@@ -44,17 +44,27 @@ function CashInput({ account, amount }: { account: string; amount: number }) {
   );
 }
 
+/** Bộ lọc danh mục: '' = tất cả, 'g:<nhóm>' = cả nhóm, 'c:<tên>' = một danh mục. */
+type CatFilter = '' | `g:${string}` | `c:${string}`;
+
 export default function JournalPage() {
   const { model, data, today } = useApp();
   const quick = useQuick();
   const desktop = !usePhone();
   const [period, setPeriod] = useState(periodOf(today));
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('');
+  const [cat, setCat] = useState<CatFilter>('');
+  const [day, setDay] = useState('');
+  const [openSum, setOpenSum] = useState(false);
   const S = periodStart(period), E = periodEnd(period);
 
   const rec = useMemo(() => reconcileCash(model, today), [model, today]);
   const catByName = useMemo(() => new Map(data.categories.map((c) => [c.name, c])), [data.categories]);
+  const groups = useMemo(() => {
+    const m = new Map<Group, string[]>();
+    for (const c of data.categories) m.set(c.group, [...(m.get(c.group) ?? []), c.name]);
+    return [...m];
+  }, [data.categories]);
   const sortedByCat = useMemo(() => {
     const m = new Map<string, number[]>();
     for (const x of data.transactions) m.set(x.category, [...(m.get(x.category) ?? []), x.amount]);
@@ -63,80 +73,131 @@ export default function JournalPage() {
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
+    const okCat = (x: Tx) => !cat
+      || (cat.startsWith('c:') ? x.category === cat.slice(2) : catByName.get(x.category)?.group === cat.slice(2));
     return model.txs
-      .filter((x) => x.date >= S && x.date <= E && (!cat || x.category === cat) && (!ql || x.note.toLowerCase().includes(ql) || x.category.toLowerCase().includes(ql)))
+      .filter((x) => (day ? x.date === day : x.date >= S && x.date <= E) && okCat(x)
+        && (!ql || x.note.toLowerCase().includes(ql) || x.category.toLowerCase().includes(ql)))
       .reverse();
-  }, [model.txs, S, E, cat, q]);
-  const inflow = rows.filter((x) => catByName.get(x.category)?.flow === 'in').reduce((s, x) => s + x.amount, 0);
-  const outflow = rows.filter((x) => catByName.get(x.category)?.flow !== 'in').reduce((s, x) => s + x.amount, 0);
+  }, [model.txs, S, E, day, cat, q, catByName]);
+  const isIn = (x: Tx) => catByName.get(x.category)?.flow === 'in';
+  const inflow = rows.filter(isIn).reduce((s, x) => s + x.amount, 0);
+  const outflow = rows.filter((x) => !isIn(x)).reduce((s, x) => s + x.amount, 0);
 
   const color = (x: Tx) => catByName.get(x.category)?.color ?? '#999999';
   const level = (x: Tx) => amountLevel(percentileRank(x.amount, sortedByCat.get(x.category) ?? [x.amount]));
   const amount = (x: Tx) => <Amount v={x.amount} tone={toneOf(catByName.get(x.category))} level={level(x)} color={color(x)} />;
-  const groupOf = (x: Tx) => { const g = catByName.get(x.category)?.group; return g ? t(g) : ''; };
 
   const cols: Col<Tx>[] = [
     { key: 'd', header: t('Ngày'), sticky: true, render: (x) => <>{fmtDate(x.date).slice(0, 5)} <span className="text-[11px] text-faint">{t(WEEKDAY_LABEL[weekday(x.date)])}</span></> },
     { key: 'c', header: t('Danh mục'), render: (x) => <b>{x.category}</b>, style: (x) => ({ background: categoryCellBg(color(x)) }) },
     { key: 'a', header: t('Số tiền (đ)'), num: true, render: amount },
     { key: 'n', header: t('Nội dung'), render: (x) => <span className="inline-block max-w-[18rem] truncate align-bottom md:max-w-[32rem]">{x.note}</span> },
-    { key: 'g', header: t('Nhóm'), render: (x) => <span className="text-muted">{groupOf(x)}</span> },
   ];
+
+  const goPeriod = (p: string) => { setDay(''); setPeriod(p); };
+  const pickDay = (v: string) => { setDay(v); if (v) setPeriod(periodOf(v)); };
+  const filtered = !!(q.trim() || cat || day);
+  const diffOk = rec.diff === 0;
 
   return (
     <>
       <PageTitle
         title={t('Nhật ký thu chi')}
-        sub={`${t(periodLabel(period))} · ${fmtDate(S)} – ${fmtDate(E)}`}
-        right={<PeriodNav label={t(periodLabel(period))} onPrev={() => setPeriod(addPeriods(period, -1))} onNext={() => setPeriod(addPeriods(period, 1))} onToday={() => setPeriod(periodOf(today))} />}
+        right={<PeriodNav label={t(periodLabel(period))} sub={`${fmtDM(S)} – ${fmtDM(E)}`} onPrev={() => goPeriod(addPeriods(period, -1))} onNext={() => goPeriod(addPeriods(period, 1))} onToday={() => goPeriod(periodOf(today))} />}
       />
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,360px)_1fr]">
-        <Card title={t('Tiền đang có (đếm để đối soát)')} icon={Scale}>
-          <div className="divide-y divide-slate-900/[.06]">
-            {rec.accounts.map((a) => <CashInput key={a.account} account={a.account} amount={a.amount} />)}
-          </div>
-          <dl className="mt-3 space-y-0.5 rounded-2xl bg-white/55 p-1.5 text-[13.5px] ring-1 ring-slate-900/[.05]">
-            <KV k={t('Tổng thực có')} v={<b>{fmt(rec.actualTotal)}</b>} />
-            <KV k={t('Số dư đầu kỳ hiện tại')} v={fmt(rec.open)} />
-            <KV k={t('Tiền vào − tiền ra kỳ này (đến hôm nay)')} v={<Money v={rec.net} tone="signed" />} />
-            <KV k={t('Số dư sổ sách đến hôm nay')} v={<Money v={rec.book} />} />
-            <KV strong tone={rec.diff !== 0 ? 'warn' : undefined} k={t('Chênh lệch (thực có − sổ sách)')} v={<Money v={rec.diff} zero="0" />} />
-          </dl>
-        </Card>
-        <div className="flex min-w-0 flex-col gap-3">
-          <Swap k={period + cat} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
-            <Stat icon={Hash} label={t('Số giao dịch')} value={rows.length} className="col-span-2 sm:col-span-1" />
-            <Stat icon={ArrowDownLeft} money="in" label={t('Tiền vào')} value={fmt(inflow)} />
-            <Stat icon={ArrowUpRight} money="out" label={t('Tiền ra')} value={fmt(outflow)} />
-          </Swap>
-          <div className="glass flex flex-wrap gap-2 rounded-[20px] p-2">
-            <div className="relative min-w-[12rem] flex-1">
-              <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
-              <input className={`${inputCls} !py-2.5 pl-10`} placeholder={t('Tìm nội dung…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Tìm')} />
-            </div>
-            <select className={`${inputCls} !w-auto !py-2.5`} value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t('Lọc danh mục')}>
-              <option value="">{t('Mọi danh mục')}</option>
-              {data.categories.map((c) => <option key={c.order} value={c.name}>{c.name}</option>)}
-            </select>
-            <Btn kind="primary" onClick={() => quick.open()}><Plus size={17} strokeWidth={2.5} />{t('Nhập')}</Btn>
-          </div>
+      {/* Tìm kiếm + lọc: luôn hiện */}
+      <div className="glass mb-3 grid gap-2 rounded-[20px] p-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="relative min-w-0">
+          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
+          <input className={`${inputCls} !py-2.5 pl-10`} placeholder={t('Tìm nội dung…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Tìm')} type="search" />
         </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2 sm:contents">
+          <div className="relative min-w-0">
+            {/* Ô ngày tự vẽ (gọn, giống nhau trên mọi máy); ô chọn ngày thật nằm đè lên, trong suốt */}
+            <label className={`${inputCls} relative flex h-11 cursor-pointer items-center gap-2 !py-0 ${day ? 'pr-10' : ''}`}>
+              <CalendarDays size={17} className="shrink-0 text-faint" aria-hidden="true" />
+              <span className={`truncate ${day ? 'font-semibold text-ink' : 'text-slate-400'}`}>{day ? `${t(WEEKDAY_LABEL[weekday(day)])}, ${fmtDM(day)}` : t('Ngày')}</span>
+              <input
+                type="date" aria-label={t('Lọc theo ngày')} value={day} onChange={(e) => pickDay(e.target.value)}
+                onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt cũ: tự mở khi chạm */ } }}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+            </label>
+            {day && (
+              <button type="button" onClick={() => setDay('')} aria-label={t('Bỏ lọc ngày')} className="absolute right-1 top-1/2 z-[1] flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-slate-900/[.06]">
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          <select className={`${inputCls} h-11 min-w-0 !py-2`} value={cat} onChange={(e) => setCat(e.target.value as CatFilter)} aria-label={t('Lọc danh mục')}>
+            <option value="">{t('Mọi danh mục')}</option>
+            {groups.map(([g, names]) => (
+              <optgroup key={g} label={t(g)}>
+                <option value={`g:${g}`}>{t('Cả nhóm {g}', { g: t(g) })}</option>
+                {names.map((n) => <option key={n} value={`c:${n}`}>{n}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        <div className="hidden desk:block"><Btn kind="primary" onClick={() => quick.open()}><Plus size={17} strokeWidth={2.5} />{t('Nhập')}</Btn></div>
       </div>
 
-      <Swap k={period + cat}>
-        {rows.length === 0 ? <Empty icon={ReceiptText}>{t('Chưa có giao dịch nào trong {p}.', { p: t(periodLabel(period)) })}</Empty> : desktop ? (
+      {/* Tóm tắt 1 dòng: tiền vào / ra + đối soát; chạm để mở */}
+      <section className="glass mb-3 overflow-hidden rounded-[20px]">
+        <button
+          type="button" onClick={() => setOpenSum((o) => !o)} aria-expanded={openSum} aria-controls="journal-sum"
+          className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-white/40"
+        >
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5 font-display text-[15px] font-bold">
+            <span className="inline-flex items-center gap-1 amt-in"><ArrowDownLeft size={16} strokeWidth={2.4} aria-hidden="true" /><span className="sr-only">{t('Tiền vào')}</span><span className="amt">{fmtK(inflow)}</span></span>
+            <span className="inline-flex items-center gap-1 amt-out"><ArrowUpRight size={16} strokeWidth={2.4} aria-hidden="true" /><span className="sr-only">{t('Tiền ra')}</span><span className="amt">{fmtK(outflow)}</span></span>
+            <span className="text-[12.5px] font-medium text-faint">{t('{n} giao dịch', { n: rows.length })}</span>
+          </span>
+          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${diffOk ? 'bg-emerald-100/80 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
+            {diffOk ? <CircleCheck size={14} aria-hidden="true" /> : <TriangleAlert size={14} aria-hidden="true" />}
+            {diffOk ? t('Ví khớp sổ') : t('Lệch {x}', { x: fmtK(rec.diff) })}
+          </span>
+        </button>
+        <Collapse open={openSum} id="journal-sum">
+          <div className="grid gap-x-6 gap-y-3 border-t border-[var(--hairline)] px-4 pb-4 pt-3 md:grid-cols-2">
+            <dl className="space-y-0.5 text-[13.5px]">
+              <KV k={t('Tiền vào')} v={<Money v={inflow} tone="in" zero="0" />} />
+              <KV k={t('Tiền ra')} v={<Money v={outflow} tone="out" zero="0" />} />
+              <KV k={t('Số giao dịch')} v={rows.length} />
+            </dl>
+            <div>
+              <div className="mb-1 text-[13px] font-semibold text-muted">{t('Tiền đang có (đếm để đối soát)')}</div>
+              <div className="divide-y divide-slate-900/[.06]">
+                {rec.accounts.map((a) => <CashInput key={a.account} account={a.account} amount={a.amount} />)}
+              </div>
+              <dl className="mt-2 space-y-0.5 rounded-2xl bg-white/55 p-1.5 text-[13.5px] ring-1 ring-slate-900/[.05]">
+                <KV k={t('Tổng thực có')} v={<b>{fmt(rec.actualTotal)}</b>} />
+                <KV k={t('Số dư đầu kỳ hiện tại')} v={fmt(rec.open)} />
+                <KV k={t('Tiền vào − tiền ra kỳ này (đến hôm nay)')} v={<Money v={rec.net} tone="signed" />} />
+                <KV k={t('Số dư sổ sách đến hôm nay')} v={<Money v={rec.book} />} />
+                <KV strong tone={rec.diff !== 0 ? 'warn' : undefined} k={t('Chênh lệch (thực có − sổ sách)')} v={<Money v={rec.diff} zero="0" />} />
+              </dl>
+            </div>
+            <p className="text-[12.5px] leading-relaxed text-faint md:col-span-2">{t('Chạm vào một dòng để sửa hoặc xoá. Số tiền xanh = tiền vào, tiết kiệm; đỏ = tiền ra, trả nợ. Vạch màu dưới số tiền: càng nhiều vạch = càng lớn so với các khoản cùng danh mục.')}</p>
+          </div>
+        </Collapse>
+      </section>
+
+      <Swap k={`${period}|${cat}|${day}`}>
+        {rows.length === 0 ? (
+          <Empty icon={ReceiptText}>{filtered ? t('Không có giao dịch phù hợp.') : t('Chưa có giao dịch nào trong {p}.', { p: t(periodLabel(period)) })}</Empty>
+        ) : desktop ? (
           <DataTable cols={cols} rows={rows} rowKey={(x) => x.id} onRowClick={(x) => quick.open(x)} maxHeight="70vh" />
         ) : (
-          <TxList rows={rows} onPick={(x) => quick.open(x)} group={groupOf} catBg={(x) => categoryCellBg(color(x))} dot={color} amount={amount} />
+          <TxList rows={rows} onPick={(x) => quick.open(x)} isIn={isIn} catBg={(x) => categoryCellBg(color(x))} dot={color} amount={amount} />
         )}
       </Swap>
-      <p className="mt-2.5 text-[12.5px] text-faint">{t('Chạm vào một dòng để sửa hoặc xoá. Số tiền xanh = tiền vào, tiết kiệm; đỏ = tiền ra, trả nợ. Vạch màu dưới số tiền: càng nhiều vạch = càng lớn so với các khoản cùng danh mục.')}</p>
     </>
   );
 }
 
-/** Danh sách gọn cho điện thoại: nhóm theo ngày. */
 /** Số tiền + 4 vạch màu danh mục: càng nhiều vạch = càng lớn so với các khoản cùng danh mục. */
 function Amount({ v, tone, level, color }: { v: number; tone?: Tone; level: number; color: string }) {
   return (
@@ -149,9 +210,12 @@ function Amount({ v, tone, level, color }: { v: number; tone?: Tone; level: numb
   );
 }
 
-function TxList({ rows, onPick, group, catBg, dot, amount }: {
-  rows: Tx[]; onPick: (x: Tx) => void; group: (x: Tx) => string; catBg: (x: Tx) => string; dot: (x: Tx) => string; amount: (x: Tx) => ReactNode;
+/** Danh sách gọn cho điện thoại: nhóm theo ngày, đầu mỗi ngày có tổng chi của ngày đó. */
+function TxList({ rows, onPick, isIn, catBg, dot, amount }: {
+  rows: Tx[]; onPick: (x: Tx) => void; isIn: (x: Tx) => boolean; catBg: (x: Tx) => string; dot: (x: Tx) => string; amount: (x: Tx) => ReactNode;
 }) {
+  const dayOut = new Map<string, number>();
+  for (const x of rows) if (!isIn(x)) dayOut.set(x.date, (dayOut.get(x.date) ?? 0) + x.amount);
   return (
     <div className="glass overflow-clip rounded-[22px]">
       {rows.map((x, i) => {
@@ -159,8 +223,9 @@ function TxList({ rows, onPick, group, catBg, dot, amount }: {
         return (
           <Fragment key={x.id}>
             {newDay && (
-              <div className="sticky top-[var(--app-top)] z-[1] border-b border-slate-900/[.05] bg-[var(--th-bg)] px-4 py-1.5 text-[12px] font-semibold text-muted">
-                {t(WEEKDAY_LABEL[weekday(x.date)])}, {fmtDate(x.date)}
+              <div className="sticky top-[var(--app-top)] z-[1] flex items-center justify-between gap-2 border-b border-slate-900/[.05] bg-[var(--th-bg)] px-4 py-1.5 text-[12px] font-semibold text-muted">
+                <span>{t(WEEKDAY_LABEL[weekday(x.date)])}, {fmtDate(x.date)}</span>
+                {(dayOut.get(x.date) ?? 0) > 0 && <Money v={dayOut.get(x.date)} tone="out" className="text-[12.5px]" />}
               </div>
             )}
             <button
@@ -170,7 +235,7 @@ function TxList({ rows, onPick, group, catBg, dot, amount }: {
               <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: dot(x) }} aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="inline-block rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-ink" style={{ background: catBg(x) }}>{x.category}</span>
-                <span className="mt-0.5 block truncate text-[13px] text-muted">{x.note || <span className="text-faint">—</span>} <span className="text-faint">· {group(x)}</span></span>
+                {x.note && <span className="mt-0.5 block truncate text-[13px] text-muted">{x.note}</span>}
               </span>
               <span className="shrink-0 pl-1 font-display text-[15.5px] text-ink">{amount(x)}</span>
             </button>

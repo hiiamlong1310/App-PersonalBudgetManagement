@@ -1,14 +1,15 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { BellRing, CalendarClock, Coins, Flame, PiggyBank, Sparkles, Target, Wallet } from 'lucide-react';
+import { BellRing, CalendarClock, CalendarDays, Coins, Flame, PiggyBank, Sparkles, Target } from 'lucide-react';
+import { AdviceList } from '@/components/AdviceList';
 import { TodayBars } from '@/components/charts/TodayBars';
-import { Btn, Card, Money, PageTitle, Pill, Stat, inputCls } from '@/components/ui';
+import { Card, Fold, Money, PageTitle, Pill, Stat } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
-import { fmtDate, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
+import { fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
+import { buildAdvice } from '@/lib/domain/advice';
 import { mixWhite } from '@/lib/domain/colorScale';
-import { periodLabel } from '@/lib/domain/period';
 import { buildToday, type TodayRow, type TodayStatus } from '@/lib/domain/today';
 import { fmt } from '@/lib/format';
 import { pick, t } from '@/lib/i18n';
@@ -26,6 +27,7 @@ export default function TodayPage() {
   const phone = usePhone();
   const D = picked || today;
   const d = useMemo(() => buildToday(model, D), [model, D]);
+  const advice = useMemo(() => buildAdvice(d), [d]);
 
   const cols: Col<TodayRow>[] = [
     {
@@ -55,92 +57,101 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageTitle
-        eyebrow={t(periodLabel(d.period))}
-        title={t('Hôm nay')}
-        sub={t('{wd}, {date} · {period} · còn {n} ngày (kể cả hôm nay)', { wd: t(WEEKDAY_LABEL[weekday(D)]), date: fmtDate(D), period: t(periodLabel(d.period)), n: d.R })}
-        right={
-          <div className="flex items-center gap-2">
-            <input type="date" aria-label={t('Ngày xem')} value={D} onChange={(e) => setPicked(e.target.value)} className={`${inputCls} !w-auto !py-2 !text-[15px]`} />
-            {picked && <Btn small onClick={() => setPicked('')}>{t('Hôm nay')}</Btn>}
-          </div>
-        }
-      />
+      <PageTitle title={t('Hôm nay')} />
 
-      <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        {/* Thẻ chính: còn được chi hôm nay */}
-        <section className={`relative isolate flex flex-col overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 ${hero.box}`}>
-          <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/50 blur-2xl" aria-hidden="true" />
-          <div className="pointer-events-none absolute -bottom-24 -left-10 -z-10 h-56 w-56 rounded-full bg-white/35 blur-2xl" aria-hidden="true" />
-          <div className="flex items-center justify-between gap-2">
-            <div className={`text-[13.5px] font-semibold ${hero.label}`}>{t('Còn được chi hôm nay')}</div>
-            <span className={`flex h-9 w-9 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 ${hero.icon}`}><Wallet size={18} /></span>
-          </div>
-          <div className="amt mt-1 font-display text-[40px] font-bold leading-none tracking-[-0.02em] sm:text-[46px]">
-            {fmt(d.left)}<span className={`ml-1 text-[20px] font-semibold ${hero.soft}`}>đ</span>
-          </div>
-          <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-white/60" role="progressbar" aria-label={t('Đã chi so với được chi hôm nay')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
-            <div className={`grow-x h-full rounded-full bg-gradient-to-r transition-[width] duration-700 ease-out ${hero.bar}`} style={{ width: `${ratio * 100}%` }} />
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:mt-auto lg:pt-4">
-            <div className="rounded-2xl bg-white/50 px-3 py-2.5 ring-1 ring-white/70">
-              <div className={`text-[12px] font-medium ${hero.label}`}>{t('Được chi hôm nay')}</div>
-              <div className="amt font-display text-[19px] font-bold">{fmt(d.allowed)}</div>
-              <div className={`text-[11.5px] ${hero.soft}`}>{t('chỉ các khoản linh động')}</div>
+      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-3">
+          {/* Thẻ chính: còn được chi hôm nay */}
+          <section className={`relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 ${hero.box}`}>
+            <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/50 blur-2xl" aria-hidden="true" />
+            <div className="pointer-events-none absolute -bottom-24 -left-10 -z-10 h-56 w-56 rounded-full bg-white/35 blur-2xl" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className={`text-[13.5px] font-semibold ${hero.label}`}>{t('Còn được chi hôm nay')}</div>
+                <div className={`text-[12.5px] font-medium ${hero.soft}`}>{t('{wd}, {date} · còn {n} ngày', { wd: t(WEEKDAY_LABEL[weekday(D)]), date: fmtDM(D), n: d.R })}</div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {picked && picked !== today && (
+                  <button type="button" onClick={() => setPicked('')} className={`h-10 rounded-xl bg-white/55 px-3 text-[13px] font-semibold ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
+                    {t('Về hôm nay')}
+                  </button>
+                )}
+                <label className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`} title={t('Xem ngày khác')}>
+                  <CalendarDays size={18} aria-hidden="true" />
+                  <input
+                    type="date" aria-label={t('Ngày xem')} value={D}
+                    onChange={(e) => setPicked(e.target.value)}
+                    onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt cũ: tự mở khi chạm */ } }}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+                </label>
+              </div>
             </div>
-            <div className="rounded-2xl bg-white/50 px-3 py-2.5 ring-1 ring-white/70">
-              <div className={`text-[12px] font-medium ${hero.label}`}>{t('Đã chi hôm nay')}</div>
-              <div className="font-display text-[19px] font-bold"><Money v={d.spent} tone="out" /></div>
+            <div className="amt mt-2 font-display text-[40px] font-bold leading-none tracking-[-0.02em] sm:text-[46px]">
+              {fmt(d.left)}<span className={`ml-1 text-[20px] font-semibold ${hero.soft}`}>đ</span>
             </div>
-          </div>
-        </section>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Stat icon={PiggyBank} money="in" label={t('Tiết kiệm kế hoạch kỳ')} value={<Money v={d.planSaving} tone="signed" />} />
-          <Stat icon={Flame} label={t('Đã chi vượt kế hoạch')} value={<Money v={d.overPlan} tone="out" />} money="out" tone={d.overPlan > 0 ? 'warn' : undefined} />
-          <Stat icon={Target} money="in" label={t('Tiết kiệm dự kiến cuối kỳ')} value={<Money v={d.projectedSaving} tone="signed" />} sub={t('nếu chi đúng mức từ nay')} />
-          <Stat icon={Sparkles} label={t('Quỹ Dịp đặc biệt còn')} value={<Money v={d.specialFund} />} tone={d.specialFund < 0 ? 'bad' : undefined} />
-          <Stat icon={Coins} className="col-span-2" label={t('Tổng còn lại đầu ngày')} value={<Money v={d.total.Er} />} sub={t('ngân sách {x}', { x: fmt(d.total.C) })} />
+            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/60" role="progressbar" aria-label={t('Đã chi so với được chi hôm nay')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
+              <div className={`grow-x h-full rounded-full bg-gradient-to-r transition-[width] duration-700 ease-out ${hero.bar}`} style={{ width: `${ratio * 100}%` }} />
+            </div>
+            <div className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] font-medium ${hero.label}`}>
+              <span>{t('Được chi')} <b className="amt font-display text-[15px] text-ink">{fmt(d.allowed, '0')}</b></span>
+              <span>{t('Đã chi')} <b className="font-display text-[15px]"><Money v={d.spent} tone="out" zero="0" /></b></span>
+            </div>
+          </section>
+          <AdviceList items={advice} />
         </div>
+
+        <Card title={t('Theo danh mục')} className="lg:h-full"><TodayBars rows={d.rows} /></Card>
       </div>
 
-      <Card className="mb-4"><TodayBars rows={d.rows} /></Card>
+      <div className="space-y-3">
+        <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>
+          {phone ? (
+            <RowList
+              flat rows={d.rows} rowKey={(r) => r.name} accent={(r) => r.color}
+              title={(r) => r.name}
+              sub={(r) => <Pill tone={statusTone(r.status)}>{t(r.status)}</Pill>}
+              value={(r) => <Money v={r.J} />} valueSub={() => t('Còn được chi')}
+              details={(r) => [
+                [t('Hôm nay được chi'), fmt(r.H)],
+                [t('Đã chi hôm nay'), <Money key="i" v={r.I} tone="out" />],
+                [t('Lần chi tới'), nextLabel(r.next)],
+                [t('Ngân sách kỳ'), fmt(r.C)],
+                [t('Đã chi trước hôm nay'), <Money key="dt" v={r.Dt} tone="out" />],
+                [t('Còn lại đầu ngày'), <Money key="er" v={r.Er} />],
+                [t('Mức mỗi ngày / lần'), fmt(r.G)],
+                [t('Số ngày / lần còn'), r.F],
+                [t('Cách tính'), t(r.how)],
+              ]}
+              footer={<TotalRow label={t('Tổng')} value={<Money v={d.total.J} />} valueSub={`${t('Được chi')} ${fmt(d.total.H)} · ${t('Đã chi')} ${fmt(d.total.I)}`} />}
+            />
+          ) : (
+            <DataTable cols={cols} rows={d.rows} rowKey={(r) => r.name} footer={
+              <tr className="total">
+                <td className="sticky-col">{t('Tổng')}</td><td />
+                <td className="num">{fmt(d.total.C)}</td><td className="num"><Money v={d.total.Dt} tone="out" /></td>
+                <td className="num"><Money v={d.total.Er} /></td><td /><td />
+                <td className="num">{fmt(d.total.H)}</td><td className="num"><Money v={d.total.I} tone="out" /></td>
+                <td className="num"><Money v={d.total.J} /></td><td /><td />
+              </tr>
+            } />
+          )}
+        </Fold>
 
-      <Card title={t('Mục tiêu từng danh mục')} icon={Target} className="mb-4">
-        {phone ? (
-          <RowList
-            flat rows={d.rows} rowKey={(r) => r.name} accent={(r) => r.color}
-            title={(r) => r.name}
-            sub={(r) => <span className="inline-flex flex-wrap items-center gap-1.5"><Pill tone={statusTone(r.status)}>{t(r.status)}</Pill><span>{t('Hôm nay được chi')}: <b className="amt font-semibold text-ink-2">{fmt(r.H)}</b></span></span>}
-            value={(r) => <Money v={r.J} />} valueSub={() => t('Còn được chi')}
-            details={(r) => [
-              [t('Đã chi hôm nay'), <Money key="i" v={r.I} tone="out" />],
-              [t('Lần chi tới'), nextLabel(r.next)],
-              [t('Ngân sách kỳ'), fmt(r.C)],
-              [t('Đã chi trước hôm nay'), <Money key="dt" v={r.Dt} tone="out" />],
-              [t('Còn lại đầu ngày'), <Money key="er" v={r.Er} />],
-              [t('Mức mỗi ngày / lần'), fmt(r.G)],
-              [t('Số ngày / lần còn'), r.F],
-              [t('Cách tính'), t(r.how)],
-            ]}
-            footer={<TotalRow label={t('Tổng')} value={<Money v={d.total.J} />} valueSub={`${t('Được chi')} ${fmt(d.total.H)} · ${t('Đã chi')} ${fmt(d.total.I)}`} />}
-          />
-        ) : (
-        <DataTable cols={cols} rows={d.rows} rowKey={(r) => r.name} footer={
-          <tr className="total">
-            <td className="sticky-col">{t('Tổng')}</td><td />
-            <td className="num">{fmt(d.total.C)}</td><td className="num"><Money v={d.total.Dt} tone="out" /></td>
-            <td className="num"><Money v={d.total.Er} /></td><td /><td />
-            <td className="num">{fmt(d.total.H)}</td><td className="num"><Money v={d.total.I} tone="out" /></td>
-            <td className="num"><Money v={d.total.J} /></td><td /><td />
-          </tr>
-        } />
-        )}
-        <p className="mt-2.5 text-[12.5px] text-faint">{t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}</p>
-      </Card>
+        <Fold
+          title={t('Tiết kiệm & quỹ')} icon={PiggyBank} summary={<Money v={d.projectedSaving} tone="signed" />}
+          hint={t('Số bên phải = tiết kiệm dự kiến cuối kỳ: tiết kiệm kế hoạch trừ phần đã chi vượt kế hoạch, nếu từ nay chi đúng mức.')}
+        >
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <Stat icon={PiggyBank} money="in" label={t('Tiết kiệm kế hoạch kỳ')} value={<Money v={d.planSaving} tone="signed" />} />
+            <Stat icon={Flame} label={t('Đã chi vượt kế hoạch')} value={<Money v={d.overPlan} tone="out" />} money="out" tone={d.overPlan > 0 ? 'warn' : undefined} />
+            <Stat icon={Target} money="in" label={t('Tiết kiệm dự kiến cuối kỳ')} value={<Money v={d.projectedSaving} tone="signed" />} />
+            <Stat icon={Sparkles} label={t('Quỹ Dịp đặc biệt còn')} value={<Money v={d.specialFund} />} tone={d.specialFund < 0 ? 'bad' : undefined} />
+            <Stat icon={Coins} className="col-span-2 lg:col-span-1" label={t('Tổng còn lại đầu ngày')} value={<Money v={d.total.Er} />} sub={t('ngân sách {x}', { x: fmt(d.total.C) })} />
+          </div>
+        </Fold>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={t('Khoản theo lịch (kỳ này)')} icon={CalendarClock}>
+        <Fold title={t('Khoản theo lịch')} icon={CalendarClock}>
           {phone ? (
             <RowList
               flat rows={d.schedule} rowKey={(r) => r.name}
@@ -150,22 +161,26 @@ export default function TodayPage() {
               details={(r) => [[t('Ngân sách / lần'), fmt(r.perTime)], [t('Số lần trong kỳ'), r.total]]}
             />
           ) : (
-          <DataTable
-            rows={d.schedule} rowKey={(r) => r.name}
-            cols={[
-              { key: 'n', header: t('Khoản'), sticky: true, render: (r) => <b>{r.name}</b> },
-              { key: 't', header: t('Số lần trong kỳ'), num: true, render: (r) => r.total },
-              { key: 'p', header: t('Đã qua'), num: true, render: (r) => r.passed },
-              { key: 'l', header: t('Còn lại'), num: true, render: (r) => r.left },
-              { key: 'b', header: t('Ngân sách / lần'), num: true, render: (r) => fmt(r.perTime) },
-              { key: 'c', header: t('Mức / lần hiện tại'), num: true, render: (r) => fmt(r.current) },
-            ]}
-          />
+            <DataTable
+              rows={d.schedule} rowKey={(r) => r.name}
+              cols={[
+                { key: 'n', header: t('Khoản'), sticky: true, render: (r) => <b>{r.name}</b> },
+                { key: 't', header: t('Số lần trong kỳ'), num: true, render: (r) => r.total },
+                { key: 'p', header: t('Đã qua'), num: true, render: (r) => r.passed },
+                { key: 'l', header: t('Còn lại'), num: true, render: (r) => r.left },
+                { key: 'b', header: t('Ngân sách / lần'), num: true, render: (r) => fmt(r.perTime) },
+                { key: 'c', header: t('Mức / lần hiện tại'), num: true, render: (r) => fmt(r.current) },
+              ]}
+            />
           )}
-        </Card>
-        <Card title={t('Nhắc việc 14 ngày tới')} icon={BellRing}>
+        </Fold>
+
+        <Fold
+          title={t('Nhắc việc 14 ngày tới')} icon={BellRing}
+          summary={d.reminders.length > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-600/12 px-2 text-[12.5px] font-bold text-brand-800">{d.reminders.length}</span> : undefined}
+        >
           {d.reminders.length === 0 ? <p className="py-2 text-[14px] text-faint">{t('Không có sự kiện nào.')}</p> : (
-            <ul className="stagger space-y-1.5">
+            <ul className="space-y-1.5">
               {d.reminders.map((r) => (
                 <li key={r.date + r.event} className="flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
                   <span className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-brand-600/10 py-1 leading-none text-brand-800">
@@ -177,7 +192,7 @@ export default function TodayPage() {
               ))}
             </ul>
           )}
-        </Card>
+        </Fold>
       </div>
     </>
   );

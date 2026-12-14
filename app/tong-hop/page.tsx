@@ -77,7 +77,7 @@ export default function YearPage() {
     <>
       <PageTitle
         title={t('Tổng hợp năm')}
-        sub={`${t(periodLabel(start))} – ${t(periodLabel(lastP))} · ${t('kỳ chưa bắt đầu để trống')}`}
+        hint={`${t(periodLabel(start))} – ${t(periodLabel(lastP))} · ${t('kỳ chưa bắt đầu để trống')}`}
         right={phone
           ? <PeriodNav label={t(periodLabel(p))} sub={t('Kỳ {i}/12 của năm kế hoạch', { i: py.idx + 1 })} onPrev={py.prev} onNext={py.next} onToday={p !== curP ? py.toToday : undefined} />
           : <PeriodNav label={t('Năm kế hoạch')} sub={`${t(periodLabel(start))} – ${t(periodLabel(lastP))}`} onPrev={() => py.setYear(year - 1)} onNext={() => py.setYear(year + 1)} />}

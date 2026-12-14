@@ -30,7 +30,7 @@ page.on('pageerror', (e) => errs.push(e.message));
 
 async function setup() {
   await page.goto(`${BASE}/?today=2026-12-14`);
-  ok(!(await page.locator('body').innerText()).includes('Được chi hôm nay'), 'Chưa có token: không thấy dữ liệu');
+  ok(!(await page.locator('body').innerText()).includes('Còn được chi hôm nay'), 'Chưa có token: không thấy dữ liệu');
   await page.getByLabel(/Tài khoản GitHub/).fill('me');
   await page.getByLabel(/Fine-grained token/).fill('test-token');
   await page.getByLabel(/PIN mới/).fill('1234');
@@ -134,7 +134,7 @@ await page.goto(`${BASE}/icon-192.png`);
 await ageSession(page, 11 * 60_000);
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('text=Nhập PIN');
-ok(!(await page.locator('body').innerText()).includes('Được chi hôm nay'), 'Quay lại sau 11 phút: bị khoá bởi PIN, chưa lộ dữ liệu');
+ok(!(await page.locator('body').innerText()).includes('Còn được chi hôm nay'), 'Quay lại sau 11 phút: bị khoá bởi PIN, chưa lộ dữ liệu');
 await page.getByLabel(/Nhập PIN/).fill('0000');
 await page.getByRole('button', { name: 'Mở', exact: true }).click();
 await page.waitForSelector('text=Sai PIN');
@@ -237,12 +237,53 @@ ok(/Kỳ \d+\/12 của năm kế hoạch/.test(await page.locator('body').innerT
 const firstRow = page.locator('ul li button[aria-expanded]').first();
 await firstRow.click();
 ok(await firstRow.getAttribute('aria-expanded') === 'true' && await page.getByText('Tổng 12 kỳ').first().isVisible(), 'Ngân sách (điện thoại): chạm dòng → hiện Tổng 12 kỳ + ghi chú');
+// 7c'. Giao diện gọn: phần quan trọng nằm trong màn hình đầu (844px trừ thanh điều hướng dưới ~90px), phần phụ thu gọn
+const FOLD = 844 - 90;
+const bottomOf = async (loc) => { const b = await loc.first().boundingBox(); return b ? Math.round(b.y + b.height) : 9999; };
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('h1');
+await page.waitForTimeout(600);
+const todayChart = await bottomOf(page.locator('main section:has(h2:has-text("Theo danh mục"))'));
+ok(await page.getByText('Còn được chi hôm nay').first().isVisible() && todayChart <= FOLD, `Hôm nay: còn được chi + biểu đồ nằm trong màn hình đầu (đáy ${todayChart}px)`);
+const todayFolds = page.locator('main h2 > button[aria-expanded="false"]');
+ok(await todayFolds.count() >= 4, `Hôm nay: các phần phụ thu gọn (${await todayFolds.count()})`);
+await todayFolds.first().click();
+ok(await page.locator('main h2 > button[aria-expanded="true"]').count() === 1, 'Hôm nay: chạm để mở phần thu gọn');
+
+await page.goto(`${BASE}/nhat-ky/?today=2026-12-14`);
+await page.waitForSelector('h1');
+const dayF = page.getByLabel('Lọc theo ngày');
+const catF = page.getByLabel('Lọc danh mục');
+ok(await bottomOf(page.getByLabel('Tìm', { exact: true })) <= FOLD && await bottomOf(dayF) <= FOLD && await bottomOf(catF) <= FOLD, 'Nhật ký: tìm kiếm + lọc ngày + lọc danh mục nằm ngay đầu trang');
+const seen = async (txt) => { await page.waitForTimeout(250); return page.locator('main').getByText(txt).count(); };
+await dayF.fill('2026-12-14');
+ok(await seen('E2E cà phê') > 0, 'Nhật ký: lọc ngày 14/12 → thấy giao dịch của ngày đó');
+await dayF.fill('2026-12-13');
+ok(await seen('E2E cà phê') === 0, 'Nhật ký: lọc ngày khác → không thấy');
+await page.getByRole('button', { name: 'Bỏ lọc ngày' }).click();
+await catF.selectOption('g:Thu nhập');
+ok(await seen('E2E cà phê') === 0 && await seen('E2E khoản thu') > 0, 'Nhật ký: lọc cả nhóm Thu nhập');
+await catF.selectOption('c:Ăn uống');
+ok(await seen('E2E cà phê') > 0 && await seen('E2E khoản thu') === 0, 'Nhật ký: lọc một danh mục');
+await catF.selectOption('');
+
 await page.goto(`${BASE}/bao-cao/?today=2026-12-14`);
 await page.waitForSelector('h1');
-const rev = page.getByRole('button', { name: /^Xem biểu đồ so với ngân sách/ });
-ok(await rev.count() === 1, 'Báo cáo (điện thoại): biểu đồ dày ẩn sau nút “Xem …”');
-await rev.click();
-ok(await page.getByRole('button', { name: /^Ẩn biểu đồ so với ngân sách/ }).count() === 1, 'Báo cáo (điện thoại): bấm “Xem …” → hiện biểu đồ');
+await page.waitForTimeout(600);
+ok(await page.getByRole('radio', { name: '7 ngày' }).getAttribute('aria-checked') === 'true', 'Báo cáo: biểu đồ chi theo ngày mặc định 7 ngày gần nhất');
+const pareto = await page.getByRole('heading', { name: 'Chi theo ngày' }).boundingBox();
+ok(pareto && pareto.y < 220, `Báo cáo: biểu đồ chi theo ngày ở trên cùng (y=${pareto && Math.round(pareto.y)})`);
+const ticks = () => page.locator('main .recharts-xAxis .recharts-cartesian-axis-tick').count();
+ok(await ticks() === 7, `Báo cáo: chế độ 7 ngày có 7 nhãn ngày (${await ticks()})`);
+await page.getByRole('radio', { name: 'Cả kỳ' }).click();
+await page.waitForTimeout(400);
+ok(await ticks() > 7, `Báo cáo: bấm “Cả kỳ” → cả kỳ (${await ticks()} nhãn)`);
+await page.getByRole('radio', { name: '7 ngày' }).click();
+ok(await page.getByRole('heading', { name: 'Chi theo danh mục' }).isVisible(), 'Báo cáo: chi theo danh mục / ngân sách hiện ngay dưới');
+const kpi = page.getByRole('button', { name: 'Các con số chính' });
+ok(await kpi.getAttribute('aria-expanded') === 'false', 'Báo cáo: các phần khác thu gọn');
+await kpi.click();
+ok(await kpi.getAttribute('aria-expanded') === 'true', 'Báo cáo: chạm để mở phần thu gọn');
 
 // 7d. Điện thoại nằm ngang (844×390, màn hình cảm ứng): thanh điều hướng dọc bên trái, vẫn dùng danh sách gọn
 const ctxL = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });

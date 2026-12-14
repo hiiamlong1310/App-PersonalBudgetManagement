@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Copy, Target } from 'lucide-react';
 import { PlanCumulative, PlanStack } from '@/components/charts/YearCharts';
 import { GroupHead, Reveal, RowList } from '@/components/table/RowList';
-import { Btn, Card, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { Btn, Card, Hint, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
 import { buildBudget, type BudgetColumn } from '@/lib/domain/budget';
 import { groupRowBg, groupRowText } from '@/lib/domain/colorScale';
@@ -141,7 +141,7 @@ export default function BudgetPage() {
     <>
       <PageTitle
         title={t('Kế hoạch ngân sách theo kỳ lương')}
-        sub={<>{t(periodLabel(start))} – {t(periodLabel(lastP))} · {t('đơn vị: đồng')} · <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> {t('là ô bạn có thể sửa')}</>}
+        hint={<>{t(periodLabel(start))} – {t(periodLabel(lastP))} · {t('đơn vị: đồng')} · <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> {t('là ô bạn có thể sửa')}</>}
         right={phone
           ? <PeriodNav label={t(periodLabel(p))} sub={t('Kỳ {i}/12 của năm kế hoạch', { i: py.idx + 1 })} onPrev={py.prev} onNext={py.next} onToday={p !== curP ? py.toToday : undefined} />
           : <PeriodNav label={t('Năm kế hoạch')} sub={`${t(periodLabel(start))} – ${t(periodLabel(lastP))}`} onPrev={() => py.setYear(year - 1)} onNext={() => py.setYear(year + 1)} />}
@@ -265,10 +265,10 @@ export default function BudgetPage() {
           </div>
         ) : <Card className="mb-4"><PlanStack cols={sheet.columns} /></Card>}
       </Swap>
-      <p className="text-[12.5px] leading-relaxed text-faint">
+      <Hint>
         {t('Số dư chuyển sang tự lấy số cuối kỳ trước (số thực tế nếu đã chốt, chưa chốt thì lấy sổ sách) và bằng 0 khi kỳ trước chưa kết thúc.')}{' '}
         {t('Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.')}
-      </p>
+      </Hint>
     </>
   );
 }
