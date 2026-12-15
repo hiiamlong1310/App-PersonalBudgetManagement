@@ -16,6 +16,11 @@ http.createServer((req, res) => {
   let f = path.join(root, p);
   if (!f.startsWith(root)) { res.writeHead(403); return res.end(); }
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+  // Build trên Windows xuất `__next.cai-dat/__PAGE__.txt` còn trình duyệt xin `__next.cai-dat.__PAGE__.txt` (như bản build Linux trên GitHub Pages) → ánh xạ lại cho đúng
+  if (!fs.existsSync(f)) {
+    const m = /^__next\.(.+)\.(__[A-Za-z]+__)\.txt$/.exec(path.basename(f));
+    if (m) { const alt = path.join(path.dirname(f), `__next.${m[1]}`, `${m[2]}.txt`); if (fs.existsSync(alt)) f = alt; }
+  }
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end('404'); }
   res.writeHead(200, { 'Content-Type': types[path.extname(f)] ?? 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);

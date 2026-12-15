@@ -1,6 +1,7 @@
 'use client';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Bar, CartesianGrid, ComposedChart, DefaultTooltipContent, Line, ReferenceLine, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { COLORS } from '@/lib/domain/categories';
 import type { DailyPoint } from '@/lib/domain/daily';
 import { fmtDM } from '@/lib/domain/dates';
@@ -48,6 +49,18 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
     setCw(el.clientWidth);
     return () => ro.disconnect();
   }, [week]);
+  // Chú thích chỉ hiện khi CHẠM/NHẤN vào cột (không hiện khi rê chuột hay lướt qua biểu đồ)
+  const [armed, setArmed] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setArmed(false); }, [range, points]);
+  useEffect(() => {
+    if (!armed) return;
+    const off = (e: Event) => { if (!wrapRef.current?.contains(e.target as Node)) setArmed(false); };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setArmed(false);
+    document.addEventListener('pointerdown', off);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc); };
+  }, [armed]);
   const AXW = 48; // trục % bên phải (44) + lề trái (4)
   const colW = cw > 0 ? (cw - 4) / win : 0; // đúng 7 cột lấp đầy khung nhìn
   useLayoutEffect(() => {
@@ -90,7 +103,14 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
           <YAxis yAxisId="l" {...AXIS} tickFormatter={fmtK} width={44} hide={week} />
           <YAxis yAxisId="r" orientation="right" {...AXIS} domain={[0, Math.ceil(maxCum * 10) / 10]} tickFormatter={(v) => `${Math.round(v * 100)}%`} width={44} />
           <Tooltip
-            {...TIP}
+            {...TIP} trigger="click" active={armed ? undefined : false}
+            content={(p: TooltipContentProps<ValueType, NameType>) => {
+              // Ngày không có khoản chi (không có cột) thì không hiện gì; ẩn các danh mục bằng 0 cho gọn
+              const rank = (k: unknown) => { const key = String(k); return key === 'total' ? 1e3 : key === 'cum' ? 1e3 + 1 : key === 'pace' ? 1e3 + 2 : orders.indexOf(Number(key.slice(1))); };
+              const rows = (p.payload ?? []).filter((it) => !(String(it.dataKey).startsWith('c') && !Number(it.value))).sort((a, b) => rank(a.dataKey) - rank(b.dataKey));
+              if (!p.active || !(p.payload?.[0]?.payload as { total?: number | null } | undefined)?.total) return null;
+              return <DefaultTooltipContent {...p} payload={rows} />;
+            }}
             labelFormatter={(l) => String(l).replace('|', ' ')}
             formatter={(v, n) => (n === 'cum' ? [`${(Number(v) * 100).toFixed(0)}%`, t('% luỹ kế')] : n === 'pace' ? [`${(Number(v) * 100).toFixed(0)}%`, t('Nhịp chi đều')] : n === 'total' ? [fmt(Number(v)), t('Tổng')] : [fmt(Number(v)), String(n)])}
           />
@@ -123,6 +143,7 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
           {last.pace !== undefined && <span>{t('Nhịp đều')} <b className="amt font-display text-[15px] text-ink">{Math.round(last.pace * 100)}%</b></span>}
         </div>
       )}
+      <div ref={wrapRef} data-daily-chart="" onClick={() => setArmed(true)} className="min-w-0">
       {week ? (
         <div ref={boxRef} data-week-scroll className="scroll-thin mt-2 overflow-x-auto overscroll-x-contain">
           {cw > 0 && (
@@ -135,12 +156,14 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
       ) : (
         <ChartBox height={270}>{chart()}</ChartBox>
       )}
+      </div>
       <Legend items={[
         ...used.map((o) => ({ label: shortCat(model.name(o)), color: model.color(o) })),
         { label: '% luỹ kế', line: 'solid' as const, color: '#0f172a' },
         ...(hasPace ? [{ label: 'Nhịp chi đều', line: 'dotted' as const, color: '#94a3b8' }] : []),
         { label: 'Mốc 100%', line: 'dashed' as const, color: COLORS.red },
       ]} />
+      <p className="mt-1.5 text-[12px] text-faint">{t('Chạm vào cột để xem chi tiết từng ngày.')}</p>
     </div>
   );
 }

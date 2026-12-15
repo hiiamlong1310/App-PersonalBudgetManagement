@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Bell, CheckCheck, CircleCheck, TriangleAlert, X } from 'lucide-react';
 import { AdviceList } from '@/components/AdviceList';
+import { PopPanel } from '@/components/PopPanel';
 import { PushSettings } from '@/components/PushSettings';
 import { UpcomingEvents, UpcomingPlan } from '@/components/UpcomingCards';
 import { Card, IconAction } from '@/components/ui';
@@ -38,13 +39,6 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
   const isRead = (k: string) => read.has(k);
   const toggle = (k: string) => markRead([k], !read.has(k));
 
-  useEffect(() => {
-    if (!escape) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, [escape, onClose]);
-
   const markAll = () => {
     markRead([
       ...advice.map((a) => adviceReadKey(today, a)),
@@ -54,14 +48,7 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
   };
 
   return (
-    <>
-      {/* Chạm ra ngoài để ẩn; nằm dưới thanh trên (có nút chuông) và thanh điều hướng */}
-      <div className="fixed inset-0 z-[19]" onClick={onClose} aria-hidden="true" data-notice-backdrop="" />
-      <section
-        role="dialog" aria-label={t('Thông báo')} data-notice-panel=""
-        style={{ animation: 'pop-in .22s ease-out both' }}
-        className="glass-strong fixed inset-x-3 top-[calc(env(safe-area-inset-top)+62px)] z-[25] flex max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-164px)] flex-col overflow-hidden rounded-[24px] desk:inset-x-auto desk:right-7 desk:top-[58px] desk:max-h-[calc(100dvh-76px)] desk:w-[29rem] short:left-[calc(env(safe-area-inset-left)+5.5rem)]! short:right-3! short:top-2! short:max-h-[calc(100dvh-16px)]! short:w-auto!"
-      >
+    <PopPanel label="Thông báo" onClose={onClose} escape={escape} data-notice-panel="">
         <header className="flex items-center gap-2 px-4 pb-2 pt-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600/10 text-brand-700"><Bell size={17} strokeWidth={2.2} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1 leading-tight">
@@ -94,7 +81,6 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
           <UpcomingEvents today={today} isRead={isRead} onToggleRead={toggle} />
           <PushSettings />
         </div>
-      </section>
-    </>
+    </PopPanel>
   );
 }

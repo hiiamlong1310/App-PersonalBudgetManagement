@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Bell, ChartPie, ChevronLeft, Plus, Settings, Sun, Wallet } from 'lucide-react';
+import { Bell, ChartPie, ChevronLeft, Palette, Plus, Settings, Sun, Wallet } from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
 import type { Advice } from '@/lib/domain/advice';
 import { adviceReadKey } from '@/lib/domain/notice';
@@ -12,6 +12,7 @@ import { t } from '@/lib/i18n';
 import { getVeilSec, markRead } from '@/lib/prefs';
 import { useApp } from '@/lib/storage/store';
 import { AdviceDetail } from './AdviceDetail';
+import { LookPanel } from './LookPanel';
 import { MoneyFxProvider } from './MoneyFx';
 import { NoticePanel, useUnread } from './NoticePanel';
 import { QuickAdd } from './QuickAdd';
@@ -66,8 +67,13 @@ export function Shell({ children }: { children: ReactNode }) {
   // Cửa sổ Thông báo (nút chuông) + cửa sổ chi tiết cảnh báo (nằm ngoài khung kính để `fixed` không bị nhốt)
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [why, setWhy] = useState<Advice | null>(null);
-  const openNotice = useCallback(() => setNoticeOpen(true), []);
+  // Cửa sổ Giao diện & ngôn ngữ (nút bảng màu): mở cửa sổ này thì cửa sổ Thông báo ẩn và ngược lại
+  const [lookOpen, setLookOpen] = useState(false);
+  const openNotice = useCallback(() => { setLookOpen(false); setNoticeOpen(true); }, []);
   const closeNotice = useCallback(() => setNoticeOpen(false), []);
+  const toggleNotice = useCallback(() => { setLookOpen(false); setNoticeOpen((v) => !v); }, []);
+  const toggleLook = useCallback(() => { setNoticeOpen(false); setLookOpen((v) => !v); }, []);
+  const closeLook = useCallback(() => setLookOpen(false), []);
   const ctx = useMemo(() => ({ open, openCalendar, openNotice }), [open, openCalendar, openNotice]);
   const is = (h: string) => onPath(path, h);
   const sub = SUB.find((n) => is(n.href));
@@ -105,6 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const prevPath = useRef(path);
   useEffect(() => {
     if (prevPath.current !== path && prevPath.current !== '/thong-bao/') setNoticeOpen(false);
+    if (prevPath.current !== path) setLookOpen(false);
     prevPath.current = path;
   }, [path]);
   const period = t(periodLabel(periodOf(today)));
@@ -182,21 +189,35 @@ export function Shell({ children }: { children: ReactNode }) {
               ))}
               {/* Điện thoại nằm ngang: không có thanh trên nên chuông nằm ở thanh bên */}
               <button
-                type="button" onClick={() => setNoticeOpen((v) => !v)} data-notice-bell-rail="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog"
+                type="button" onClick={toggleNotice} data-notice-bell-rail="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog"
                 title={t('Thông báo')} aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
                 className={`relative hidden h-11 w-full items-center justify-center rounded-[14px] transition-colors duration-200 short:flex ${bellOn ? 'bg-white text-ink' : 'text-faint hover:bg-white/50'}`}
               >
                 <Bell size={18} strokeWidth={2.2} aria-hidden="true" />
                 {notices > 0 && <Badge n={notices} rail />}
               </button>
+              <button
+                type="button" onClick={toggleLook} data-look-btn-rail="" data-on={lookOpen} aria-expanded={lookOpen} aria-haspopup="dialog"
+                title={t('Giao diện & ngôn ngữ')} aria-label={t('Giao diện & ngôn ngữ')}
+                className={`hidden h-11 w-full items-center justify-center rounded-[14px] transition-colors duration-200 short:flex ${lookOpen ? 'bg-white text-ink' : 'text-faint hover:bg-white/50'}`}
+              >
+                <Palette size={18} strokeWidth={2.2} aria-hidden="true" />
+              </button>
             </nav>
             <div className="flex justify-center border-t border-slate-900/[.06] px-3 py-3 short:px-1 short:py-2"><SyncBadge rail /></div>
           </aside>
 
           {/* ── Thanh trên (máy tính): chuông Thông báo ở góc phải ── */}
-          <div className="sticky top-0 z-20 hidden h-14 items-center justify-end px-7 desk:flex short:hidden">
+          <div className="sticky top-0 z-20 hidden h-14 items-center justify-end gap-2 px-7 desk:flex short:hidden">
               <button
-                type="button" onClick={() => setNoticeOpen((v) => !v)} data-notice-bell-desk="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog" title={t('Thông báo')}
+                type="button" onClick={toggleLook} data-look-btn-desk="" data-on={lookOpen} aria-expanded={lookOpen} aria-haspopup="dialog"
+                title={t('Giao diện & ngôn ngữ')} aria-label={t('Giao diện & ngôn ngữ')}
+                className={`relative flex h-10 w-10 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${lookOpen ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
+              >
+                <Palette size={21} strokeWidth={lookOpen ? 2.4 : 2} aria-hidden="true" />
+              </button>
+              <button
+                type="button" onClick={toggleNotice} data-notice-bell-desk="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog" title={t('Thông báo')}
                 aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
                 className={`relative flex h-10 w-10 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${bellOn ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
               >
@@ -219,9 +240,16 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <SyncBadge />
+              <SyncBadge head />
               <button
-                type="button" onClick={() => setNoticeOpen((v) => !v)} data-notice-bell="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog" title={t('Thông báo')}
+                type="button" onClick={toggleLook} data-look-btn="" data-on={lookOpen} aria-expanded={lookOpen} aria-haspopup="dialog"
+                title={t('Giao diện & ngôn ngữ')} aria-label={t('Giao diện & ngôn ngữ')}
+                className={`relative flex h-11 w-11 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${lookOpen ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
+              >
+                <Palette size={21} strokeWidth={lookOpen ? 2.4 : 2} aria-hidden="true" />
+              </button>
+              <button
+                type="button" onClick={toggleNotice} data-notice-bell="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog" title={t('Thông báo')}
                 aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
                 className={`relative flex h-11 w-11 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${bellOn ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
               >
@@ -263,6 +291,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
 
           {noticeOpen && <NoticePanel onClose={closeNotice} onOpenWhy={openWhy} escape={!why} />}
+          {lookOpen && <LookPanel onClose={closeLook} />}
           <AdviceDetail advice={why} report={todayReport} onClose={() => setWhy(null)} onLeave={() => { setWhy(null); setNoticeOpen(false); }} />
 
           <QuickAdd open={quick.open} editing={quick.tx} tab={quick.tab} onTab={setTab} onClose={closeQuick} />

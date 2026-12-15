@@ -656,4 +656,5 @@ export const EN: Record<string, string> = {
   'Đã đọc hết': 'All read',
   'Xem chi tiết là đã đọc.': 'Opening the details marks it as read.',
   'Tắt thông báo': 'Turn off notifications',
+  'Chạm vào cột để xem chi tiết từng ngày.': 'Tap a column to see that day\'s details.',
 };

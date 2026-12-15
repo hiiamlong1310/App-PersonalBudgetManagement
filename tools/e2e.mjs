@@ -28,6 +28,11 @@ await ctx.addInitScript(() => { window.__veilMs = 0; }); // test: bỏ màn hìn
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
+const bad = [];
+page.on('response', (r) => { if (r.status() >= 400 || /\.txt/.test(r.url())) bad.push(r.status() + ' ' + r.url().split('/').slice(-2).join('/') + ' sw=' + (r.fromServiceWorker() ? 1 : 0)); });
+page.on('requestfailed', (r) => bad.push('FAILED ' + r.url() + ' ' + (r.failure()?.errorText ?? '')));
+// Khi một bước lỗi: chụp màn hình + in địa chỉ, h1, lỗi JS và các yêu cầu mạng gần nhất để dễ tìm nguyên nhân
+process.on('uncaughtException', async (e) => { try { await page.screenshot({ path: 'shots/e2e-fail.png' }); console.log('DIAG bad', JSON.stringify(bad.slice(-14))); console.log('DIAG env', JSON.stringify(await page.evaluate(() => ({ nav: performance.getEntriesByType('navigation')[0]?.type, hist: history.length, sw: !!navigator.serviceWorker?.controller, body: document.body.innerText.slice(0, 120) })))); console.log('DIAG url', page.url(), 'h1', JSON.stringify(await page.locator('h1').allInnerTexts()), 'errs', JSON.stringify(errs)); console.log('DIAG main', (await page.locator('main').innerHTML()).slice(0, 300)); } catch (x) { console.log('DIAG fail', x.message); } console.error(e.message); process.exit(1); });
 
 async function setup() {
   await page.goto(`${BASE}/?today=2026-12-14`);
@@ -179,7 +184,7 @@ f = await fileText('transactions/2026-11.csv');
 ok(f.includes('Khác (đã đổi)') && !/,Khác,/.test(f), 'Giao dịch đã đổi tên danh mục');
 ok((await fileText('budgets.csv')).includes('Khác (đã đổi)'), 'Ngân sách đã đổi tên danh mục');
 
-// 7b. Theme + ngôn ngữ: chọn ở Cài đặt, tải lại vẫn giữ
+// 7b. Giao diện & ngôn ngữ: nút bảng màu ở thanh trên (mọi tab) mở cửa sổ nổi; chọn xong tải lại vẫn giữ
 const unlock = async (h1) => {
   await page.waitForSelector('input[type=password]');
   await page.locator('input[type=password]').fill('1234');
@@ -187,22 +192,73 @@ const unlock = async (h1) => {
   await page.waitForSelector(`h1:has-text("${h1}")`);
 };
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'Mặc định: theme Light');
+await page.locator('nav a[aria-label="Hôm nay"]').click();
+await page.waitForSelector('h1:has-text("Hôm nay")');
+const lookBtn = page.locator('header.sticky button[data-look-btn]');
+const lookPanel = page.locator('[data-look-panel]');
+const lookBox = await lookBtn.boundingBox();
+const bellBox0 = await page.locator('header.sticky button[data-notice-bell]').boundingBox();
+ok(await lookBtn.count() === 1 && lookBox && bellBox0 && lookBox.width >= 44 && lookBox.height >= 44 && lookBox.x + lookBox.width <= bellBox0.x + 1 && !/\p{L}/u.test(await lookBtn.innerText()), `Màn hình chính: có nút bảng màu “Giao diện & ngôn ngữ” chỉ có biểu tượng, nằm cạnh chuông (${lookBox && Math.round(lookBox.width)}px)`);
+ok(await lookPanel.count() === 0 && await lookBtn.getAttribute('aria-expanded') === 'false', 'Giao diện & ngôn ngữ: mặc định đang ẩn');
+await lookBtn.click();
+await lookPanel.waitFor();
+await page.waitForTimeout(350);
+const lbox = await lookPanel.boundingBox();
+ok(await page.locator('h1:has-text("Hôm nay")').count() === 1 && lbox && lbox.x >= 0 && lbox.x + lbox.width <= 390 && lbox.y + lbox.height <= 844 && await lookBtn.getAttribute('aria-expanded') === 'true', `Giao diện & ngôn ngữ: bấm nút → cửa sổ nổi trên tab đang xem, nằm gọn trong màn hình (${lbox && Math.round(lbox.width)}×${lbox && Math.round(lbox.height)}px)`);
+ok(await lookPanel.getByRole('radio').count() === 4, 'Giao diện & ngôn ngữ: có 2 theme + 2 ngôn ngữ');
+await lookBtn.click();
+await page.waitForTimeout(300);
+ok(await lookPanel.count() === 0 && await page.locator('h1:has-text("Hôm nay")').count() === 1, 'Giao diện & ngôn ngữ: bấm nút lần nữa → ẩn, tiếp tục xem tab đang xem');
+await lookBtn.click();
+await lookPanel.waitFor();
+await page.mouse.click(4, 500);
+await page.waitForTimeout(300);
+ok(await lookPanel.count() === 0, 'Giao diện & ngôn ngữ: chạm ra ngoài cũng ẩn');
+await lookBtn.click();
+await lookPanel.waitFor();
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+ok(await lookPanel.count() === 0, 'Giao diện & ngôn ngữ: Esc cũng ẩn');
+// Cửa sổ Thông báo và Giao diện không mở cùng lúc
+await page.locator('header.sticky button[data-notice-bell]').click();
+await page.locator('[data-notice-panel]').waitFor();
+await lookBtn.click();
+await lookPanel.waitFor();
+ok(await page.locator('[data-notice-panel]').count() === 0, 'Mở Giao diện & ngôn ngữ → cửa sổ Thông báo tự ẩn');
+await page.locator('header.sticky button[data-notice-bell]').click();
+await page.locator('[data-notice-panel]').waitFor();
+ok(await lookPanel.count() === 0, 'Mở Thông báo → cửa sổ Giao diện & ngôn ngữ tự ẩn');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+await lookBtn.click();
+await lookPanel.waitFor();
 await page.locator('nav a[aria-label="Cài đặt"]').click();
-await page.getByRole('radio', { name: /Purple/ }).click();
+await page.waitForSelector('h1:has-text("Cài đặt")');
+ok(await lookPanel.count() === 0, 'Giao diện & ngôn ngữ: chuyển tab → cửa sổ tự ẩn');
+ok(!(await page.locator('main').innerText()).includes('Giao diện & ngôn ngữ'), 'Cài đặt: không còn mục Giao diện & ngôn ngữ (đã đưa ra thanh trên)');
+await lookBtn.click();
+await lookPanel.waitFor();
+await lookPanel.getByRole('radio', { name: /Purple/ }).click();
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Chọn Purple: đổi theme ngay');
-await page.getByRole('radio', { name: /English/ }).click();
+await lookPanel.getByRole('radio', { name: /English/ }).click();
 await page.waitForSelector('h1:has-text("Settings")');
 ok(await page.evaluate(() => document.documentElement.lang) === 'en', 'Chọn English: giao diện đổi sang tiếng Anh');
+await page.keyboard.press('Escape');
 await page.goto(`${BASE}/?today=2026-12-14`);
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Tải lại: vẫn giữ theme Purple (trước khi mở khoá)');
 await page.waitForSelector('h1:has-text("Today")');
 ok(true, 'Tải lại: vào thẳng, giao diện tiếng Anh');
 ok((await page.locator('nav a[aria-label="Report"]').count()) === 1, 'Mở khoá: điều hướng tiếng Anh');
+ok(await page.locator('header.sticky button[data-look-btn]').getAttribute('aria-label') === 'Appearance & language', 'Tiếng Anh: nút bảng màu có tên “Appearance & language”');
 await page.locator('nav a[aria-label="Settings"]').click();
-await page.getByRole('radio', { name: /Light/ }).click();
-await page.getByRole('radio', { name: /Tiếng Việt/ }).click();
+await lookBtn.click();
+await lookPanel.waitFor();
+await lookPanel.getByRole('radio', { name: /Light/ }).click();
+await lookPanel.getByRole('radio', { name: /Tiếng Việt/ }).click();
 await page.waitForSelector('h1:has-text("Cài đặt")');
 ok(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang].join()) === 'light,vi', 'Đổi lại Light + Tiếng Việt');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'Khoá ngay' }).click();
 await page.waitForSelector('text=Nhập PIN');
 await page.goto(`${BASE}/?today=2026-12-14`);
@@ -468,6 +524,30 @@ const dtxt = await ddlg.innerText();
 ok(!/% LĐ|% CĐ|luỹ kế|Linh động/.test(dtxt) && await ddlg.locator('[data-day-table]').count() === 1, 'Số liệu theo ngày: bấm nút mới hiện, đã bỏ cột % LĐ luỹ kế, % CĐ luỹ kế, Linh động');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
+// Chú thích ngày: chỉ hiện khi nhấn vào cột, rê chuột / lướt qua thì không
+const dTip = () => dailyCard.locator('.recharts-default-tooltip');
+const barPoint = await dailyCard.locator('[data-week-scroll]').evaluate((box) => {
+  const r = box.getBoundingClientRect();
+  const hits = [...box.querySelectorAll('.recharts-bar-rectangle path')].map((p) => p.getBoundingClientRect()).filter((b) => b.height > 6 && b.width > 6 && b.left > r.left + 4 && b.right < r.right - 4 && b.top > r.top && b.bottom < r.bottom);
+  const b = hits.sort((x, y) => y.height - x.height)[0];
+  return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2, top: r.top + 20, bottom: r.bottom - 20, left: r.left + 10, right: r.right - 10 } : null;
+});
+ok(barPoint !== null, 'Chi theo ngày: có cột để thử chú thích');
+await page.mouse.move(barPoint.left, barPoint.y);
+for (let i = 0; i <= 10; i++) { await page.mouse.move(barPoint.left + ((barPoint.right - barPoint.left) * i) / 10, barPoint.y, { steps: 3 }); }
+await page.mouse.move(barPoint.x, barPoint.y);
+await page.waitForTimeout(500);
+ok(await dTip().count() === 0 || !(await dTip().first().isVisible()), 'Chi theo ngày: rê chuột / lướt qua biểu đồ → KHÔNG hiện chú thích');
+await page.mouse.click(barPoint.x, barPoint.y);
+await page.waitForTimeout(500);
+const tipTxt = await dTip().first().innerText().catch(() => '');
+ok(await dTip().count() === 1 && await dTip().first().isVisible() && /Tổng/.test(tipTxt) && /\d{1,3}(,\d{3})+/.test(tipTxt), `Chi theo ngày: nhấn vào cột → hiện chú thích của ngày đó (${tipTxt.replace(/\n/g, ' · ').slice(0, 90)})`);
+ok(!/: 0\b|\b0$/m.test(tipTxt.split('\n').filter((l) => !/%/.test(l)).join('\n')), 'Chú thích ngày: không liệt kê danh mục bằng 0');
+await page.mouse.move(barPoint.left, barPoint.top);
+await page.waitForTimeout(300);
+await page.mouse.click(5, 300);
+await page.waitForTimeout(400);
+ok(await dTip().count() === 0 || !(await dTip().first().isVisible()), 'Chi theo ngày: nhấn ra ngoài biểu đồ → ẩn chú thích');
 const ticks = () => page.locator('main .recharts-xAxis .recharts-cartesian-axis-tick').count();
 const scrollBox = page.locator('main [data-week-scroll]').first();
 const visibleTicks = () => scrollBox.evaluate((el) => {
@@ -489,6 +569,19 @@ await page.setViewportSize({ width: 330, height: 700 });
 await page.waitForTimeout(500);
 const o330 = await overflow(page);
 ok(o330.doc <= 1, `Báo cáo (330px): trang không tràn ngang (${o330.doc}px)`);
+const h330 = await page.locator('header.sticky').evaluate((h) => {
+  const rb = (q) => { const e = h.querySelector(q); return e ? e.getBoundingClientRect() : null; };
+  return { over: h.scrollWidth - h.clientWidth, look: rb('[data-look-btn]'), bell: rb('[data-notice-bell]'), sync: rb('[data-sync]'), title: rb('.font-display') };
+});
+ok(h330.over <= 1 && h330.look && h330.bell && h330.look.width >= 44 && h330.bell.right <= 330 && h330.look.right <= h330.bell.left + 1 && h330.sync.right <= h330.look.left + 1 && h330.title.right <= h330.sync.left + 1, `Thanh trên (330px): tiêu đề · đồng bộ · bảng màu · chuông xếp đủ chỗ, không chồng nhau (bảng màu ${Math.round(h330.look?.x ?? 0)}–${Math.round(h330.look?.right ?? 0)}, chuông ${Math.round(h330.bell?.x ?? 0)}–${Math.round(h330.bell?.right ?? 0)})`);
+await page.locator('header.sticky button[data-look-btn]').click();
+await page.locator('[data-look-panel]').waitFor();
+await page.waitForTimeout(350);
+const lb330 = await page.locator('[data-look-panel]').boundingBox();
+const lo330 = await page.locator('[data-look-panel]').evaluate((e) => e.scrollWidth - e.clientWidth);
+ok(lb330 && lb330.x >= 0 && lb330.x + lb330.width <= 330 && lb330.y + lb330.height <= 700 && lo330 <= 1, `Giao diện & ngôn ngữ (330px): cửa sổ vừa khung, không tràn ngang (${lb330 && Math.round(lb330.width)}×${lb330 && Math.round(lb330.height)}px)`);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
 await page.locator('[data-flow-table-btn]').click();
 await page.locator('[data-flow-table]').waitFor();
 await page.waitForTimeout(350);
