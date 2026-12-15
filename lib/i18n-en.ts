@@ -634,4 +634,17 @@ export const EN: Record<string, string> = {
   'Kết quả chi = số đã chi thực tế của từng kỳ. Trung bình tính trên các kỳ đã kết thúc trong {n} kỳ liền trước. Take Average đặt kế hoạch chi của kỳ đang chọn bằng trung bình đó, làm tròn 10,000đ.': 'Spending result = what was actually spent in each period. The average uses the periods that have ended among the {n} periods before. Take Average sets the selected period\'s spending plan to that average, rounded to 10,000 VND.',
   'Lấy trung bình chi {n} kỳ gần nhất ({a}) làm kế hoạch chi của {p}, làm tròn 10,000đ. Nguồn tiền và Chốt kỳ giữ nguyên.': 'Use the average spending of the last {n} periods ({a}) as the spending plan for {p}, rounded to 10,000 VND. Income sources and period closing stay unchanged.',
   'Kế hoạch đã đúng bằng trung bình, không có gì để đổi.': 'The plan already equals the average, nothing to change.',
+  // ── Báo cáo: dòng tiền, chi theo ngày ──
+  'Thực tế − Kế hoạch': 'Actual − Plan',
+  'Thực tế vs. kế hoạch': 'Actual vs. plan',
+  'Gap = Thực tế − Kế hoạch. Xanh: đúng hướng tốt (thu nhiều hơn, chi ít hơn kế hoạch); đỏ: ngược lại.': 'Gap = Actual − Plan. Green: the good direction (more income, less spending than planned); red: the opposite.',
+  'Linh động (tất cả)': 'Flexible (all)',
+  'Cố định (tất cả)': 'Fixed (all)',
+  'Chạm vào một dòng để xem lịch sử theo ngày của hạng mục đó': 'Tap a row to see the daily history of that item',
+  'Chi cố định': 'Fixed spending',
+  'Chi linh động': 'Flexible spending',
+  'Vay': 'Borrowing',
+  'Kết quả kỳ': 'Period result',
+  'Rút tiết kiệm': 'Savings withdrawal',
+  'Gửi tiết kiệm': 'Savings deposit',
 };

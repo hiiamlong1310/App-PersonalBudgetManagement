@@ -395,39 +395,75 @@ await page.goto(`${BASE}/bao-cao/?today=2026-12-14`);
 await page.waitForSelector('h1');
 await page.waitForTimeout(600);
 ok(await page.getByRole('radio', { name: '7 ngày' }).getAttribute('aria-checked') === 'true', 'Báo cáo: biểu đồ chi theo ngày mặc định 7 ngày gần nhất');
-// Thẻ Thu – Chi kỳ ở trên cùng: thu nhập | chi & trả nợ = chi tiêu + trả nợ; chênh lệch xanh khi thu > chi, còn lại đỏ
-const inout = page.locator('main section:has(h2:has-text("Thu – Chi kỳ"))');
-const ioBox = await inout.boundingBox();
-const num = async (k) => Number((await inout.locator(`[data-k="${k}"]`).innerText()).replace(/[^\d−-]/g, '').replace('−', '-') || 0);
-const io = { income: await num('income'), out: await num('out'), spend: await num('spend'), repay: await num('repay'), gap: await num('gap') };
-const ioState = await inout.locator('[data-inout]').getAttribute('data-inout');
-const gapColor = await inout.locator('[data-k="gap"]').evaluate((e) => getComputedStyle(e).color);
-ok(ioBox && ioBox.y < 220, `Báo cáo: thẻ Thu – Chi kỳ ở trên cùng (y=${ioBox && Math.round(ioBox.y)})`);
-ok(io.out === io.spend + io.repay && io.gap === io.income - io.out, `Báo cáo: thu ${io.income} − (chi tiêu ${io.spend} + trả nợ ${io.repay}) = chênh lệch ${io.gap}`);
-ok((io.gap > 0 ? ioState === 'in' && gapColor === 'rgb(15, 112, 64)' : ioState !== 'in' && gapColor === 'rgb(176, 42, 42)'), `Báo cáo: chênh lệch ${io.gap > 0 ? 'dương → xanh' : 'không dương → đỏ'} (${gapColor})`);
-const pareto = await page.getByRole('heading', { name: 'Chi theo ngày' }).boundingBox();
-ok(pareto && ioBox && pareto.y > ioBox.y + ioBox.height - 1, `Báo cáo: biểu đồ chi theo ngày ngay dưới thẻ Thu – Chi (y=${pareto && Math.round(pareto.y)})`);
-// Chạm khúc cột → cửa sổ lịch sử theo ngày (cùng kiểu cửa sổ cảnh báo)
+// Bố cục: Dòng tiền lên đầu, rồi Chi theo ngày; đã bỏ Thu – Chi kỳ, Chi theo danh mục, Quỹ đã dùng, bảng Số liệu theo ngày (chỉ còn nút)
+const flowBox = await page.getByRole('heading', { name: 'Dòng tiền: thực tế và kế hoạch' }).boundingBox();
+const paretoBox = await page.getByRole('heading', { name: 'Chi theo ngày' }).boundingBox();
+ok(flowBox && paretoBox && flowBox.y < 260 && flowBox.y < paretoBox.y, `Báo cáo: Dòng tiền ở trên cùng, Chi theo ngày ngay dưới (${flowBox && Math.round(flowBox.y)} < ${paretoBox && Math.round(paretoBox.y)})`);
+const bodyTxt = await page.locator('main').innerText();
+ok(!/Thu – Chi kỳ|Chi theo danh mục|Quỹ đã dùng|Các con số chính|Sự kiện trong kỳ/.test(bodyTxt) && await page.getByRole('heading', { name: 'Số liệu theo ngày' }).count() === 0 && await page.locator('main table').count() === 0, 'Báo cáo: đã bỏ Thu – Chi kỳ, Chi theo danh mục, Quỹ đã dùng và bảng số liệu theo ngày (không còn bảng nào trên trang)');
+// Dòng tiền kỳ: tên ở hàng trên, số tiền hàng dưới; chạm dòng → lịch sử theo ngày của riêng hạng mục
+const flowNum = async (k) => Number((await page.locator(`[data-flow-amount="${k}"]`).innerText()).replace(/[^\d]/g, '') || 0);
+const stepBox = await page.locator('[data-flow-step="flex"]').boundingBox();
+const nameBox = await page.locator('[data-flow-step="flex"] span.truncate').boundingBox();
+const amtBox = await page.locator('[data-flow-amount="flex"]').boundingBox();
+ok(await page.locator('[data-flow-step]').count() === 9 && nameBox.y + nameBox.height <= amtBox.y + 1 && stepBox.height >= 44, `Dòng tiền kỳ: 9 bước, tên ở hàng trên – số tiền hàng dưới, mỗi dòng cao ≥ 44px (${Math.round(stepBox.height)}px)`);
 const hnm = async (loc) => Number((await loc.innerText()).replace(/[^\d−-]/g, '').replace('−', '-') || 0);
 const hdlg = page.getByRole('dialog', { name: 'Lịch sử theo ngày' });
-await inout.locator('[data-seg="spend"]').click();
+const flexTotal = await flowNum('flex'), incomeTotal = await flowNum('income');
+ok(await page.locator('[data-flow-step="open"] button').count() === 0 && await page.locator('[data-flow-step="close"] button').count() === 0, 'Dòng tiền kỳ: Đầu kỳ / Cuối kỳ không bấm được');
+await page.locator('[data-flow-step="flex"] button').click();
 await hdlg.waitFor();
 await page.waitForTimeout(350);
-ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === io.spend, `Lịch sử: chạm cột Chi tiêu → tổng kỳ = ${io.spend}`);
+ok(/Chi linh động/.test(await hdlg.innerText()) && await hdlg.locator('[data-hist-tab]').count() === 0, 'Lịch sử: chạm “− Chi linh động” → chỉ hiện riêng hạng mục đó (không còn nhóm chuyển)');
+ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === flexTotal, `Lịch sử: tổng kỳ = ${flexTotal}`);
 const hdayN = await hdlg.locator('[data-hist-day]').count();
 const hrowSum = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.reduce((a, e) => a + Number((e.querySelector('span.amt')?.textContent ?? '0').replace(/[^\d]/g, '')), 0));
-ok(hdayN > 0 && hrowSum === io.spend, `Lịch sử: ${hdayN} ngày, tổng các ngày = tổng kỳ (${hrowSum})`);
+ok(hdayN > 0 && hrowSum === flexTotal, `Lịch sử: ${hdayN} ngày, tổng các ngày = tổng kỳ (${hrowSum})`);
 const hdays = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-hist-day')));
 ok(hdays.every((d, i) => i === 0 || hdays[i - 1] > d), 'Lịch sử: ngày mới nhất ở trên');
-const hbox1 = await hdlg.boundingBox();
-await hdlg.locator('[data-hist-tab="income"]').click();
-ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === io.income && await hdlg.locator('[data-hist-tab="income"]').getAttribute('aria-checked') === 'true', 'Lịch sử: đổi sang Thu nhập → tổng = thu nhập');
-const sizes = [];
-for (const k of ['repay', 'saving', 'spend', 'income']) { await hdlg.locator(`[data-hist-tab="${k}"]`).click(); await page.waitForTimeout(120); const b = await hdlg.boundingBox(); sizes.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
-ok(new Set([...sizes, `${Math.round(hbox1.width)}x${Math.round(hbox1.height)}`]).size === 1, `Lịch sử: kích thước cửa sổ cố định khi đổi nhóm (${sizes.join(', ')})`);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 ok(await hdlg.count() === 0 || !(await hdlg.isVisible()), 'Lịch sử: Esc đóng cửa sổ');
+await page.locator('[data-flow-step="income"] button').click();
+await hdlg.waitFor();
+await page.waitForTimeout(350);
+ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === incomeTotal && /Thu nhập/.test(await hdlg.innerText()), `Lịch sử: chạm “+ Thu nhập” → tổng = ${incomeTotal}`);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+// Màu chữ: Vay cam, Gửi tiết kiệm xanh nước biển (toàn app dùng chung lớp amt-loan / amt-save)
+const toneColors = await page.evaluate(() => ['amt-loan', 'amt-save'].map((c) => { const e = document.createElement('span'); e.className = c; document.body.append(e); const v = getComputedStyle(e).color; e.remove(); return v; }));
+ok(toneColors[0] === 'rgb(196, 85, 0)' && toneColors[1] === 'rgb(11, 95, 176)', `Màu số tiền: Vay cam, Gửi tiết kiệm xanh nước biển (${toneColors.join(' | ')})`);
+const depColor = await page.locator('[data-flow-amount="deposit"]').evaluate((e) => getComputedStyle(e).color);
+ok(await flowNum('deposit') === 0 || depColor === 'rgb(11, 95, 176)', `Dòng tiền kỳ: số Gửi tiết kiệm màu xanh nước biển (${depColor})`);
+// Bảng thực tế vs kế hoạch (có cột Gap) chỉ hiện khi bấm nút
+ok(await page.locator('[data-flow-table]').count() === 0, 'Báo cáo: bảng Thực tế – Kế hoạch ẩn cho tới khi bấm nút');
+await page.locator('[data-flow-table-btn]').click();
+await page.locator('[data-flow-table]').waitFor();
+await page.waitForTimeout(350);
+const fheads = (await page.locator('[data-flow-table] thead th').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+ok(fheads.join('|') === 'Khoản|Thực tế / Kế hoạch|Gap' && await page.locator('[data-flow-table] tbody tr').count() === 10, `Bảng Thực tế – Kế hoạch (điện thoại): cột ${fheads.join(' | ')} — Thực tế và Kế hoạch xếp chồng, có cột Gap, 10 dòng`);
+const incCells = (await page.locator('[data-flow-table] tbody tr').filter({ hasText: 'Thu nhập' }).locator('td').allInnerTexts()).map((x) => x.split('\n').map((y) => Number(y.replace(/[^\d−-]/g, '').replace('−', '-') || 0)));
+ok(incCells[1][0] - incCells[1][1] === incCells[2][0], `Bảng Thực tế – Kế hoạch: Gap Thu nhập = thực tế − kế hoạch (${incCells[1].join('/')} → ${incCells[2][0]})`);
+const ftw = await page.locator('[data-flow-table] .tbl-wrap').evaluate((e) => [e.scrollWidth, e.clientWidth]);
+ok(ftw[0] <= ftw[1] + 1, `Bảng Thực tế – Kế hoạch: vừa khung, không cuộn ngang (${ftw.join('/')})`);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+// Chi theo ngày: ô chọn Danh mục + nút bảng Số liệu theo ngày
+const dailyCard = page.locator('main section:has([data-daily-cat])');
+ok(await dailyCard.locator('.recharts-bar').count() > 1, 'Chi theo ngày: mặc định cả nhóm Linh động (nhiều cột chồng)');
+await page.locator('[data-daily-cat]').selectOption('c6');
+await page.waitForTimeout(600);
+ok(await dailyCard.locator('.recharts-bar').count() === 1 && /Ăn uống/.test(await dailyCard.innerText()), 'Chi theo ngày: chọn Danh mục “Ăn uống” → biểu đồ chỉ còn Ăn uống');
+await page.locator('[data-daily-cat]').selectOption('flex');
+await page.waitForTimeout(400);
+await page.locator('[data-daily-table-btn]').click();
+const ddlg = page.getByRole('dialog', { name: /Số liệu theo ngày/ });
+await ddlg.waitFor();
+await page.waitForTimeout(350);
+const dtxt = await ddlg.innerText();
+ok(!/% LĐ|% CĐ|luỹ kế|Linh động/.test(dtxt) && await ddlg.locator('[data-day-table]').count() === 1, 'Số liệu theo ngày: bấm nút mới hiện, đã bỏ cột % LĐ luỹ kế, % CĐ luỹ kế, Linh động');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
 const ticks = () => page.locator('main .recharts-xAxis .recharts-cartesian-axis-tick').count();
 const scrollBox = page.locator('main [data-week-scroll]').first();
 const visibleTicks = () => scrollBox.evaluate((el) => {
@@ -444,11 +480,20 @@ await page.getByRole('radio', { name: 'Cả kỳ' }).click();
 await page.waitForTimeout(400);
 ok(await scrollBox.count() === 0 && await ticks() > 7, `Báo cáo: bấm “Cả kỳ” → cả kỳ, không cuộn (${await ticks()} nhãn)`);
 await page.getByRole('radio', { name: '7 ngày' }).click();
-ok(await page.getByRole('heading', { name: 'Chi theo danh mục' }).isVisible(), 'Báo cáo: chi theo danh mục / ngân sách hiện ngay dưới');
-const bodyTxt = await page.locator('main').innerText();
-ok(!bodyTxt.includes('Các con số chính') && !bodyTxt.includes('Sự kiện trong kỳ'), 'Báo cáo: đã bỏ “Các con số chính” và “Sự kiện trong kỳ”');
-const foldStates = await page.locator('main h2 > button[aria-expanded]').evaluateAll((es) => es.filter((e) => e.textContent.trim()).map((e) => [e.textContent.trim(), e.getAttribute('aria-expanded')]));
-ok(foldStates.length === 3 && foldStates.every(([, v]) => v === 'true'), `Báo cáo: ${foldStates.length} phần còn lại đều tự mở (${foldStates.map(([n]) => n).join(' · ')})`);
+// Điện thoại hẹp 330px: không tràn ngang, bảng trong cửa sổ vừa khung
+await page.setViewportSize({ width: 330, height: 700 });
+await page.waitForTimeout(500);
+const o330 = await overflow(page);
+ok(o330.doc <= 1, `Báo cáo (330px): trang không tràn ngang (${o330.doc}px)`);
+await page.locator('[data-flow-table-btn]').click();
+await page.locator('[data-flow-table]').waitFor();
+await page.waitForTimeout(350);
+const ftw330 = await page.locator('[data-flow-table] .tbl-wrap').evaluate((e) => [e.scrollWidth, e.clientWidth]);
+ok(ftw330[0] <= ftw330[1] + 1, `Bảng Thực tế – Kế hoạch (330px): 4 cột vừa khung, không cuộn ngang (${ftw330.join('/')})`);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
 
 // 7e. Điều hướng: chỉ biểu tượng (Hôm nay · Báo cáo · [Nhập nhanh ở giữa] · Ngân sách · Cài đặt); Thông báo = chuông ở góc trên bên phải; Nhật ký = kính lúp trong Hôm nay
 await page.goto(`${BASE}/?today=2026-12-14`);

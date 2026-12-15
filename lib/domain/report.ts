@@ -9,7 +9,8 @@ export interface CashCol {
   fixed: number; flex: number; repay: number; deposit: number; close: number; result: number;
 }
 export interface Kpi { key: string; title: string; main: number; sub: string; subAmount?: number }
-export interface WaterfallStep { name: string; label: string; value: number; base: number; bar: number; color: string }
+export type FlowKey = 'open' | 'income' | 'loan' | 'withdraw' | 'fixed' | 'flex' | 'repay' | 'deposit' | 'close';
+export interface WaterfallStep { key: FlowKey; name: string; label: string; value: number; base: number; bar: number; color: string }
 export type RankStatus = 'Không phát sinh' | 'Vượt ngân sách' | 'Vừa đủ' | 'Sắp hết' | 'Ổn';
 export interface RankRow {
   order: number; name: string; color: string;
@@ -82,16 +83,16 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
   ];
 
   // Thác nước 9 bước
-  const steps: { name: string; value: number; color: string; total?: boolean }[] = [
-    { name: 'Đầu kỳ', value: open, color: COLORS.balance, total: true },
-    { name: '+ Thu nhập', value: f.income, color: COLORS.income },
-    { name: '+ Vay', value: f.loan, color: COLORS.debt },
-    { name: '+ Rút TK', value: f.withdraw, color: COLORS.saving },
-    { name: '− Cố định', value: -f.fixed, color: COLORS.fixed },
-    { name: '− Linh động', value: -f.flex, color: COLORS.flex },
-    { name: '− Trả nợ', value: -f.repay, color: COLORS.debt },
-    { name: '− Gửi TK', value: -f.deposit, color: COLORS.saving },
-    { name: 'Cuối kỳ', value: closeBook, color: COLORS.balance, total: true },
+  const steps: { key: FlowKey; name: string; value: number; color: string; total?: boolean }[] = [
+    { key: 'open', name: 'Đầu kỳ', value: open, color: COLORS.balance, total: true },
+    { key: 'income', name: '+ Thu nhập', value: f.income, color: COLORS.income },
+    { key: 'loan', name: '+ Vay', value: f.loan, color: COLORS.loan },
+    { key: 'withdraw', name: '+ Rút tiết kiệm', value: f.withdraw, color: COLORS.saving },
+    { key: 'fixed', name: '− Chi cố định', value: -f.fixed, color: COLORS.fixed },
+    { key: 'flex', name: '− Chi linh động', value: -f.flex, color: COLORS.flex },
+    { key: 'repay', name: '− Trả nợ', value: -f.repay, color: COLORS.debt },
+    { key: 'deposit', name: '− Gửi tiết kiệm', value: -f.deposit, color: COLORS.saving },
+    { key: 'close', name: 'Cuối kỳ', value: closeBook, color: COLORS.balance, total: true },
   ];
   let run = 0;
   const waterfall: WaterfallStep[] = steps.map((s) => {
@@ -100,7 +101,7 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
     if (!s.total) run = after; else if (s.name === 'Đầu kỳ') run = s.value;
     const bar = Math.abs(after - before);
     return {
-      name: s.name, value: s.value, base: Math.max(0, Math.min(before, after)), bar, color: s.color,
+      key: s.key, name: s.name, value: s.value, base: Math.max(0, Math.min(before, after)), bar, color: s.color,
       label: `${s.name} · ${(Math.abs(s.value) / 1e6).toFixed(1)}tr`,
     };
   });

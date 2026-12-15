@@ -1,48 +1,80 @@
 'use client';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRightLeft, ChartBar, CircleDollarSign, TableProperties } from 'lucide-react';
-import { FundDonut } from '@/components/charts/FundDonut';
-import { InOutCard } from '@/components/InOutCard';
-import { ParetoDaily, type Kind, type Range } from '@/components/charts/ParetoDaily';
-import { UsageBar } from '@/components/charts/UsageBar';
+import { ArrowRightLeft, Table2 } from 'lucide-react';
+import { InOutHistory, type HistKey } from '@/components/InOutHistory';
+import { ParetoDaily, type DailySel, type Range } from '@/components/charts/ParetoDaily';
 import { Waterfall } from '@/components/charts/Waterfall';
 import { DataTable, type Col } from '@/components/table/DataTable';
-import { RowList, TotalRow } from '@/components/table/RowList';
-import { usePhone } from '@/lib/useMedia';
-import { Card, Fold, Money, PageTitle, PeriodNav, Pill, Swap } from '@/components/ui';
-import { SPEND_ORDERS } from '@/lib/domain/categories';
-import { scaleBg } from '@/lib/domain/colorScale';
-import type { Tone } from '@/lib/domain/tone';
+import { RowList } from '@/components/table/RowList';
+import { Card, Modal, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { COLORS, SPEND_ORDERS } from '@/lib/domain/categories';
+import { mixWhite, scaleBg } from '@/lib/domain/colorScale';
 import { fmtDM, WEEKDAY_LABEL } from '@/lib/domain/dates';
 import { addPeriods, periodLabel, periodOf } from '@/lib/domain/period';
 import { buildReport, type DayRow } from '@/lib/domain/report';
-import { fmt, fmtK, fmtPct } from '@/lib/format';
+import type { Tone } from '@/lib/domain/tone';
+import { fmt } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
+import { usePhone } from '@/lib/useMedia';
 import { t } from '@/lib/i18n';
 
-const rankTone = (s: string) => (s === 'Vượt ngân sách' ? 'bad' : s === 'Sắp hết' ? 'warn' : undefined);
 const shortCat = (n: string) => n.split(' & ')[0];
+
+/** Một dòng của bảng Thực tế – Kế hoạch. `good`: 1 = cao hơn kế hoạch là tốt (thu, tiết kiệm), −1 = thấp hơn là tốt (chi), 0 = không tô màu. */
+interface FlowRow { k: string; short?: string; a: number; p: number; color: string; good: 1 | -1 | 0; bold?: boolean; tone?: Tone | 'signed' }
 
 export default function ReportPage() {
   const { model, today } = useApp();
   const [period, setPeriod] = useState(periodOf(today));
   const [range, setRange] = useState<Range>('7');
-  const [kind, setKind] = useState<Kind>('flex');
+  const [sel, setSel] = useState<DailySel>('flex');
+  const [flowOpen, setFlowOpen] = useState(false);
+  const [dayOpen, setDayOpen] = useState(false);
+  const [hist, setHist] = useState<HistKey | null>(null);
   const r = useMemo(() => buildReport(model, period), [model, period]);
   const phone = usePhone();
 
-  const flowRows: { k: string; a: number; p: number; bold?: boolean; tone?: Tone | 'signed' }[] = [
-    { k: 'Đầu kỳ (số dư chuyển sang)', a: r.actual.open, p: r.plan.open },
-    { k: '+ Thu nhập', a: r.actual.income, p: r.plan.income, tone: 'in' },
-    { k: '+ Vay', a: r.actual.loan, p: r.plan.loan, tone: 'in' },
-    { k: '+ Rút tiết kiệm', a: r.actual.withdraw, p: r.plan.withdraw, tone: 'in' },
-    { k: '− Chi cố định', a: r.actual.fixed, p: r.plan.fixed, tone: 'out' },
-    { k: '− Chi linh động', a: r.actual.flex, p: r.plan.flex, tone: 'out' },
-    { k: '− Trả nợ', a: r.actual.repay, p: r.plan.repay, tone: 'out' },
-    { k: '− Gửi tiết kiệm', a: r.actual.deposit, p: r.plan.deposit, tone: 'in' },
-    { k: 'Số dư cuối kỳ (sổ sách)', a: r.actual.close, p: r.plan.close, bold: true },
-    { k: 'Kết quả kỳ (thu − chi − trả nợ)', a: r.actual.result, p: r.plan.result, bold: true, tone: 'signed' },
+  const flowRows: FlowRow[] = [
+    { k: 'Đầu kỳ (số dư chuyển sang)', short: 'Đầu kỳ', a: r.actual.open, p: r.plan.open, color: COLORS.balance, good: 0 },
+    { k: '+ Thu nhập', a: r.actual.income, p: r.plan.income, color: COLORS.income, good: 1, tone: 'in' },
+    { k: '+ Vay', a: r.actual.loan, p: r.plan.loan, color: COLORS.loan, good: 0, tone: 'loan' },
+    { k: '+ Rút tiết kiệm', a: r.actual.withdraw, p: r.plan.withdraw, color: COLORS.saving, good: 0, tone: 'in' },
+    { k: '− Chi cố định', a: r.actual.fixed, p: r.plan.fixed, color: COLORS.fixed, good: -1, tone: 'out' },
+    { k: '− Chi linh động', a: r.actual.flex, p: r.plan.flex, color: COLORS.flex, good: -1, tone: 'out' },
+    { k: '− Trả nợ', a: r.actual.repay, p: r.plan.repay, color: COLORS.debt, good: -1, tone: 'out' },
+    { k: '− Gửi tiết kiệm', a: r.actual.deposit, p: r.plan.deposit, color: COLORS.saving, good: 1, tone: 'save' },
+    { k: 'Số dư cuối kỳ (sổ sách)', short: 'Số dư cuối kỳ', a: r.actual.close, p: r.plan.close, color: COLORS.balance, good: 0, bold: true },
+    { k: 'Kết quả kỳ (thu − chi − trả nợ)', short: 'Kết quả kỳ', a: r.actual.result, p: r.plan.result, color: COLORS.income, good: 1, bold: true, tone: 'signed' },
   ];
+  /** Gap = Thực tế − Kế hoạch; xanh = đúng hướng tốt, đỏ = ngược lại. */
+  const gap = (x: FlowRow) => {
+    const g = x.a - x.p;
+    if (g === 0) return <span className="text-faint">–</span>;
+    const cls = x.good === 0 ? 'text-ink-2' : g * x.good > 0 ? 'amt-in' : 'amt-out';
+    return <span className={`amt font-semibold ${cls}`} data-gap={x.k}>{g > 0 ? '+' : '−'}{fmt(Math.abs(g))}</span>;
+  };
+  const nameCol: Col<FlowRow> = {
+    key: 'k', header: t('Khoản'), sticky: true,
+    render: (x) => <span className={x.bold ? 'font-bold' : 'font-semibold'}>{t(phone && x.short ? x.short : x.k)}</span>,
+    style: (x) => (x.bold ? undefined : { background: mixWhite(x.color, 0.86) }),
+  };
+  const gapCol: Col<FlowRow> = { key: 'g', header: <span title={t('Thực tế − Kế hoạch')}>Gap</span>, num: true, render: gap };
+  // Điện thoại: Thực tế và Kế hoạch xếp chồng trong một cột để cả 3 cột vừa màn hình ~330px
+  const flowCols: Col<FlowRow>[] = phone
+    ? [
+      nameCol,
+      {
+        key: 'ap', num: true, header: <>{t('Thực tế')}<span className="block font-normal text-faint">/ {t('Kế hoạch')}</span></>,
+        render: (x) => (<><Money v={x.a} tone={x.tone} /><span className="amt block text-[11px] font-normal text-faint">{fmt(x.p, '–')}</span></>),
+      },
+      gapCol,
+    ]
+    : [
+      nameCol,
+      { key: 'a', header: t('Thực tế'), num: true, render: (x) => <Money v={x.a} tone={x.tone} /> },
+      { key: 'p', header: t('Kế hoạch'), num: true, render: (x) => <Money v={x.p} tone={x.tone} /> },
+      gapCol,
+    ];
 
   const maxBy: Record<number, number> = {};
   for (const o of SPEND_ORDERS) maxBy[o] = Math.max(0, ...r.daily.map((d) => (d.flex[o] ?? d.fixed[o] ?? 0)));
@@ -57,13 +89,17 @@ export default function ReportPage() {
         return v > 0 ? { background: scaleBg(model.color(o), v, maxBy[o]) } : undefined;
       },
     })),
-    { key: 'ft', header: t('Linh động'), num: true, render: (d) => <b><Money v={d.flexTotal} tone="out" /></b> },
-    { key: 'fp', header: t('% LĐ luỹ kế'), num: true, render: (d) => (d.flexCumPct === null ? '' : fmtPct(d.flexCumPct)) },
-    { key: 'xp', header: t('% CĐ luỹ kế'), num: true, render: (d) => (d.fixedCumPct === null ? '' : fmtPct(d.fixedCumPct)) },
   ];
 
-  const ranking = r.ranking.filter((x) => x.status !== 'Không phát sinh');
   const navSub = `${fmtDM(r.start)} – ${fmtDM(r.end)}${r.state === 'future' ? ` · ${t('chưa bắt đầu')}` : ''}`;
+  const tableBtn = (label: string, onClick: () => void, attr: string): ReactNode => (
+    <button
+      type="button" onClick={onClick} {...{ [attr]: '' }}
+      className="inline-flex h-11 touch-manipulation items-center gap-1.5 rounded-full bg-brand-600/10 px-3.5 text-[13.5px] font-semibold text-brand-800 ring-1 ring-inset ring-brand-600/15 transition hover:bg-brand-600/15 active:scale-95"
+    >
+      <Table2 size={16} aria-hidden="true" />{label}
+    </button>
+  );
 
   return (
     <>
@@ -73,95 +109,55 @@ export default function ReportPage() {
       />
 
       <Swap k={period}>
-        <div className="mb-3">
-          <InOutCard income={r.actual.income} spend={r.actual.fixed + r.actual.flex} repay={r.actual.repay} saving={r.netSaving} model={model} from={r.start} to={r.end} today={today} />
-        </div>
-        <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
-          <Card><ParetoDaily days={r.daily} model={model} range={range} onRange={setRange} kind={kind} onKind={setKind} /></Card>
+        {/* 1. Dòng tiền: thực tế và kế hoạch (bảng nằm trong nút) */}
+        <Card
+          className="mb-3" icon={ArrowRightLeft} title={t('Dòng tiền: thực tế và kế hoạch')}
+          right={tableBtn(t('Thực tế vs. kế hoạch'), () => setFlowOpen(true), 'data-flow-table-btn')}
+        >
+          <div className="mb-2 flex items-baseline justify-between gap-2 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
+            <span className="text-[13px] font-medium text-muted">{t('Kết quả kỳ (thu − chi − trả nợ)')}</span>
+            <span className="font-display text-[16px] font-bold" data-k="result"><Money v={r.actual.result} tone="signed" zero="0" /></span>
+          </div>
+          <Waterfall steps={r.waterfall} onPick={setHist} />
+        </Card>
 
-          <Card title={t('Chi theo danh mục')} icon={ChartBar} hint={t('Thanh màu = đã chi so với ngân sách của danh mục; phần đỏ = vượt ngân sách. Chạm một dòng để xem chi tiết.')}>
-            <RowList
-              flat rows={ranking} rowKey={(x) => x.name}
-              title={(x) => x.name}
-              sub={(x) => <UsageBar spent={x.spent} budget={x.budget} color={x.color} />}
-              value={(x) => <span className={x.spent > x.budget ? 'amt-out' : ''}>{fmtK(x.spent)}</span>}
-              valueSub={(x) => `/ ${fmtK(x.budget)}`}
-              details={(x) => [
-                [t('Đã chi'), <Money key="s" v={x.spent} tone="out" />],
-                [t('Ngân sách'), fmt(x.budget)],
-                [t('Còn lại'), <Money key="r" v={x.remaining} />],
-                [t('% ngân sách'), fmtPct(x.pct)],
-                [t('Tỷ trọng'), fmtPct(x.share)],
-                [t('Tình trạng'), <Pill key="p" tone={rankTone(x.status)}>{t(x.status)}</Pill>],
-              ]}
-              empty={t('Chưa có khoản chi nào trong kỳ.')}
-              footer={[r.totalSpend, r.repayRow, r.totalAll].map((row, i) => (
-                <TotalRow key={row.name} strong={i !== 1} label={t(row.name)} value={<Money v={row.spent} tone="out" />} valueSub={`/ ${fmt(row.budget)} · ${t('còn')} ${fmt(row.remaining)}`} />
-              ))}
-            />
-          </Card>
-        </div>
-
-        <div className="space-y-3">
-          <Fold defaultOpen title={t('Dòng tiền: thực tế và kế hoạch')} icon={ArrowRightLeft} summary={<Money v={r.actual.result} tone="signed" />}>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {phone ? (
-                <RowList
-                  flat rows={flowRows} rowKey={(x) => x.k}
-                  rowClass={(x) => (x.bold ? 'bg-[var(--total-bg)]' : undefined)}
-                  title={(x) => (x.bold ? <b>{t(x.k)}</b> : t(x.k))}
-                  value={(x) => <Money v={x.a} tone={x.tone} />}
-                  valueSub={(x) => t('KH: {x}', { x: fmt(x.p) })}
-                />
-              ) : (
-                <DataTable
-                  rows={flowRows} rowKey={(x) => x.k}
-                  rowClass={(x) => (x.bold ? 'total' : '')}
-                  cols={[
-                    { key: 'k', header: t('Khoản'), sticky: true, render: (x) => t(x.k) },
-                    { key: 'a', header: t('Thực tế'), num: true, render: (x) => <Money v={x.a} tone={x.tone} /> },
-                    { key: 'p', header: t('Kế hoạch'), num: true, render: (x) => <Money v={x.p} tone={x.tone} /> },
-                  ]}
-                />
-              )}
-              <Waterfall steps={r.waterfall} />
-            </div>
-          </Fold>
-
-          <Fold
-            defaultOpen title={t('Quỹ đã dùng')} icon={CircleDollarSign}
-            hint={t('Tô màu = đã dùng · đỏ = vượt · nét đứt = còn lại. Dịp đặc biệt tính theo quỹ cộng dồn. Số ở giữa = % đã chi so với ngân sách.')}
-          >
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-              {r.funds.map((f) => <FundDonut key={f.key} fund={f} />)}
-            </div>
-          </Fold>
-
-          <Fold defaultOpen title={t('Số liệu theo ngày')} icon={TableProperties}>
-            {phone ? (
-              <RowList
-                flat rows={r.daily} rowKey={(d) => d.date}
-                rowClass={(d) => (d.isToday ? 'bg-[var(--row-today)]' : undefined)}
-                title={(d) => `${t(WEEKDAY_LABEL[d.weekday])}, ${fmtDM(d.date)}`}
-                sub={(d) => (d.flexCumPct === null ? '' : `${t('% LĐ luỹ kế')}: ${fmtPct(d.flexCumPct)}`)}
-                value={(d) => <Money v={d.flexTotal} tone="out" />} valueSub={() => t('Linh động')}
-                details={(d) => {
-                  const items = SPEND_ORDERS.map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const).filter(([, v]) => v > 0);
-                  return [
-                    ...items.map(([o, v]): [string, ReactNode] => [model.name(o), <Money key={o} v={v} tone="out" />]),
-                    ...(d.fixedCumPct === null ? [] : [[t('% CĐ luỹ kế'), fmtPct(d.fixedCumPct)] as [string, ReactNode]]),
-                  ];
-                }}
-              />
-            ) : (
-              <DataTable
-                cols={dayCols} rows={r.daily} rowKey={(d) => d.date} maxHeight="60vh"
-                rowClass={(d) => (d.isToday ? 'is-today' : d.weekday === 0 || d.weekday === 6 ? 'is-weekend' : undefined)}
-              />
-            )}
-          </Fold>
-        </div>
+        {/* 2. Chi theo ngày: chọn danh mục; bảng số liệu nằm trong nút */}
+        <Card className="mb-3">
+          <ParetoDaily days={r.daily} model={model} period={period} range={range} onRange={setRange} sel={sel} onSel={setSel} onTable={() => setDayOpen(true)} />
+        </Card>
       </Swap>
+
+      {/* Cửa sổ nổi nằm ngoài khối Swap (transform sẽ nhốt phần tử fixed) */}
+      <Modal open={flowOpen} onClose={() => setFlowOpen(false)} wide title={t('Dòng tiền: thực tế và kế hoạch')}>
+        <p className="mb-2.5 text-[13px] leading-snug text-muted">{t('Gap = Thực tế − Kế hoạch. Xanh: đúng hướng tốt (thu nhiều hơn, chi ít hơn kế hoạch); đỏ: ngược lại.')}</p>
+        <div data-flow-table="">
+          <DataTable compact flat={false} rows={flowRows} rowKey={(x) => x.k} rowClass={(x) => (x.bold ? 'total' : '')} cols={flowCols} />
+        </div>
+      </Modal>
+
+      <Modal open={dayOpen} onClose={() => setDayOpen(false)} wide="xl" fixedHeight title={`${t('Số liệu theo ngày')} · ${t(periodLabel(period))}`}>
+        <div data-day-table="">
+          {phone ? (
+            <RowList
+              flat rows={r.daily} rowKey={(d) => d.date}
+              rowClass={(d) => (d.isToday ? 'bg-[var(--row-today)]' : undefined)}
+              title={(d) => `${t(WEEKDAY_LABEL[d.weekday])}, ${fmtDM(d.date)}`}
+              value={(d) => <Money v={d.flexTotal + d.fixedTotal} tone="out" />} valueSub={() => t('Tổng')}
+              details={(d) => SPEND_ORDERS
+                .map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const)
+                .filter(([, v]) => v > 0)
+                .map(([o, v]): [string, ReactNode] => [model.name(o), <Money key={o} v={v} tone="out" />])}
+            />
+          ) : (
+            <DataTable
+              cols={dayCols} rows={r.daily} rowKey={(d) => d.date}
+              rowClass={(d) => (d.isToday ? 'is-today' : d.weekday === 0 || d.weekday === 6 ? 'is-weekend' : undefined)}
+            />
+          )}
+        </div>
+      </Modal>
+
+      <InOutHistory open={hist} onClose={() => setHist(null)} model={model} from={r.start} to={r.end} today={today} />
     </>
   );
 }

@@ -343,13 +343,13 @@ export function PeriodNav({ label, onPrev, onNext, onToday, sub }: { label: stri
   return (
     <div className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto">
       <IconBtn onClick={onPrev} aria-label={t('Kỳ trước')}><ChevronLeft size={19} /></IconBtn>
-      <div className="min-w-[8.5rem] flex-1 px-1 text-center leading-tight">
+      <div className="min-w-0 flex-1 px-1 text-center leading-tight">
         <div key={label} className="fade-in font-display text-[15px] font-semibold text-ink">{label}</div>
         {sub && <div key={sub} className="fade-in text-[11px] text-faint">{sub}</div>}
       </div>
       <IconBtn onClick={onNext} aria-label={t('Kỳ sau')}><ChevronRight size={19} /></IconBtn>
       {onToday && (
-        <button type="button" onClick={onToday} className="ml-0.5 h-10 rounded-full bg-brand-600/10 px-3.5 text-[13px] font-semibold text-brand-800 transition hover:bg-brand-600/15 active:scale-95">
+        <button type="button" onClick={onToday} className="ml-0.5 h-10 shrink-0 whitespace-nowrap rounded-full bg-brand-600/10 px-3 text-[13px] font-semibold text-brand-800 transition hover:bg-brand-600/15 active:scale-95">
           {t('Kỳ này')}
         </button>
       )}

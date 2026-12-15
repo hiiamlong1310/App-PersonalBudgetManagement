@@ -112,7 +112,7 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <H className="chart-title text-[15px]">{title}</H>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
           <Seg label={t('Khoảng ngày')} value={range} onChange={onRange} options={[{ id: '7', label: t('7 ngày') }, { id: 'all', label: t('Cả kỳ') }]} />
           {extra}
         </div>

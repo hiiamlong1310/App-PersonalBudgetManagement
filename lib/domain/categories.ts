@@ -10,7 +10,7 @@ export const ROLE = {
 
 export const COLORS = {
   income: '#2E9C8F', fixed: '#9C4A2E', fixedAlt: '#E0915F', flex: '#E0A93B', debt: '#7D8796',
-  saving: '#2F6DB3', balance: '#595959', red: '#D9534F', yellow: '#FFF1C2', input: '#FFF4CC',
+  saving: '#2F6DB3', loan: '#F28C1E', balance: '#595959', red: '#D9534F', yellow: '#FFF1C2', input: '#FFF4CC',
   header: '#404040', chartBorder: '#7F7F7F', grid: '#E7E7E7', total: '#F2F2F2', line: '#BFBFBF',
 } as const;
 
@@ -34,7 +34,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   c(10, 'Bạn bè & hiếu hỉ', 'Linh động', 'out', '#F47230', 'Đi chơi với bạn bè, mừng cưới, quà, thăm hỏi. Chia theo Lịch.'),
   c(11, 'Dịp đặc biệt', 'Linh động', 'out', '#257DE0', 'Kỷ niệm, sinh nhật, lễ, du lịch. Quỹ cộng dồn: phần chưa dùng chuyển sang kỳ sau.'),
   c(12, 'Khác', 'Linh động', 'out', '#00B894', 'Khoản nhỏ không thuộc mục nào ở trên. Chi bất cứ lúc nào, miễn còn quỹ.'),
-  c(13, 'Vay (tiền vào)', 'Nợ', 'in', '#7D8796', 'Tiền vay nhận vào. Nội dung ghi tên người cho vay.'),
+  c(13, 'Vay (tiền vào)', 'Nợ', 'in', '#F28C1E', 'Tiền vay nhận vào. Nội dung ghi tên người cho vay.'),
   c(14, 'Trả nợ', 'Nợ', 'out', '#7D8796', 'Trả Shopee, thẻ tín dụng, trả bạn bè. Nội dung ghi tên chủ nợ.'),
   c(15, 'Gửi tiết kiệm', 'Tiết kiệm', 'out', '#2F6DB3', 'Chuyển vào tiết kiệm. Cho người khác mượn cũng ghi ở đây.'),
   c(16, 'Rút tiết kiệm', 'Tiết kiệm', 'in', '#2F6DB3', 'Rút tiết kiệm về tiêu, hoặc nhận lại tiền đã cho mượn.'),

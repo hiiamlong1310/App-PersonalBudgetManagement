@@ -3,88 +3,69 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ReceiptText } from 'lucide-react';
 import { Modal } from '@/components/ui';
-import { INCOME_ORDERS, ROLE, SPEND_ORDERS } from '@/lib/domain/categories';
+import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
+import { toneClass, type Tone } from '@/lib/domain/tone';
 import { WEEKDAY_LABEL, fmtDM, weekday, type ISODate } from '@/lib/domain/dates';
 import type { Model } from '@/lib/domain/model';
 import { fmt } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
-export type HistKey = 'income' | 'spend' | 'repay' | 'saving';
+export type HistKey = 'income' | 'loan' | 'withdraw' | 'fixed' | 'flex' | 'repay' | 'deposit';
 
-const GROUPS: { id: HistKey; label: string; orders: readonly number[]; bar: string }[] = [
-  { id: 'income', label: 'Thu nhập', orders: INCOME_ORDERS, bar: '#059669' },
-  { id: 'spend', label: 'Chi tiêu', orders: SPEND_ORDERS, bar: '#ef4444' },
-  { id: 'repay', label: 'Trả nợ', orders: [ROLE.repay], bar: '#64748b' },
-  { id: 'saving', label: 'Tiết kiệm', orders: [ROLE.deposit, ROLE.withdraw], bar: '#2563eb' },
-];
+const GROUPS: Record<HistKey, { label: string; orders: readonly number[]; bar: string; tone: Tone }> = {
+  income: { label: 'Thu nhập', orders: INCOME_ORDERS, bar: COLORS.income, tone: 'in' },
+  loan: { label: 'Vay', orders: [ROLE.loanIn], bar: COLORS.loan, tone: 'loan' },
+  withdraw: { label: 'Rút tiết kiệm', orders: [ROLE.withdraw], bar: COLORS.saving, tone: 'in' },
+  fixed: { label: 'Chi cố định', orders: FIXED_ORDERS, bar: COLORS.fixed, tone: 'out' },
+  flex: { label: 'Chi linh động', orders: FLEX_ORDERS, bar: COLORS.flex, tone: 'out' },
+  repay: { label: 'Trả nợ', orders: [ROLE.repay], bar: COLORS.debt, tone: 'out' },
+  deposit: { label: 'Gửi tiết kiệm', orders: [ROLE.deposit], bar: COLORS.saving, tone: 'save' },
+};
 
-interface Row { id: string; name: string; color: string; note: string; v: number; kind?: 'deposit' | 'withdraw' }
+interface Row { id: string; name: string; color: string; note: string; v: number }
 interface Day { date: ISODate; total: number; rows: Row[] }
 
 /**
- * Lịch sử theo ngày của một khúc cột ở thẻ Thu – Chi kỳ. Mở bằng cách chạm vào khúc cột;
- * đổi nhóm ngay trong cửa sổ để so sánh. Ngày mới nhất ở trên; mỗi ngày có tổng + thanh tỉ lệ.
+ * Lịch sử theo ngày của MỘT hạng mục ở biểu đồ Dòng tiền (chạm vào dòng của biểu đồ để mở).
+ * Ngày mới nhất ở trên; mỗi ngày có tổng + thanh tỉ lệ.
  */
 export function InOutHistory({ open, onClose, model, from, to, today }: {
   open: HistKey | null; onClose: () => void; model: Model; from: ISODate; to: ISODate; today: ISODate;
 }) {
-  const [key, setKey] = useState<HistKey>('income');
-  useEffect(() => { if (open) setKey(open); }, [open]);
+  // Giữ nhóm cuối cùng để khung không đổi nội dung trong lúc đóng
+  const [last, setLast] = useState<HistKey>('income');
+  useEffect(() => { if (open) setLast(open); }, [open]);
+  const key = open ?? last;
 
-  const days = useMemo(() => {
-    const out: Record<HistKey, Day[]> = { income: [], spend: [], repay: [], saving: [] };
-    for (const g of GROUPS) {
-      const names = new Set(g.orders.map((o) => model.name(o)));
-      const byDay = new Map<ISODate, Day>();
-      for (const x of model.txs) {
-        if (x.date < from) continue;
-        if (x.date > to) break;
-        if (!names.has(x.category)) continue;
-        const c = model.byName.get(x.category);
-        const withdraw = c?.order === ROLE.withdraw;
-        const v = withdraw ? -x.amount : x.amount;
-        const d = byDay.get(x.date) ?? { date: x.date, total: 0, rows: [] };
-        d.total += v;
-        d.rows.push({ id: x.id, name: x.category, color: c?.color ?? '#999', note: x.note, v, kind: g.id === 'saving' ? (withdraw ? 'withdraw' : 'deposit') : undefined });
-        byDay.set(x.date, d);
-      }
-      out[g.id] = [...byDay.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const list = useMemo<Day[]>(() => {
+    const names = new Set(GROUPS[key].orders.map((o) => model.name(o)));
+    const byDay = new Map<ISODate, Day>();
+    for (const x of model.txs) {
+      if (x.date < from) continue;
+      if (x.date > to) break;
+      if (!names.has(x.category)) continue;
+      const c = model.byName.get(x.category);
+      const d = byDay.get(x.date) ?? { date: x.date, total: 0, rows: [] };
+      d.total += x.amount;
+      d.rows.push({ id: x.id, name: x.category, color: c?.color ?? '#999', note: x.note, v: x.amount });
+      byDay.set(x.date, d);
     }
-    return out;
-  }, [model, from, to]);
+    return [...byDay.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
+  }, [model, from, to, key]);
 
-  const g = GROUPS.find((x) => x.id === key)!;
-  const list = days[key];
+  const g = GROUPS[key];
   const total = list.reduce((s, d) => s + d.total, 0);
   const count = list.reduce((s, d) => s + d.rows.length, 0);
-  const peak = list.reduce<Day | null>((b, d) => (!b || Math.abs(d.total) > Math.abs(b.total) ? d : b), null);
-  const maxAbs = Math.max(1, ...list.map((d) => Math.abs(d.total)));
-  const signed = (v: number) => `${v < 0 ? '−' : ''}${fmt(Math.abs(v), '0')}`;
+  const peak = list.reduce<Day | null>((b, d) => (!b || d.total > b.total ? d : b), null);
+  const maxAbs = Math.max(1, ...list.map((d) => d.total));
+  const money = (v: number, cls = '') => <span className={`amt ${toneClass(v, g.tone)} ${cls}`}>{fmt(v, '0')}</span>;
 
   return (
-    <Modal open={!!open} onClose={onClose} wide fixedHeight title={t('Lịch sử theo ngày')}>
-      <div className="sticky top-0 z-10 -mx-5 bg-white/90 px-5 pb-2 pt-1 backdrop-blur-md">
-      <div role="radiogroup" aria-label={t('Nhóm')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
-        {GROUPS.map((x) => {
-          const on = x.id === key;
-          const sum = days[x.id].reduce((s, d) => s + d.total, 0);
-          return (
-            <button
-              key={x.id} type="button" role="radio" aria-checked={on} onClick={() => setKey(x.id)} data-hist-tab={x.id}
-              className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl px-1 py-1 text-center leading-tight transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
-            >
-              <span className="text-[12.5px] font-semibold">{t(x.label)}</span>
-              <span className="amt mt-0.5 text-[11.5px] font-bold">{signed(sum)}</span>
-            </button>
-          );
-        })}
-      </div>
-      </div>
-
+    <Modal open={!!open} onClose={onClose} wide fixedHeight title={`${t('Lịch sử theo ngày')} · ${t(g.label)}`}>
       <dl className="mt-3 grid grid-cols-3 gap-2" data-hist={key}>
         <div className="rounded-2xl bg-white/70 px-3 py-2 ring-1 ring-slate-900/[.05]">
           <dt className="text-[12px] font-medium text-muted">{t('Tổng kỳ')}</dt>
-          <dd className="amt mt-0.5 font-display text-[15.5px] font-bold text-ink" data-k="hist-total">{signed(total)}</dd>
+          <dd className="mt-0.5 font-display text-[15.5px] font-bold" data-k="hist-total">{money(total)}</dd>
         </div>
         <div className="rounded-2xl bg-white/70 px-3 py-2 ring-1 ring-slate-900/[.05]">
           <dt className="text-[12px] font-medium text-muted">{t('Số khoản')}</dt>
@@ -107,20 +88,20 @@ export function InOutHistory({ open, onClose, model, from, to, today }: {
                   {WEEKDAY_LABEL[weekday(d.date)]} · {fmtDM(d.date)}
                   {d.date === today && <span className="ml-2 rounded-full bg-brand-600/10 px-2 py-0.5 text-[11.5px] font-semibold text-brand-700">{t('Hôm nay')}</span>}
                 </h3>
-                <span className="amt shrink-0 text-[14px] font-bold text-ink">{signed(d.total)}</span>
+                <span className="shrink-0 text-[14px] font-bold">{money(d.total)}</span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-900/[.06]" aria-hidden="true">
-                <div className="h-full rounded-full" style={{ width: `${Math.max(4, (Math.abs(d.total) / maxAbs) * 100)}%`, background: g.bar }} />
+                <div className="h-full rounded-full" style={{ width: `${Math.max(4, (d.total / maxAbs) * 100)}%`, background: g.bar }} />
               </div>
               <ul className="mt-1.5 divide-y divide-slate-900/[.06]">
                 {d.rows.map((r) => (
                   <li key={r.id} className="flex items-start gap-2.5 py-2">
                     <i className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden="true" />
                     <div className="min-w-0 flex-1 leading-snug">
-                      <div className="text-[13.5px] font-semibold text-ink">{r.kind ? `${r.kind === 'deposit' ? t('Gửi') : t('Rút')} · ` : ''}{r.name}</div>
+                      <div className="text-[13.5px] font-semibold text-ink">{r.name}</div>
                       {r.note && <div className="break-words text-[12.5px] text-ink-2">{r.note}</div>}
                     </div>
-                    <span className="amt shrink-0 text-[13.5px] font-bold text-ink">{signed(r.v)}</span>
+                    <span className="shrink-0 text-[13.5px] font-bold">{money(r.v)}</span>
                   </li>
                 ))}
               </ul>

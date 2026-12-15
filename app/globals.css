@@ -70,6 +70,9 @@
   /* Tiền vào / tiết kiệm (xanh lá) và tiền ra / nợ (đỏ gạch): đậm vừa đủ, tương phản ≥ 5.4:1 trên nền trắng, tím nhạt và ô vàng. */
   --money-in: #0f7040;
   --money-out: #b02a2a;
+  /* Vay = cam, Gửi tiết kiệm = xanh nước biển (tương phản ≥ 4.5:1 trên nền trắng) */
+  --money-loan: #c45500;
+  --money-save: #0b5fb0;
 }
 
 /* Theme Purple: oải hương pastel */
@@ -289,6 +292,8 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amt-in { color: var(--money-in); }
 .amt-out, .neg { color: var(--money-out); }
+.amt-loan { color: var(--money-loan); }
+.amt-save { color: var(--money-save); }
 /* Xuống dòng gọn: tiêu đề chia đều hai dòng, đoạn văn không để một chữ mồ côi ở dòng cuối. */
 h1, h2, h3, dt, th { text-wrap: balance; }
 p, dd, li, label { text-wrap: pretty; }
