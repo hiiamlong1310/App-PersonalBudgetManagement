@@ -274,7 +274,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+92px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-1 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
+          <main className="mx-auto min-w-0 max-w-[1440px] px-3 pb-[calc(env(safe-area-inset-bottom)+84px)] pt-3 sm:px-5 sm:pt-4 desk:px-7 desk:pb-12 desk:pt-1 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
             {veil > 0 ? <RouteVeil key={path} ms={veil} dir={veilDir} /> : <div key={path} className="page">{children}</div>}
           </main>
 

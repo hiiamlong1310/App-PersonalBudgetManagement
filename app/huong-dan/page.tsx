@@ -80,10 +80,11 @@ export default function GuidePage() {
   ];
   return (
     <>
-      <PageTitle title={t('Hướng dẫn & danh mục')} hint={t('Sửa tên, màu, lần chi tới và ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')} />
-      <div className="mb-4 grid gap-4 md:grid-cols-2">
+      {/* Chữ giải thích nằm ở thẻ Danh mục (nơi sửa) để điện thoại không mất một dòng chỉ cho nút ⓘ */}
+      <PageTitle title={t('Hướng dẫn & danh mục')} />
+      <div className="mb-3 grid gap-3 sm:mb-4 sm:gap-4 md:grid-cols-2">
         <Card title={t('Cách dùng nhanh')} icon={Zap}>
-          <ol className="space-y-2.5 text-[14px] leading-relaxed">
+          <ol className="space-y-2 text-[14px] leading-normal sm:space-y-2.5 sm:leading-relaxed">
             {[
               <>{t('Mỗi khoản thu/chi: bấm')} <b>{t('＋ Nhập')}</b>{t(', gõ số tiền (35k = 35,000), chọn danh mục, lưu.')}</>,
               <>{t('Kỳ lương chạy từ ngày')} <b>25</b> {t('đến ngày')} <b>24</b> {t('tháng sau. Ngày 25 sang kỳ mới.')}</>,
@@ -92,8 +93,8 @@ export default function GuidePage() {
               <>{t('Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô')} <b>{t('Chốt kỳ')}</b> {t('ở trang Ngân sách.')}</>,
               <>{t('Đổi tab nhanh: lướt ngang trên màn hình sang trái hoặc phải (Hôm nay → Báo cáo → Ngân sách → Cài đặt). Ở trang Hôm nay, lướt trên thẻ “Còn được chi hôm nay” là đổi ngày.')}</>,
             ].map((x, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 to-brand2-200 font-display text-[12px] font-bold text-brand-900 ring-1 ring-inset ring-brand-500/25">{i + 1}</span>
+              <li key={i} className="flex gap-2.5 sm:gap-3">
+                <span className="flex h-5 w-5 shrink-0 text-[11px]! sm:h-6 sm:w-6 sm:text-[12px]! items-center justify-center rounded-full bg-gradient-to-br from-brand-200 to-brand2-200 font-display text-[12px] font-bold text-brand-900 ring-1 ring-inset ring-brand-500/25">{i + 1}</span>
                 <span className="min-w-0 pt-px">{x}</span>
               </li>
             ))}
@@ -111,7 +112,7 @@ export default function GuidePage() {
       <QuickOrderCard />
       <Card
         title={t('Danh mục (16)')} icon={Shapes}
-        hint={t('Lần chi tới — Hằng ngày: chia đều cho số ngày còn lại của kỳ. Theo lịch: chia cho số ngày đánh dấu ở Lịch (trang Ngân sách). Bất cứ lúc nào: chi khi cần, miễn còn quỹ kỳ này; chỉ cảnh báo khi hết quỹ.')}
+        hint={<><p className="mb-1">{t('Sửa tên, màu, lần chi tới và ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')}</p><p>{t('Lần chi tới — Hằng ngày: chia đều cho số ngày còn lại của kỳ. Theo lịch: chia cho số ngày đánh dấu ở Lịch (trang Ngân sách). Bất cứ lúc nào: chi khi cần, miễn còn quỹ kỳ này; chỉ cảnh báo khi hết quỹ.')}</p></>}
       >
         {phone ? (
           <RowList

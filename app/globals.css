@@ -248,6 +248,27 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     animation: check-pop .32s var(--ease-spring);
   }
 }
+/* Điện thoại đứng: chữ nền nhỏ hơn một chút để mỗi màn hình chứa được nhiều nội dung hơn */
+@media (max-width: 639.98px) { body { font-size: 14px; line-height: 1.45; } }
+/* Điện thoại đứng: thu nhỏ mọi cỡ chữ từ 13.5px trở lên (số lớn giảm ~8–15%) để mỗi màn hình chứa nhiều nội dung hơn.
+   Đặt ngoài @layer nên thắng lớp tiện ích text-[…] của Tailwind; các lớp sm:/md: không bị ảnh hưởng. Chữ ≤ 13px giữ nguyên cho dễ đọc. */
+@media (max-width: 639.98px) {
+  .text-\[13\.5px\] { font-size: 13px; }
+  .text-\[14px\] { font-size: 13px; }
+  .text-\[14\.5px\] { font-size: 13.5px; }
+  .text-\[15px\] { font-size: 14px; }
+  .text-\[15\.5px\] { font-size: 14.5px; }
+  .text-\[16px\] { font-size: 15px; }
+  .text-\[17px\] { font-size: 15.5px; }
+  .text-\[18px\] { font-size: 16.5px; }
+  .text-\[19px\] { font-size: 17.5px; }
+  .text-\[20px\] { font-size: 18px; }
+  .text-\[22px\] { font-size: 19.5px; }
+  .text-\[26px\] { font-size: 23px; }
+  .text-\[28px\] { font-size: 25px; }
+  .text-\[34px\] { font-size: 30px; }
+  .text-\[40px\] { font-size: 34px; }
+}
 @keyframes check-pop { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
 
 /* ───────── Bảng ───────── */
@@ -269,14 +290,19 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .tbl-compact .tbl th, .tbl-compact .tbl td { padding-left: 8px; padding-right: 8px; white-space: normal; }
 .tbl-compact .tbl th { line-height: 1.25; }
 @media (max-width: 767.98px) {
+  .tbl { font-size: 12.5px; }
+  .tbl th { font-size: 11.5px; padding: 8px 8px; }
+  .tbl td { padding: 6px 8px; }
   .tbl-compact .tbl { font-size: 12px; }
-  .tbl-compact .tbl th { font-size: 11px; padding: 7px 6px; }
-  .tbl-compact .tbl td { padding: 6px 6px; }
+  .tbl-compact .tbl th { font-size: 11px; padding: 6px 6px; }
+  .tbl-compact .tbl td { padding: 5px 6px; }
+  .pill { font-size: 11.5px; padding: 1px 8px 1px 7px; line-height: 18px; }
 }
 .tbl-compact .tbl .pill { white-space: normal; text-align: left; }
 .tbl tbody tr:hover td:not([style]) { background-color: var(--row-hover); }
 .tbl tr.total td { background: var(--total-bg); font-weight: 650; border-top: 1px solid rgb(15 23 42 / 0.1); }
 .tbl tr.group td { font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em; padding-top: 9px; padding-bottom: 9px; }
+@media (max-width: 767.98px) { .tbl tr.group td { font-size: 11.5px; letter-spacing: 0.01em; padding-top: 6px; padding-bottom: 6px; } }
 .tbl .sticky-col { position: sticky; left: 0; z-index: 1; background: var(--sticky-bg); box-shadow: inset -1px 0 0 rgb(15 23 42 / 0.07); }
 .tbl th.sticky-col { z-index: 3; background: var(--th-bg); }
 .tbl tr.total td.sticky-col { background: var(--total-bg); }
@@ -295,7 +321,7 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .amt-loan { color: var(--money-loan); }
 .amt-save { color: var(--money-save); }
 /* Xuống dòng gọn: tiêu đề chia đều hai dòng, đoạn văn không để một chữ mồ côi ở dòng cuối. */
-h1, h2, h3, dt, th { text-wrap: balance; }
+h1, h2, h3, dt, th, td, button, figcaption { text-wrap: balance; }
 p, dd, li, label { text-wrap: pretty; }
 .warn { background: #fdf0c4 !important; color: #78350f; }
 .alert { background: #fde3e3 !important; color: #b42318; font-weight: 600; }

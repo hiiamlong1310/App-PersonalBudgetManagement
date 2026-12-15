@@ -121,7 +121,7 @@ export default function JournalPage() {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2 sm:contents">
           <div className="relative min-w-0">
             {/* Ô ngày tự vẽ (gọn, giống nhau trên mọi máy); ô chọn ngày thật nằm đè lên, trong suốt */}
-            <label className={`${inputCls} relative flex h-11 cursor-pointer items-center gap-2 !py-0 ${day ? 'pr-10' : ''}`}>
+            <label className={`${inputCls} relative flex h-11 cursor-pointer items-center gap-1.5 !py-0 !pl-2.5 sm:gap-2 sm:!pl-3.5 ${day ? '!pr-10' : ''}`}>
               <CalendarDays size={17} className="shrink-0 text-faint" aria-hidden="true" />
               <span className={`truncate ${day ? 'font-semibold text-ink' : 'text-slate-400'}`}>{day ? `${t(WEEKDAY_LABEL[weekday(day)])}, ${fmtDM(day)}` : t('Ngày')}</span>
               <input
@@ -136,7 +136,7 @@ export default function JournalPage() {
               </button>
             )}
           </div>
-          <select className={`${inputCls} h-11 min-w-0 !py-2`} value={cat} onChange={(e) => setCat(e.target.value as CatFilter)} aria-label={t('Lọc danh mục')}>
+          <select className={`${inputCls} h-11 min-w-0 !py-2 !pl-2.5 !pr-1 sm:!pl-3.5`} value={cat} onChange={(e) => setCat(e.target.value as CatFilter)} aria-label={t('Lọc danh mục')}>
             <option value="">{t('Mọi danh mục')}</option>
             {groups.map(([g, names]) => (
               <optgroup key={g} label={t(g)}>
@@ -153,7 +153,7 @@ export default function JournalPage() {
       <section className="glass mb-3 overflow-hidden rounded-[20px]">
         <button
           type="button" onClick={() => setOpenSum((o) => !o)} aria-expanded={openSum} aria-controls="journal-sum"
-          className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-white/40"
+          className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left sm:min-h-[52px] sm:gap-3 sm:px-4 transition-colors hover:bg-white/40"
         >
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5 font-display text-[15px] font-bold">
             <span className="inline-flex items-center gap-1 amt-in"><ArrowDownLeft size={16} strokeWidth={2.4} aria-hidden="true" /><span className="sr-only">{t('Tiền vào')}</span><span className="amt">{fmtK(inflow)}</span></span>
@@ -166,7 +166,7 @@ export default function JournalPage() {
           </span>
         </button>
         <Collapse open={openSum} id="journal-sum">
-          <div className="grid gap-x-6 gap-y-3 border-t border-[var(--hairline)] px-4 pb-4 pt-3 md:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-3 border-t border-[var(--hairline)] px-3 pb-3 pt-3 sm:px-4 sm:pb-4 md:grid-cols-2">
             <dl className="space-y-0.5 text-[13.5px]">
               <KV k={t('Tiền vào')} v={<Money v={inflow} tone="in" zero="0" />} />
               <KV k={t('Tiền ra')} v={<Money v={outflow} tone="out" zero="0" />} />
@@ -228,16 +228,16 @@ function TxList({ rows, onPick, isIn, catBg, dot, amount }: {
         return (
           <Fragment key={x.id}>
             {newDay && (
-              <div className="sticky top-[var(--app-top)] z-[1] flex items-center justify-between gap-2 border-b border-slate-900/[.05] bg-[var(--th-bg)] px-4 py-1.5 text-[12px] font-semibold text-muted">
+              <div className="sticky top-[var(--app-top)] z-[1] flex items-center justify-between gap-2 border-b border-slate-900/[.05] bg-[var(--th-bg)] px-3 py-1.5 text-[12px] font-semibold text-muted sm:px-4">
                 <span>{t(WEEKDAY_LABEL[weekday(x.date)])}, {fmtDate(x.date)}</span>
                 {(dayOut.get(x.date) ?? 0) > 0 && <Money v={dayOut.get(x.date)} tone="out" className="text-[12.5px]" />}
               </div>
             )}
             <button
               type="button" onClick={() => onPick(x)}
-              className="flex w-full items-center gap-3 border-b border-slate-900/[.05] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-white/60 active:bg-white/80"
+              className="flex w-full items-center gap-2.5 border-b border-slate-900/[.05] px-3 py-2 text-left sm:gap-3 sm:px-4 sm:py-3 transition-colors last:border-b-0 hover:bg-white/60 active:bg-white/80"
             >
-              <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: dot(x) }} aria-hidden="true" />
+              <span className="h-8 w-1.5 shrink-0 rounded-full sm:h-9" style={{ background: dot(x) }} aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="inline-block rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-ink" style={{ background: catBg(x) }}>{x.category}</span>
                 {x.note && <span className="mt-0.5 block truncate text-[13px] text-muted">{x.note}</span>}

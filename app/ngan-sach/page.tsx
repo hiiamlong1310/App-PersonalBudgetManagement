@@ -30,7 +30,7 @@ function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value:
       inputMode="numeric" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
       onFocus={(e) => { setV(value === undefined ? '' : String(value)); e.currentTarget.select(); }}
       onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-9 w-[5.4rem] px-1.5 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
+      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-8 w-[5.4rem] px-1 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
     />
   );
 }
@@ -52,7 +52,7 @@ function NoteCell({ item, full }: { item: string; full?: boolean }) {
 
 /** Một dòng của bảng. `actual` = kết quả thực tế của một kỳ; `avg: false` = không lấy trung bình. */
 type Row =
-  | { k: 'group'; label: string; color: string }
+  | { k: 'group'; label: string; color: string; short?: string }
   | { k: 'cat'; order: number; name: string; color: string; tone?: Tone }
   | { k: 'calc'; label: string; plan: (c: Plan) => number; actual: (q: string) => number; pct?: boolean; strong?: boolean; tone?: Tone; item?: string; avg?: boolean; short?: string }
   | { k: 'closing'; label: string; short?: string };
@@ -91,7 +91,7 @@ export default function BudgetPage() {
   const outActual = (q: string) => { const f = flowsOf(q); return f.fixed + f.flex + f.repay; };
   const rows: Row[] = [
     { k: 'group', label: 'NGUỒN TIỀN', color: COLORS.income },
-    { k: 'calc', label: 'Số dư chuyển sang', plan: (c) => c.carry, actual: (q) => model.carry(q), item: 'Số dư chuyển sang', avg: false },
+    { k: 'calc', label: 'Số dư chuyển sang', short: 'Dư chuyển sang', plan: (c) => c.carry, actual: (q) => model.carry(q), item: 'Số dư chuyển sang', avg: false },
     ...INCOME_ORDERS.map(cat),
     { k: 'calc', label: 'Tổng nguồn tiền', tone: 'in', plan: (c) => c.source, actual: srcActual, strong: true },
     { k: 'group', label: 'A. CHI PHÍ CỐ ĐỊNH · bắt buộc hằng tháng', color: COLORS.fixed },
@@ -100,7 +100,7 @@ export default function BudgetPage() {
     { k: 'group', label: 'B. CHI PHÍ LINH ĐỘNG · điều chỉnh được', color: COLORS.flex },
     ...FLEX_ORDERS.map(cat),
     { k: 'calc', label: 'Tổng chi linh động', tone: 'out', plan: (c) => c.flex, actual: (q) => flowsOf(q).flex, strong: true },
-    { k: 'group', label: 'C. TRẢ NỢ · tiền gốc phải trả, không phải chi tiêu mới', color: COLORS.debt },
+    { k: 'group', label: 'C. TRẢ NỢ · tiền gốc phải trả, không phải chi tiêu mới', short: 'C. TRẢ NỢ · tiền gốc phải trả', color: COLORS.debt },
     cat(ROLE.repay),
     { k: 'calc', label: 'TỔNG CHI & TRẢ NỢ (A + B + C)', tone: 'out', plan: (c) => c.outTotal, actual: outActual, strong: true, item: 'TỔNG CHI & TRẢ NỢ (A + B + C)', short: 'Tổng chi & trả nợ' },
     { k: 'group', label: 'KẾT QUẢ', color: COLORS.saving },
@@ -159,18 +159,18 @@ export default function BudgetPage() {
 
   const periodPicker = (
     <div className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto" data-plan-picker="">
-      <button type="button" onClick={() => idx > 0 && setP(choices[idx - 1])} disabled={idx <= 0} aria-label={t('Kỳ trước')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ChevronLeft size={19} /></button>
+      <button type="button" onClick={() => idx > 0 && setP(choices[idx - 1])} disabled={idx <= 0} aria-label={t('Kỳ trước')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30 sm:h-11 sm:w-11"><ChevronLeft size={19} /></button>
       <label className="relative min-w-0 flex-1 desk:min-w-[13rem]">
         <span className="sr-only">{t('Chọn kỳ kế hoạch')}</span>
         <select
           value={p} onChange={(e) => setP(e.target.value)} data-plan-select=""
-          className="h-11 w-full cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-8 text-center font-display text-[15px] font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+          className="h-10 w-full cursor-pointer appearance-none rounded-full bg-transparent pl-2 pr-7 text-center font-display text-[15px] font-semibold sm:h-11 sm:pl-3 sm:pr-8 text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
         >
           {choices.map((q) => <option key={q} value={q}>{t(periodLabel(q))}{q === curP ? ` · ${t('Kỳ này')}` : ''}</option>)}
         </select>
-        <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
+        <ChevronDown size={15} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
       </label>
-      <button type="button" onClick={() => idx < choices.length - 1 && setP(choices[idx + 1])} disabled={idx >= choices.length - 1} aria-label={t('Kỳ sau')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ChevronRight size={19} /></button>
+      <button type="button" onClick={() => idx < choices.length - 1 && setP(choices[idx + 1])} disabled={idx >= choices.length - 1} aria-label={t('Kỳ sau')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30 sm:h-11 sm:w-11"><ChevronRight size={19} /></button>
       {p !== curP && (
         <IconAction label={t('Kỳ này')} kind="tint" onClick={() => setP(curP)} className="ml-0.5 h-10! w-10!"><CalendarCheck size={19} aria-hidden="true" /></IconAction>
       )}
@@ -194,7 +194,7 @@ export default function BudgetPage() {
 
       <Card
         flush className="mb-4" icon={WalletCards}
-        title={<>{t(periodLabel(p))} <span className="font-normal text-muted">· {fmtDM(periodStart(p))} – {fmtDM(periodEnd(p))}</span></>}
+        title={<><span className="hidden sm:inline">{t(periodLabel(p))} </span><span className="sm:font-normal sm:text-muted"><span className="hidden sm:inline">· </span>{fmtDM(periodStart(p))} – {fmtDM(periodEnd(p))}</span></>}
         hint={t('Kết quả chi = số đã chi thực tế của từng kỳ. Trung bình tính trên các kỳ đã kết thúc trong {n} kỳ liền trước. Take Average đặt kế hoạch chi của kỳ đang chọn bằng trung bình đó, làm tròn 10,000đ.', { n: AVG_N })}
         right={(
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -207,8 +207,8 @@ export default function BudgetPage() {
           <table className="tbl">
             <thead>
               <tr>
-                {/* Điện thoại: cột Khoản mục chỉ rộng vừa đủ (tên dài tự xuống dòng) để nhường chỗ cho số tiền */}
-                <th className="sticky-col text-left" style={phone ? { width: '1%', minWidth: '6.8rem' } : undefined} data-col-name="">{t('Khoản mục')}</th>
+                {/* Điện thoại: cột Khoản mục ≈45% (đủ cho phần lớn tên trên một dòng; tên dài chia đều hai dòng), hai cột số co theo nội dung */}
+                <th className="sticky-col text-left" style={phone ? { width: '45%' } : undefined} data-col-name="">{t('Khoản mục')}</th>
                 <th className="whitespace-normal md:whitespace-nowrap">{t('Kế hoạch')}</th>
                 {!phone && prior.map((q) => {
                   const live = hasActual(q, first, today) && !isCountedPeriod(q, first, today);
@@ -228,7 +228,7 @@ export default function BudgetPage() {
                 if (r.k === 'group') {
                   return (
                     <tr key={r.label} className="group">
-                      <td colSpan={cols + (phone ? 0 : 1)} style={{ background: groupRowBg(r.color), color: groupRowText(r.color) }}><span className="sticky left-3 inline-block">{t(r.label)}</span></td>
+                      <td colSpan={cols + (phone ? 0 : 1)} style={{ background: groupRowBg(r.color), color: groupRowText(r.color) }}><span className="sticky left-3 inline-block">{t(phone && r.short ? r.short : r.label)}</span></td>
                     </tr>
                   );
                 }
@@ -245,9 +245,9 @@ export default function BudgetPage() {
                       {/* Điện thoại: màu danh mục = dải màu sát mép trái ô (không chiếm chỗ như chấm tròn) */}
                       <td className="sticky-col" style={phone && r.k === 'cat' ? { ...nameBg, boxShadow: `inset 4px 0 0 ${r.color}, inset -1px 0 0 rgb(15 23 42 / .07)` } : nameBg}>
                         {phone ? (
-                          <button type="button" onClick={() => toggle(key)} aria-expanded={isOpen} className={`flex min-h-9 w-full items-center gap-1 text-left leading-tight ${r.k === 'cat' ? 'pl-1.5' : ''}`}>
+                          <button type="button" onClick={() => toggle(key)} aria-expanded={isOpen} className={`flex min-h-8 w-full items-center gap-0.5 text-left leading-[1.2] ${r.k === 'cat' ? 'pl-1' : ''}`}>
                             <span className={`min-w-0 flex-1 ${strong ? 'font-bold' : 'font-semibold'}`}>{label}</span>
-                            <ChevronDown size={14} className={`shrink-0 text-faint transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                            <ChevronDown size={13} className={`shrink-0 text-faint transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                           </button>
                         ) : (
                           <span className={`inline-flex items-center gap-2 ${strong ? 'font-bold' : 'font-semibold'}`}>
@@ -261,7 +261,7 @@ export default function BudgetPage() {
                         const tone = r.k === 'calc' && r.tone ? `amt-${r.tone}` : '';
                         return <td key={q} className={`num ${tone} ${hasActual(q, first, today) && !isCountedPeriod(q, first, today) ? 'text-muted' : ''}`}>{show(r, v)}</td>;
                       })}
-                      <td className={`num font-semibold ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>
+                      <td className={`num font-semibold whitespace-nowrap! ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>
                       {!phone && <td>{noteItem ? <NoteCell item={noteItem} /> : null}</td>}
                     </tr>
                     {phone && isOpen && (

@@ -87,7 +87,7 @@ export default function TodayPage() {
       <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col gap-3 lg:h-full">
           {/* Thẻ chính: còn được chi hôm nay */}
-          <section data-no-swipe="" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`touch-pan-y relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 lg:flex lg:flex-1 lg:flex-col lg:justify-between ${hero.box}`}>
+          <section data-no-swipe="" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`touch-pan-y relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-4 ring-1 ring-inset transition-shadow duration-500 sm:p-6 lg:flex lg:flex-1 lg:flex-col lg:justify-between ${hero.box}`}>
             <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/50 blur-2xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -bottom-24 -left-10 -z-10 h-56 w-56 rounded-full bg-white/35 blur-2xl" aria-hidden="true" />
             <div className="flex items-start justify-between gap-2">
@@ -100,8 +100,7 @@ export default function TodayPage() {
                   </button>
                 )}
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
-                <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                   <Link href="/nhat-ky/" aria-label={t('Nhật ký giao dịch')} title={t('Tìm giao dịch')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
                     <Search size={18} aria-hidden="true" />
                   </Link>
@@ -114,20 +113,22 @@ export default function TodayPage() {
                       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                     />
                   </label>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button type="button" onClick={() => go(-1)} aria-label={t('Ngày trước')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" /></button>
-                  <button type="button" onClick={() => go(1)} aria-label={t('Ngày sau')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" /></button>
-                </div>
               </div>
             </div>
-            <div className="amt mt-2 font-display text-[40px] font-bold leading-none tracking-[-0.02em] sm:text-[46px]">
-              {fmt(d.left)}<span className={`ml-1 text-[20px] font-semibold ${hero.soft}`}>đ</span>
+            {/* Số tiền và nút ‹ › chung một hàng (không thêm hàng nút riêng → thẻ thấp hơn) */}
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
+              <div className="amt font-display text-[40px] font-bold leading-none tracking-[-0.02em] sm:text-[46px]">
+                {fmt(d.left)}<span className={`ml-1 text-[20px] font-semibold ${hero.soft}`}>đ</span>
+              </div>
+              <div className="ml-auto flex items-center gap-1.5">
+                <button type="button" onClick={() => go(-1)} aria-label={t('Ngày trước')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" /></button>
+                <button type="button" onClick={() => go(1)} aria-label={t('Ngày sau')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" /></button>
+              </div>
             </div>
-            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/60" role="progressbar" aria-label={t('Đã chi so với được chi hôm nay')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
+            <div className="mt-3 h-2.5 sm:mt-4 overflow-hidden rounded-full bg-white/60" role="progressbar" aria-label={t('Đã chi so với được chi hôm nay')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
               <div className={`grow-x h-full rounded-full bg-gradient-to-r transition-[width] duration-700 ease-out ${hero.bar}`} style={{ width: `${ratio * 100}%` }} />
             </div>
-            <div className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] font-medium ${hero.label}`}>
+            <div className={`mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] font-medium sm:mt-3 ${hero.label}`}>
               <span>{t('Được chi')} <b className="amt font-display text-[15px] text-ink">{fmt(d.allowed, '0')}</b></span>
               <span>{t('Đã chi')} <b className="font-display text-[15px]"><Money v={d.spent} tone="out" zero="0" /></b></span>
             </div>

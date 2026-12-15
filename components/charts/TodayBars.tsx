@@ -40,7 +40,7 @@ export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) 
   };
   return (
     <>
-      <ChartBox height={224}>
+      <ChartBox height={slim ? 180 : 224}>
         <BarChart data={data} barGap={-30} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="name" interval={0} tick={Tick} tickLine={false} axisLine={false} height={38} />

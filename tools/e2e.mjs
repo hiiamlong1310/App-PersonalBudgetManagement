@@ -310,7 +310,7 @@ ok(await planDet.isVisible() && (await planDet.locator('.amt').count()) === 4 &&
 await planRow.locator('button[aria-expanded]').click();
 await page.locator('[data-plan-picker] button[aria-label="Kỳ sau"]').click();
 ok(await planSel.inputValue() === '2026-12', 'Ngân sách: nút › sang kỳ sau');
-ok((await page.locator('[data-plan-table]').locator('xpath=ancestor::section').innerText()).includes('Kỳ 12/2026'), 'Ngân sách: chọn kỳ khác → bảng chỉ hiện kế hoạch của kỳ đó');
+ok(/25\/12\s*–\s*24\/01/.test(await page.locator('[data-plan-table]').locator('xpath=ancestor::section').innerText()), 'Ngân sách: chọn kỳ khác → bảng chỉ hiện kế hoạch của kỳ đó (tiêu đề đổi sang 25/12 – 24/01; điện thoại chỉ hiện ngày)');
 const iconOnly = async (sel) => { const l = page.locator(sel).first(); return (await l.count()) === 1 && !/\p{L}/u.test(await l.innerText()) && !!(await l.getAttribute('aria-label')) && !!(await l.getAttribute('title')); };
 ok(await iconOnly('[data-plan-picker] button[aria-label="Kỳ này"]'), 'Ngân sách: nút “Kỳ này” chỉ có biểu tượng');
 await page.locator('[data-plan-picker]').getByRole('button', { name: 'Kỳ này' }).click();
@@ -319,9 +319,15 @@ ok(await planSel.inputValue() === '2026-11', 'Ngân sách: nút “Kỳ này” 
 await page.setViewportSize({ width: 330, height: 700 });
 await page.waitForTimeout(500);
 const pw = await page.locator('[data-plan-table]').evaluate((b) => ({ box: b.clientWidth, scroll: b.scrollWidth, name: b.querySelector('[data-col-name]').getBoundingClientRect().width }));
-ok(pw.name <= pw.box * 0.4 && pw.scroll <= pw.box + 1, `Ngân sách (330px): cột Khoản mục rộng ${Math.round(pw.name)}px trên ${pw.box}px (${Math.round((pw.name / pw.box) * 100)}%), bảng không cuộn ngang`);
+ok(pw.name <= pw.box * 0.46 && pw.scroll <= pw.box + 1, `Ngân sách (330px): cột Khoản mục rộng ${Math.round(pw.name)}px trên ${pw.box}px (${Math.round((pw.name / pw.box) * 100)}%, không chiếm nửa màn hình), bảng không cuộn ngang`);
 const longRow = await page.locator('[data-plan-table] tbody tr[data-row] td.sticky-col').filter({ hasText: 'Sinh hoạt' }).first().evaluate((td) => td.getBoundingClientRect().height);
-ok(longRow <= 64, `Ngân sách (330px): tên dài như “Sinh hoạt & cá nhân” gói gọn trong 2 dòng (cao ${Math.round(longRow)}px)`);
+ok(longRow <= 48, `Ngân sách (330px): tên dài như “Sinh hoạt & cá nhân” gói gọn, dòng không thừa khoảng trống (cao ${Math.round(longRow)}px)`);
+const oneLine = await page.locator('[data-plan-table] tbody tr[data-row] td.sticky-col button span').evaluateAll((es) => es.filter((e) => ['Lương', 'Nhà & điện nước', 'Tổng nguồn tiền', 'Tổng chi cố định', 'Tỷ lệ tiết kiệm'].includes(e.textContent.trim())).map((e) => [e.textContent.trim(), e.getClientRects().length === 1 && e.getBoundingClientRect().height < 20]));
+ok(oneLine.length === 5 && oneLine.every(([, x]) => x), `Ngân sách (330px): tên vừa cột nằm trên một dòng (${oneLine.map(([n, x]) => `${n}:${x ? '1 dòng' : 'xuống dòng'}`).join(', ')})`);
+const clipped = await page.locator('[data-plan-table] input').evaluateAll((es) => es.filter((e) => e.value && e.scrollWidth > e.clientWidth + 1).map((e) => e.value));
+ok(clipped.length === 0, `Ngân sách (330px): ô số không bị cắt chữ (${clipped.join(', ') || 'ok'})`);
+const sig = await page.evaluate(() => { const b = document.querySelector('[data-take-avg]').getBoundingClientRect(); const h = document.querySelector('[data-take-avg]').closest('section').querySelector('h2').getBoundingClientRect(); return Math.abs((b.top + b.height / 2) - (h.top + h.height / 2)); });
+ok(sig <= 4, `Ngân sách (330px): nút Σ nằm cùng hàng với tiêu đề thẻ (lệch ${Math.round(sig)}px)`);
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 ok(await page.locator('[data-take-avg]').isDisabled(), 'Ngân sách: chưa có kỳ nào kết thúc trong dữ liệu → Take Average bị khoá');

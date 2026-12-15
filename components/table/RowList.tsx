@@ -71,7 +71,7 @@ function Row({ title, sub, value, valueSub, accent, details, className = '', int
       {can && <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-faint transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />}
     </>
   );
-  const pad = 'flex min-h-[52px] w-full items-center gap-3 px-3.5 py-2.5 text-left';
+  const pad = 'flex min-h-12 w-full items-center gap-2.5 px-3 py-2 text-left sm:min-h-[52px] sm:gap-3 sm:px-3.5 sm:py-2.5';
   return (
     <li className={`border-b border-[var(--hairline)] last:border-b-0 ${className}`}>
       <div className="flex items-center">

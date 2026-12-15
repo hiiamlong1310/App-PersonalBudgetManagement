@@ -38,7 +38,7 @@ export function Waterfall({ steps, onPick }: { steps: WaterfallStep[]; onPick: (
               <i className="absolute top-0 h-full rounded-full" style={{ left: `${left}%`, width: `${width}%`, background: s.color }} />
             </span>
           );
-          const cls = 'flex min-h-[52px] w-full items-center gap-3 px-1.5 py-1.5';
+          const cls = 'flex min-h-11 w-full items-center gap-3 px-1.5 py-1 sm:min-h-[52px] sm:py-1.5';
           return (
             <li key={s.key} data-flow-step={s.key}>
               {clickable ? (

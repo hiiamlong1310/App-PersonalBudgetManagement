@@ -130,12 +130,11 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
 
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <H className="chart-title text-[15px]">{title}</H>
-        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
-          <Seg label={t('Khoảng ngày')} value={range} onChange={onRange} options={[{ id: '7', label: t('7 ngày') }, { id: 'all', label: t('Cả kỳ') }]} />
-          {extra}
-        </div>
+      {/* Điện thoại: tiêu đề + 7 ngày/Cả kỳ một hàng, ô chọn danh mục + nút bảng một hàng (không có hàng thừa) */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <H className="chart-title min-w-0 flex-1 text-[15px]">{title}</H>
+        <Seg label={t('Khoảng ngày')} value={range} onChange={onRange} options={[{ id: '7', label: t('7 ngày') }, { id: 'all', label: t('Cả kỳ') }]} />
+        {extra && <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">{extra}</div>}
       </div>
       {last && (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">

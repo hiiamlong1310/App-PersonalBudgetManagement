@@ -109,8 +109,8 @@ export default function ReportPage() {
           className="mb-3" icon={ArrowRightLeft} title={t('Dòng tiền: thực tế và kế hoạch')}
           right={tableBtn(t('Thực tế vs. kế hoạch'), () => setFlowOpen(true), 'data-flow-table-btn')}
         >
-          <div className="mb-2 flex items-baseline justify-between gap-2 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
-            <span className="text-[13px] font-medium text-muted">{t('Kết quả kỳ (thu − chi − trả nợ)')}</span>
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
+            <span className="min-w-0 text-[13px] font-medium leading-tight text-muted">{t('Kết quả kỳ')} <span className="block whitespace-nowrap text-[11.5px] font-normal text-faint sm:inline sm:text-[13px] sm:font-medium sm:text-muted">({t('thu − chi − trả nợ')})</span></span>
             <span className="font-display text-[16px] font-bold" data-k="result"><Money v={r.actual.result} tone="signed" zero="0" /></span>
           </div>
           <Waterfall steps={r.waterfall} onPick={setHist} />

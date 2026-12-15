@@ -14,25 +14,28 @@ export function Money({ v, zero, tone, className = '' }: { v: number | null | un
 
 /** Khối kính. `flush` = bỏ lề trong (cho bảng tràn sát mép). `hint` = chữ giải thích ẩn sau nút ⓘ. */
 export function Card({ title, right, children, className = '', flush, icon: Icon, hint }: {
-  title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; flush?: boolean; icon?: IconType; hint?: ReactNode;
+  title?: ReactNode; right?: ReactNode; children?: ReactNode; className?: string; flush?: boolean; icon?: IconType; hint?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const head = title || right || hint;
+  // Thẻ chỉ có tiêu đề + nút (thân trống): bỏ phần thân để không thừa khoảng trắng phía dưới.
+  const bare = head && (children === undefined || children === null || children === false || children === '');
   return (
     <section className={`glass min-w-0 overflow-hidden rounded-[22px] ${className}`}>
       {head && (
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3 sm:px-5">
-          <h2 className="flex min-w-0 items-center gap-2 font-display text-[15px] font-semibold tracking-[-0.005em] text-ink">
-            {Icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-700"><Icon size={16} strokeWidth={2.2} /></span>}
+        <header className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 pt-2.5 sm:px-5 sm:pt-3 ${bare ? 'pb-2.5 sm:pb-3' : 'pb-1.5 sm:pb-2'}`}>
+          {/* Tiêu đề: rộng tối thiểu 6.5rem rồi mới đẩy phần bên phải xuống dòng (nút nhỏ, nút chọn 2 mục luôn nằm cùng hàng) */}
+          <h2 className="flex min-w-[min(6.5rem,100%)] flex-1 basis-0 items-center gap-1.5 font-display text-[15px] font-semibold leading-snug tracking-[-0.005em] text-ink sm:gap-2">
+            {Icon && <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-700 sm:flex"><Icon size={16} strokeWidth={2.2} /></span>}
             <span className="min-w-0">{title}</span>
             {hint && <InfoBtn open={open} onClick={() => setOpen((o) => !o)} controls={id} />}
           </h2>
-          {right && <div className="ml-auto max-w-full">{right}</div>}
+          {right && <div className="ml-auto max-w-full shrink-0">{right}</div>}
         </header>
       )}
-      {hint && <Collapse open={open} id={id}><HintText className="mx-4 mb-2 sm:mx-5">{hint}</HintText></Collapse>}
-      <div className={flush ? '' : `px-4 pb-4 sm:px-5 ${head ? 'pt-1' : 'pt-4'}`}>{children}</div>
+      {hint && <Collapse open={open} id={id}><HintText className={`mx-3 sm:mx-5 ${bare ? 'mb-3' : 'mb-2'}`}>{hint}</HintText></Collapse>}
+      {!bare && <div className={flush ? '' : `px-3 pb-3 sm:px-5 sm:pb-4 ${head ? 'pt-1' : 'pt-3 sm:pt-4'}`}>{children}</div>}
     </section>
   );
 }
@@ -59,7 +62,7 @@ export function InfoBtn({ open, onClick, controls }: { open: boolean; onClick: (
 }
 
 function HintText({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white/60 px-3.5 py-2.5 text-pretty text-[13px] font-normal leading-relaxed text-muted ring-1 ring-slate-900/[.05] ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl bg-white/60 px-3 py-2 text-pretty text-[12.5px] font-normal leading-normal sm:px-3.5 sm:py-2.5 sm:text-[13px] sm:leading-relaxed text-muted ring-1 ring-slate-900/[.05] ${className}`}>{children}</div>;
 }
 
 /** Chữ giải thích đứng riêng: chỉ hiện nút ⓘ, bấm mới mở. */
@@ -110,9 +113,9 @@ export function Fold({ title, icon: Icon, summary, children, className = '', hin
       <h2 className="font-display text-[15px] font-semibold tracking-[-0.005em] text-ink">
         <button
           type="button" onClick={toggle} aria-expanded={open} aria-controls={id}
-          className="flex min-h-[56px] w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-white/40 sm:px-5"
+          className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-white/40 sm:min-h-[56px] sm:gap-2.5 sm:px-5 sm:py-2.5"
         >
-          {Icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-700"><Icon size={16} strokeWidth={2.2} /></span>}
+          {Icon && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-600/10 text-brand-700 sm:h-7 sm:w-7"><Icon size={15} strokeWidth={2.2} /></span>}
           <span className="min-w-0 flex-1">{title}</span>
           {summary !== undefined && summary !== null && <span className="amt shrink-0 font-sans text-[14px] font-semibold text-ink-2">{summary}</span>}
           <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-faint transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
@@ -120,7 +123,7 @@ export function Fold({ title, icon: Icon, summary, children, className = '', hin
       </h2>
       <Collapse open={open} id={id}>
         {seen && (
-          <div className="px-4 pb-4 pt-1 sm:px-5">
+          <div className="px-3 pb-3 pt-1 sm:px-5 sm:pb-4">
             {hint && <Hint className="mb-2">{hint}</Hint>}
             {children}
           </div>
@@ -158,17 +161,19 @@ export function Seg<T extends string>({ value, onChange, options, label }: {
 export function PageTitle({ title, sub, right, hint }: { title: string; sub?: ReactNode; right?: ReactNode; hint?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  // Điện thoại: tiêu đề lớn chỉ dành cho trình đọc màn hình, nên nút ⓘ đứng cùng hàng với phần bên phải (không chiếm một dòng riêng)
+  const bare = !sub && !right && !hint;
   return (
-    <div className="mb-3 desk:mb-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 desk:items-end">
-        <div className="min-w-0">
+    <div className={`${bare ? 'mb-0' : 'mb-3'} desk:mb-5`}>
+      <div className={`flex items-center justify-between gap-x-1 gap-y-2 desk:flex-wrap desk:items-end desk:gap-x-4 ${sub ? 'flex-wrap' : ''}`}>
+        <div className={`min-w-0 ${sub ? '' : 'shrink-0'}`}>
           <div className="flex items-center gap-1">
             <h1 className="sr-only font-display text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink desk:not-sr-only md:text-[30px]">{title}</h1>
             {hint && <InfoBtn open={open} onClick={() => setOpen((o) => !o)} controls={id} />}
           </div>
           {sub && <div className="text-pretty text-[13.5px] font-medium leading-snug text-muted desk:mt-1 desk:font-normal">{sub}</div>}
         </div>
-        {right}
+        {right && <div className="min-w-0 flex-1 desk:flex-none">{right}</div>}
       </div>
       {hint && <Collapse open={open} id={id}><HintText className="mt-2">{hint}</HintText></Collapse>}
     </div>
@@ -178,7 +183,7 @@ export function PageTitle({ title, sub, right, hint }: { title: string; sub?: Re
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'ghost' | 'danger' | 'subtle'; small?: boolean };
 export function Btn({ kind = 'subtle', small, className = '', ...p }: BtnProps) {
   const base = 'inline-flex select-none items-center justify-center gap-1.5 font-semibold whitespace-nowrap transition-[transform,background-color,box-shadow,filter,color] duration-200 ease-out active:scale-[.97] disabled:pointer-events-none disabled:opacity-45';
-  const size = small ? 'h-9 rounded-[10px] px-3 text-[13px]' : 'h-11 rounded-xl px-4 text-[15px]';
+  const size = small ? 'h-9 rounded-[10px] px-3 text-[13px]' : 'h-11 rounded-xl px-3.5 text-[15px] sm:px-4';
   const k = {
     primary: 'bg-gradient-to-br from-brand-200 to-brand2-200 text-brand-900 ring-1 ring-inset ring-brand-500/25 shadow-[0_10px_22px_-12px_var(--glow),inset_0_1px_0_rgba(255,255,255,.65)] hover:brightness-[1.04]',
     danger: 'bg-gradient-to-br from-red-100 to-rose-200 text-red-800 ring-1 ring-inset ring-red-400/30 shadow-[0_10px_22px_-12px_rgba(244,63,94,.55),inset_0_1px_0_rgba(255,255,255,.65)] hover:brightness-[1.03]',
@@ -303,19 +308,19 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
-    <label className="mb-4 block">
-      <span className="mb-1.5 block text-[13px] font-semibold text-ink-2">{label}</span>
+    <label className="mb-3 block sm:mb-4">
+      <span className="mb-1 block text-[12.5px] font-semibold text-ink-2 sm:mb-1.5 sm:text-[13px]">{label}</span>
       {children}
       {hint && <span className="mt-1.5 block text-[12.5px] text-faint">{hint}</span>}
     </label>
   );
 }
 export const inputCls =
-  'w-full rounded-xl border border-slate-900/10 bg-white/80 px-3.5 py-2.5 text-[16px] text-ink shadow-[inset_0_1px_2px_rgba(15,23,42,.04)] outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-900/20 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15';
+  'w-full rounded-xl border border-slate-900/10 bg-white/80 px-3 py-2 text-[16px] sm:px-3.5 sm:py-2.5 text-ink shadow-[inset_0_1px_2px_rgba(15,23,42,.04)] outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-900/20 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15';
 
 export function Empty({ children, icon: Icon }: { children: ReactNode; icon?: IconType }) {
   return (
-    <div className="glass flex flex-col items-center gap-2 rounded-[22px] px-6 py-10 text-center text-[14px] text-muted">
+    <div className="glass flex flex-col items-center gap-2 rounded-[22px] px-5 py-7 text-center text-[14px] text-muted sm:px-6 sm:py-10">
       {Icon && <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600/10 text-brand-700"><Icon size={22} /></span>}
       {children}
     </div>
@@ -335,14 +340,14 @@ export function Stat({ label, value, sub, tone, money, icon: Icon, className = '
   if (money === 'in') { c.value = 'amt-in'; c.icon = 'bg-emerald-100 text-[var(--money-in)]'; }
   if (money === 'out') { c.value = 'amt-out'; c.icon = 'bg-red-100 text-[var(--money-out)]'; }
   return (
-    <div className={`glass group min-w-0 rounded-[20px] px-4 py-3.5 transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-16px_rgba(15,23,42,.25)] ${c.box} ${className}`}>
+    <div className={`glass group min-w-0 rounded-[20px] px-3 py-2.5 transition sm:px-4 sm:py-3.5 duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-16px_rgba(15,23,42,.25)] ${c.box} ${className}`}>
       <div className="flex items-start justify-between gap-2">
         {/* Điện thoại: nhãn luôn chiếm 2 dòng để số tiền các thẻ cùng hàng thẳng nhau */}
-        <div className={`text-balance text-[12.5px] font-medium leading-snug ${className.includes('col-span-2') ? '' : 'max-sm:min-h-[2.75em]'} ${c.label}`}>{label}</div>
+        <div className={`text-balance text-[12px] font-medium leading-snug sm:text-[12.5px] ${className.includes('col-span-2') ? '' : 'max-sm:min-h-[2.75em]'} ${c.label}`}>{label}</div>
         {Icon && <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-300 group-hover:scale-110 ${c.icon}`}><Icon size={15} strokeWidth={2.2} /></span>}
       </div>
-      <div className={`amt mt-1 truncate font-display text-[21px] font-bold leading-tight tracking-[-0.01em] ${c.value}`}>{value}</div>
-      {sub && <div className={`mt-0.5 text-pretty text-[12px] leading-snug ${c.sub}`}>{sub}</div>}
+      <div className={`amt mt-0.5 truncate font-display text-[21px] font-bold sm:mt-1 leading-tight tracking-[-0.01em] ${c.value}`}>{value}</div>
+      {sub && <div className={`mt-0.5 text-pretty text-[11.5px] leading-snug sm:text-[12px] ${c.sub}`}>{sub}</div>}
     </div>
   );
 }
@@ -375,9 +380,9 @@ export function PeriodNav({ label, onPrev, onNext, onToday, sub }: { label: stri
 /** Danh sách cặp nhãn – giá trị. */
 export function KV({ k, v, strong, tone }: { k: ReactNode; v: ReactNode; strong?: boolean; tone?: 'warn' }) {
   return (
-    <div className={`flex items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 ${tone === 'warn' ? 'warn' : ''} ${strong ? 'font-semibold' : ''}`}>
-      <dt className={`min-w-0 ${tone === 'warn' ? '' : 'text-muted'}`}>{k}</dt>
-      <dd className={`amt shrink-0 text-right ${strong ? '' : 'font-semibold'} text-ink`}>{v}</dd>
+    <div className={`flex items-baseline justify-between gap-3 rounded-lg px-2 py-1 sm:py-1.5 ${tone === 'warn' ? 'warn' : ''} ${strong ? 'font-semibold' : ''}`}>
+      <dt className={`min-w-0 flex-1 ${tone === 'warn' ? '' : 'text-muted'}`}>{k}</dt>
+      <dd className={`max-w-[64%] shrink-0 text-right tabular-nums [overflow-wrap:anywhere] ${strong ? '' : 'font-semibold'} text-ink`}>{v}</dd>
     </div>
   );
 }
