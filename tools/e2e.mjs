@@ -245,15 +245,11 @@ await page.waitForSelector('h1');
 await page.waitForTimeout(600);
 const todayChart = await bottomOf(page.locator('main section:has(h2:has-text("Theo danh mục"))'));
 ok(await page.getByText('Còn được chi hôm nay').first().isVisible() && todayChart <= FOLD, `Hôm nay: còn được chi + biểu đồ nằm trong màn hình đầu (đáy ${todayChart}px)`);
-const todayFolds = page.locator('main h2 > button[aria-expanded="false"]').filter({ hasText: /\S/ });
-ok(await todayFolds.count() === 1, `Hôm nay: còn 1 phần phụ thu gọn (Chi tiết từng danh mục) (${await todayFolds.count()})`);
-await todayFolds.first().click();
-ok(await page.locator('main h2 > button[aria-expanded="true"]').filter({ hasText: /\S/ }).count() === 1, 'Hôm nay: chạm để mở phần thu gọn');
 const todayTxt = await page.locator('main').innerText();
 ok(!todayTxt.includes('Tiết kiệm & quỹ') && !todayTxt.includes('Khoản theo lịch'), 'Hôm nay: đã bỏ “Tiết kiệm & quỹ” và “Khoản theo lịch”');
 ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Hôm nay: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
 // Máy tính: bảng "Chi tiết từng danh mục" luôn mở, gọn (6 cột), không phải cuộn ngang/dọc
-for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
+for (const [w, h] of [[390, 844], [360, 740], [1440, 900], [1280, 720], [1024, 768]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(500);
   const card = page.locator('main section:has(h2:has-text("Chi tiết từng danh mục"))');
@@ -269,7 +265,11 @@ for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
   ok(bn.length >= 6 && bn.every((v, i) => i === 0 || bn[i - 1] >= v), `Hôm nay (${w}px): xếp theo ngân sách kỳ từ lớn đến nhỏ (${bn.join(' ≥ ')})`);
   const names = await card.locator('tbody tr:not(.total) td:first-child').allInnerTexts();
   ok(names.some((x) => x.includes('Dịp đặc biệt')), `Hôm nay (${w}px): bảng Linh động có “Dịp đặc biệt” (${names.length} dòng)`);
-  if (w === 1440) {
+  // Hai cột đầu vừa nội dung, cột "đã chi" giãn hết phần còn lại
+  const cw = await card.locator('thead th').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().width)));
+  const nameMax = await card.locator('tbody tr:not(.total) td:first-child').evaluateAll((es) => Math.max(...es.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().width); })));
+  ok((w < 768 ? cw[2] >= 70 : cw[2] > cw[0] && cw[2] > cw[1]) && cw[0] <= nameMax + 26 && cw[1] <= 120, `Hôm nay (${w}px): cột Danh mục ${cw[0]}px và Ngân sách kỳ ${cw[1]}px vừa nội dung, cột đã chi giãn ${cw[2]}px`);
+  if (w === 1440 || w === 390) {
     const pick = async (label) => { await card.getByRole('radio', { name: label, exact: true }).click(); await page.waitForTimeout(250); return card.locator('tbody tr:not(.total) td:first-child').allInnerTexts(); };
     const fixed = await pick('Cố định');
     ok(fixed.length === 2 && fixed.some((x) => x.includes('Nhà & điện nước')), `Hôm nay: nút Cố định → ${fixed.length} dòng`);
@@ -497,7 +497,7 @@ await waitPending(0);
 ok(/^6,Ăn uống,.*,anytime\r?$/m.test(await fileText('categories.csv')), 'Hướng dẫn: đổi Lần chi tới → lưu cột spend trong categories.csv');
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
-await page.getByRole('radio', { name: 'Tất cả' }).click();
+await page.locator('main section:has(h2:has-text("Theo danh mục"))').getByRole('radio', { name: 'Tất cả' }).click();
 await page.waitForTimeout(500);
 const anyBox = page.locator('main section:has(h2:has-text("Theo danh mục"))');
 ok((await anyBox.innerText()).includes('tính cả kỳ'), 'Hôm nay: Ăn uống đổi sang "bất cứ lúc nào" → vẽ trong biểu đồ, chú thích "tính cả kỳ"');

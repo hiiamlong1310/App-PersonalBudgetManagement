@@ -5,28 +5,22 @@ import { CalendarDays, ChevronLeft, ChevronRight, Search, Target } from 'lucide-
 import { TodayBars } from '@/components/charts/TodayBars';
 import { UsageBar } from '@/components/charts/UsageBar';
 import { UpcomingEvents, UpcomingPlan } from '@/components/UpcomingCards';
-import { Card, Fold, Money, PageTitle, Pill, Seg } from '@/components/ui';
+import { Card, Money, PageTitle, Seg } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
-import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
 import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
-import { buildToday, todayDetail, type DetailGroup, type DetailRow, type TodayRow, type TodayStatus } from '@/lib/domain/today';
+import { buildToday, todayDetail, type DetailGroup, type DetailRow } from '@/lib/domain/today';
 import { fmt, fmtPct } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
-
-const RED: TodayStatus[] = ['Vượt mức hôm nay', 'Ngoài kế hoạch', 'Hết quỹ, tạm dừng', 'Vượt quỹ'];
-const YELLOW: TodayStatus[] = ['Chưa lên lịch', 'Không có ngân sách'];
-const statusTone = (s: TodayStatus) => (RED.includes(s) ? 'bad' : YELLOW.includes(s) ? 'warn' : undefined);
-const nextLabel = (n: TodayRow['next']) => (/^\d{4}-/.test(n) ? fmtDM(n) : t(n));
 
 /** Ô "đã dùng": số đã chi trước hôm nay + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
 function UsedCell({ spent, budget, color }: { spent: number; budget: number; color: string }) {
   const pct = budget > 0 ? spent / budget : null;
   return (
-    <div className="min-w-[7.5rem] text-left" data-used={pct === null ? '' : Math.round(pct * 100)}>
-      <div className="flex items-baseline justify-between gap-2 leading-none">
+    <div className="min-w-[4.6rem] text-left" data-used={pct === null ? '' : Math.round(pct * 100)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 leading-none">
         <span className={`amt font-semibold ${spent > budget ? 'text-[var(--money-out)]' : 'text-ink'}`}>{fmt(spent, '0')}</span>
         <span className="text-[12px] font-semibold text-muted">{pct === null ? '–' : fmtPct(pct)}</span>
       </div>
@@ -66,7 +60,7 @@ export default function TodayPage() {
   const sumDt = byBudget.reduce((x, r) => x + r.Dt, 0);
   const cols: Col<DetailRow>[] = [
     {
-      key: 'n', header: t('Danh mục'), sticky: true,
+      key: 'n', header: <span className="whitespace-nowrap">{t('Danh mục')}</span>, sticky: true, width: '1%', className: () => 'whitespace-nowrap!',
       render: (r) => (
         <div className="leading-tight">
           <span className="inline-flex items-center gap-2 font-semibold"><i className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} />{r.name}</span>
@@ -75,7 +69,7 @@ export default function TodayPage() {
       ),
       style: (r) => ({ background: mixWhite(r.color, 0.86) }),
     },
-    { key: 'C', header: t('Ngân sách kỳ'), num: true, render: (r) => fmt(r.C) },
+    { key: 'C', header: <span className="whitespace-normal md:whitespace-nowrap">{t('Ngân sách kỳ')}</span>, num: true, width: '1%', className: () => 'whitespace-nowrap!', render: (r) => fmt(r.C) },
     { key: 'bar', header: t('Đã chi trước hôm nay'), render: (r) => <UsedCell spent={r.Dt} budget={r.C} color={r.color} /> },
   ];
 
@@ -148,50 +142,23 @@ export default function TodayPage() {
         </Card>
       </div>
 
-      {!phone && (
-        <Card
-          className="mb-3" title={t('Chi tiết từng danh mục')} icon={Target}
+      <Card
+          className="mb-3" flush={phone} title={t('Chi tiết từng danh mục')} icon={Target}
           right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={setGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
           hint={t('Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
         >
-            <DataTable compact cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
+            <DataTable compact flat={phone} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">
                 <td className="sticky-col">{t('Tổng')}</td>
                 <td className="num">{fmt(sumC)}</td>
                 <td><UsedCell spent={sumDt} budget={sumC} color="#64748b" /></td>
               </tr>
             } />
-        </Card>
-      )}
+      </Card>
       <div className="mb-3 grid gap-3 lg:grid-cols-2 lg:items-start">
         <UpcomingPlan d={dNow} today={today} />
         <UpcomingEvents today={today} />
       </div>
-
-      {phone && (
-        <div className="space-y-3">
-          <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>
-            <RowList
-              flat rows={d.rows} rowKey={(r) => r.name} accent={(r) => r.color}
-              title={(r) => r.name}
-              sub={(r) => <Pill tone={statusTone(r.status)}>{t(r.status)}</Pill>}
-              value={(r) => <Money v={r.J} />} valueSub={() => t('Còn được chi')}
-              details={(r) => [
-                [t('Hôm nay được chi'), fmt(r.H)],
-                [t('Đã chi hôm nay'), <Money key="i" v={r.I} tone="out" />],
-                [t('Lần chi tới'), nextLabel(r.next)],
-                [t('Ngân sách kỳ'), fmt(r.C)],
-                [t('Đã chi trước hôm nay'), <Money key="dt" v={r.Dt} tone="out" />],
-                [t('Còn lại đầu ngày'), <Money key="er" v={r.Er} />],
-                [t('Mức mỗi ngày / lần'), fmt(r.G)],
-                [t('Số ngày / lần còn'), r.F],
-                [t('Cách tính'), t(r.how)],
-              ]}
-              footer={<TotalRow label={t('Tổng')} value={<Money v={d.total.J} />} valueSub={`${t('Được chi')} ${fmt(d.total.H)} · ${t('Đã chi')} ${fmt(d.total.I)}`} />}
-            />
-          </Fold>
-        </div>
-      )}
     </>
   );
 }

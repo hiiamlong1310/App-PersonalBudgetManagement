@@ -265,6 +265,7 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .tbl tbody tr:last-child td { border-bottom: 0; }
 .tbl-compact .tbl th, .tbl-compact .tbl td { padding-left: 8px; padding-right: 8px; white-space: normal; }
 .tbl-compact .tbl th { line-height: 1.25; }
+@media (max-width: 767.98px) { .tbl-compact .tbl th, .tbl-compact .tbl td { padding-left: 6px; padding-right: 6px; } }
 .tbl-compact .tbl .pill { white-space: normal; text-align: left; }
 .tbl tbody tr:hover td:not([style]) { background-color: var(--row-hover); }
 .tbl tr.total td { background: var(--total-bg); font-weight: 650; border-top: 1px solid rgb(15 23 42 / 0.1); }
