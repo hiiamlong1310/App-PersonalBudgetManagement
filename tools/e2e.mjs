@@ -283,6 +283,23 @@ ok(io.out === io.spend + io.repay && io.gap === io.income - io.out, `Báo cáo: 
 ok((io.gap > 0 ? ioState === 'in' && gapColor === 'rgb(15, 112, 64)' : ioState !== 'in' && gapColor === 'rgb(176, 42, 42)'), `Báo cáo: chênh lệch ${io.gap > 0 ? 'dương → xanh' : 'không dương → đỏ'} (${gapColor})`);
 const pareto = await page.getByRole('heading', { name: 'Chi theo ngày' }).boundingBox();
 ok(pareto && ioBox && pareto.y > ioBox.y + ioBox.height - 1, `Báo cáo: biểu đồ chi theo ngày ngay dưới thẻ Thu – Chi (y=${pareto && Math.round(pareto.y)})`);
+// Chạm khúc cột → cửa sổ lịch sử theo ngày (cùng kiểu cửa sổ cảnh báo)
+const hnm = async (loc) => Number((await loc.innerText()).replace(/[^\d−-]/g, '').replace('−', '-') || 0);
+const hdlg = page.getByRole('dialog', { name: 'Lịch sử theo ngày' });
+await inout.locator('[data-seg="spend"]').click();
+await hdlg.waitFor();
+await page.waitForTimeout(350);
+ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === io.spend, `Lịch sử: chạm cột Chi tiêu → tổng kỳ = ${io.spend}`);
+const hdayN = await hdlg.locator('[data-hist-day]').count();
+const hrowSum = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.reduce((a, e) => a + Number((e.querySelector('span.amt')?.textContent ?? '0').replace(/[^\d]/g, '')), 0));
+ok(hdayN > 0 && hrowSum === io.spend, `Lịch sử: ${hdayN} ngày, tổng các ngày = tổng kỳ (${hrowSum})`);
+const hdays = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-hist-day')));
+ok(hdays.every((d, i) => i === 0 || hdays[i - 1] > d), 'Lịch sử: ngày mới nhất ở trên');
+await hdlg.locator('[data-hist-tab="income"]').click();
+ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === io.income && await hdlg.locator('[data-hist-tab="income"]').getAttribute('aria-checked') === 'true', 'Lịch sử: đổi sang Thu nhập → tổng = thu nhập');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+ok(await hdlg.count() === 0 || !(await hdlg.isVisible()), 'Lịch sử: Esc đóng cửa sổ');
 const ticks = () => page.locator('main .recharts-xAxis .recharts-cartesian-axis-tick').count();
 const scrollBox = page.locator('main [data-week-scroll]').first();
 const visibleTicks = () => scrollBox.evaluate((el) => {
