@@ -467,6 +467,7 @@ export const EN: Record<string, string> = {
   'Số dưới tên: còn được chi': 'Number under name: left to spend',
   'Cách dùng ứng dụng, sửa danh mục và quy tắc tính': 'How to use the app, edit categories and the calculation rules',
   'Đang tải…': 'Loading…',
+  'Trước khi tiêu xài, hãy suy nghĩ trong vòng 5 giây để xem việc ấy có xứng đáng không?': 'Before you spend, take 5 seconds to think: is it really worth it?',
   'Cảnh báo chi tiêu': 'Spending alerts',
   '+{n} cảnh báo khác': '+{n} more alerts',
   '{name}: vượt mức hôm nay {x}': '{name}: over today’s limit by {x}',

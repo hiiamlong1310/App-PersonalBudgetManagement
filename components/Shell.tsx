@@ -35,8 +35,10 @@ const SUB: { href: string; label: string; parent: string }[] = [
   { href: '/huong-dan/', label: 'Hướng dẫn', parent: '/cai-dat/' },
 ];
 const NOTICE = '/thong-bao/';
+/** Thanh dưới: Thông báo đã chuyển lên nút chuông ở góc trên bên phải; nút Nhập nhanh nằm giữa. */
+const DOCK_NAV = NAV.filter((n) => n.href !== NOTICE);
 /** Thời gian chờ tối thiểu khi chuyển tab (mili giây). */
-const VEIL_MS = 1000;
+const VEIL_MS = 5000;
 const GROUPS = [...new Set(NAV.map((n) => n.group))];
 /** Đường dẫn `path` có thuộc mục `h` không ('/' chỉ khớp đúng trang chủ). */
 const onPath = (path: string, h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
@@ -85,7 +87,8 @@ export function Shell({ children }: { children: ReactNode }) {
   /** Mục điều hướng đang sáng: trang hiện tại, hoặc trang đã mở trang con. */
   const lit = (h: string) => is(h) || back === h;
   const current = sub ?? NAV.find((n) => is(n.href));
-  const dockIdx = NAV.findIndex((n) => lit(n.href));
+  const dockIdx = DOCK_NAV.findIndex((n) => lit(n.href));
+  const bellOn = lit(NOTICE);
   // Số trên biểu tượng Thông báo: cảnh báo hôm nay + sự kiện hôm nay
   const notices = useMemo(() => noticeCount(model, buildToday(model, today)), [model, today]);
   const period = t(periodLabel(periodOf(today)));
@@ -180,14 +183,24 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div className="text-[11px] font-medium text-faint">{period}</div>
               </div>
             </div>
-            <SyncBadge />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <SyncBadge />
+              <Link
+                href={NOTICE} data-notice-bell="" data-on={bellOn} aria-current={is(NOTICE) ? 'page' : undefined} title={t('Thông báo')}
+                aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
+                className={`relative flex h-11 w-11 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${bellOn ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
+              >
+                <Bell size={22} strokeWidth={bellOn ? 2.4 : 2} aria-hidden="true" />
+                {notices > 0 && <Badge n={notices} />}
+              </Link>
+            </div>
           </header>
 
           <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+92px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-7 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
             {veil > 0 ? <RouteVeil key={path} ms={veil} /> : <div key={path} className="page">{children}</div>}
           </main>
 
-          {/* ── Thanh dưới nổi (điện thoại): chỉ biểu tượng, thuôn; nút Nhập nhanh nằm ở đầu bên phải thanh (thuận tay phải) ── */}
+          {/* ── Thanh dưới nổi (điện thoại): chỉ biểu tượng, thuôn; nút Nhập nhanh nằm giữa ── */}
           <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 desk:hidden">
             <div ref={dockRef} className="glass-strong relative flex h-[56px] items-center gap-0.5 rounded-[22px] px-1.5">
               {dockInd && (
@@ -197,15 +210,20 @@ export function Shell({ children }: { children: ReactNode }) {
                   style={{ width: dockInd.w, transform: `translateX(${dockInd.x}px)` }}
                 />
               )}
-              {NAV.map((n, i) => (
-                <DockItem key={n.href} n={n} active={dockIdx === i} current={is(n.href)} badge={n.href === NOTICE ? notices : 0} />
+              {DOCK_NAV.slice(0, 2).map((n, i) => (
+                <DockItem key={n.href} n={n} active={dockIdx === i} current={is(n.href)} />
               ))}
-              <button
-                onClick={() => open()} aria-label={t('Nhập nhanh')} title={t('Nhập nhanh')} data-quick-fab=""
-                className="ml-1 flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full bg-gradient-to-br from-brand-300 via-brand-400 to-brand2-400 text-white shadow-[0_8px_18px_-6px_var(--glow),inset_0_1px_0_rgba(255,255,255,.45)] ring-1 ring-inset ring-white/50 transition duration-200 active:scale-90"
-              >
-                <Plus size={24} strokeWidth={2.8} aria-hidden="true" />
-              </button>
+              <div className="flex h-full min-w-0 flex-1 items-center justify-center">
+                <button
+                  onClick={() => open()} aria-label={t('Nhập nhanh')} title={t('Nhập nhanh')} data-quick-fab=""
+                  className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-full bg-gradient-to-br from-brand-300 via-brand-400 to-brand2-400 text-white shadow-[0_8px_18px_-6px_var(--glow),inset_0_1px_0_rgba(255,255,255,.45)] ring-1 ring-inset ring-white/50 transition duration-200 active:scale-90"
+                >
+                  <Plus size={26} strokeWidth={2.8} aria-hidden="true" />
+                </button>
+              </div>
+              {DOCK_NAV.slice(2).map((n, i) => (
+                <DockItem key={n.href} n={n} active={dockIdx === i + 2} current={is(n.href)} />
+              ))}
             </div>
           </nav>
 
@@ -217,18 +235,15 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 /** Chỉ biểu tượng (nhãn đọc qua aria-label + tooltip). `active` = ô đang sáng (kể cả ở trang con); `current` = đúng trang đang xem. */
-function DockItem({ n, active, current, badge = 0 }: { n: NavDef; active: boolean; current: boolean; badge?: number }) {
+function DockItem({ n, active, current }: { n: NavDef; active: boolean; current: boolean }) {
   const I = n.icon;
   return (
     <Link
       href={n.href} aria-current={current ? 'page' : undefined} data-dock-on={active} title={t(n.label)}
-      aria-label={badge > 0 ? t('{label}, {n} mục mới', { label: t(n.label), n: badge }) : t(n.label)}
+      aria-label={t(n.label)}
       className={`relative flex h-full min-w-0 flex-1 touch-manipulation items-center justify-center transition-colors duration-300 ${active ? 'text-brand-800' : 'text-faint'}`}
     >
-      <span className="relative">
-        <I size={24} strokeWidth={active ? 2.4 : 2} aria-hidden="true" className={`transition-transform duration-300 ${active ? 'scale-110' : ''}`} />
-        {badge > 0 && <Badge n={badge} />}
-      </span>
+      <I size={24} strokeWidth={active ? 2.4 : 2} aria-hidden="true" className={`transition-transform duration-300 ${active ? 'scale-110' : ''}`} />
     </Link>
   );
 }

@@ -393,17 +393,22 @@ ok(!bodyTxt.includes('Các con số chính') && !bodyTxt.includes('Sự kiện t
 const foldStates = await page.locator('main h2 > button[aria-expanded]').evaluateAll((es) => es.filter((e) => e.textContent.trim()).map((e) => [e.textContent.trim(), e.getAttribute('aria-expanded')]));
 ok(foldStates.length === 3 && foldStates.every(([, v]) => v === 'true'), `Báo cáo: ${foldStates.length} phần còn lại đều tự mở (${foldStates.map(([n]) => n).join(' · ')})`);
 
-// 7e. Điều hướng: chỉ biểu tượng (Hôm nay · Báo cáo · Thông báo · Ngân sách · Cài đặt) + nút Nhập nhanh nằm trong thanh, lề phải; Nhật ký = kính lúp trong Hôm nay
+// 7e. Điều hướng: chỉ biểu tượng (Hôm nay · Báo cáo · [Nhập nhanh ở giữa] · Ngân sách · Cài đặt); Thông báo = chuông ở góc trên bên phải; Nhật ký = kính lúp trong Hôm nay
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
 const dockNav = page.locator('nav[aria-label="Điều hướng chính"]');
 ok(!/\p{L}/u.test(await dockNav.innerText()), 'Thanh dưới: chỉ có biểu tượng (và số đỏ), không còn chữ ghi chú');
 const dockLabels = await dockNav.locator('a').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
-ok(dockLabels.map((x) => x.split(',')[0]).join('|') === 'Hôm nay|Báo cáo|Thông báo|Ngân sách|Cài đặt', `Thanh dưới: 5 biểu tượng, mỗi nút có tên đọc cho trình đọc màn hình (${dockLabels.join(' · ')})`);
+ok(dockLabels.join('|') === 'Hôm nay|Báo cáo|Ngân sách|Cài đặt' && await dockNav.locator('button').count() === 1, `Thanh dưới: Hôm nay · Báo cáo · Nhập nhanh · Ngân sách · Cài đặt, mỗi nút có tên đọc cho trình đọc màn hình (${dockLabels.join(' · ')})`);
 const barBox = await dockNav.locator(':scope > div').first().boundingBox();
 const fabBox = await dockNav.locator('button[aria-label="Nhập nhanh"]').boundingBox();
-ok(barBox && fabBox && barBox.height <= 60 && fabBox.x >= barBox.x + barBox.width / 2 && fabBox.x + fabBox.width <= barBox.x + barBox.width && fabBox.y >= barBox.y && fabBox.y + fabBox.height <= barBox.y + barBox.height && fabBox.width >= 44,
-  `Nhập nhanh nằm trong thanh, sát lề phải, đủ to để chạm; thanh thuôn (cao ${barBox && Math.round(barBox.height)}px, nút ${fabBox && Math.round(fabBox.width)}px)`);
+ok(barBox && fabBox && barBox.height <= 60 && Math.abs((fabBox.x + fabBox.width / 2) - (barBox.x + barBox.width / 2)) <= 4 && fabBox.y >= barBox.y && fabBox.y + fabBox.height <= barBox.y + barBox.height && fabBox.width >= 44,
+  `Nhập nhanh nằm ngay giữa thanh dưới, đủ to để chạm; thanh thuôn (cao ${barBox && Math.round(barBox.height)}px, nút ${fabBox && Math.round(fabBox.width)}px, lệch tâm ${barBox && fabBox && Math.round(Math.abs((fabBox.x + fabBox.width / 2) - (barBox.x + barBox.width / 2)))}px)`);
+const bell = page.locator('header a[data-notice-bell]');
+const bellBox = await bell.boundingBox();
+const syncBox = await page.locator('header.sticky').boundingBox();
+ok(bellBox && syncBox && bellBox.y < 60 && bellBox.width >= 44 && bellBox.height >= 44 && bellBox.x + bellBox.width >= 390 - 20 && bellBox.x + bellBox.width <= 390, `Thông báo: nút chuông riêng ở góc trên bên phải, đủ to để chạm (${bellBox && Math.round(bellBox.x)}–${bellBox && Math.round(bellBox.x + bellBox.width)}px, cao ${bellBox && Math.round(bellBox.height)}px)`);
+ok(await page.locator('header.sticky').evaluate((h) => h.scrollWidth <= h.clientWidth + 1), 'Thanh trên: chuông không làm tràn ngang');
 ok(await page.locator('button[data-open-calendar]').count() === 0, 'Không còn nút Lịch chi nổi riêng');
 const iconBoxes = await dockNav.locator('a').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
 ok(iconBoxes.every(([w, h]) => w >= 44 && h >= 44), `Thanh dưới: mỗi biểu tượng đủ vùng chạm ≥44px (${iconBoxes.map((x) => x.join('×')).join(' ')})`);
@@ -413,10 +418,14 @@ const tVeil = Date.now();
 await dockNav.locator('a[aria-label="Báo cáo"]').click();
 await page.waitForSelector('[data-route-veil]', { timeout: 500 });
 ok(await page.locator('h1:has-text("Báo cáo"), main h2').count() === 0, 'Chuyển tab: có màn hình chờ, trang mới chưa hiện');
-await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 3000 });
+const quoteTxt = await page.locator('[data-veil-quote]').innerText();
+ok(quoteTxt.includes('Trước khi tiêu xài, hãy suy nghĩ trong vòng 5 giây để xem việc ấy có xứng đáng không?') && Number(await page.locator('[data-veil-count]').innerText()) === 5, 'Màn hình chờ: có câu nhắc “suy nghĩ 5 giây” và đếm ngược từ 5');
+await page.waitForTimeout(2300);
+ok(Number(await page.locator('[data-veil-count]').innerText()) <= 3, 'Màn hình chờ: số giây đếm ngược giảm dần');
+await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 7000 });
 const vMs = Date.now() - tVeil;
 await page.waitForSelector('main h2');
-ok(vMs >= 950 && vMs < 2000, `Chuyển tab: màn hình chờ kéo dài ≈1 giây rồi hiện trang (${vMs}ms)`);
+ok(vMs >= 4900 && vMs < 6500, `Chuyển tab: màn hình chờ kéo dài ≈5 giây rồi hiện trang (${vMs}ms)`);
 await page.evaluate(() => { window.__veilMs = 0; });
 await dockNav.locator('a[aria-label="Hôm nay"]').click();
 await page.waitForSelector('h1:has-text("Hôm nay")');
@@ -438,15 +447,15 @@ await page.waitForSelector('h1:has-text("Hôm nay")');
 ok(true, 'Nhật ký: nút quay lại về Hôm nay');
 
 // Tab Thông báo: đủ cảnh báo (không phải bấm +n), lịch chi sắp tới, nhắc việc, bật thông báo 7 giờ
-await dockNav.getByRole('link', { name: /^Thông báo/ }).click();
+await page.locator('header a[data-notice-bell]').click();
 await page.waitForSelector('h1:has-text("Thông báo")');
 await page.waitForTimeout(500);
 const advUl = page.locator('ul[aria-label="Cảnh báo chi tiêu"]');
 const adv = advUl.locator(':scope > li');
 const nAdv = await adv.count();
 ok(nAdv > 1 && await advUl.locator('button[aria-expanded]').count() === 0, `Thông báo: hiện đủ ${nAdv} cảnh báo, không cần bấm +n`);
-const badgeN = Number(await dockNav.locator('[data-badge]').getAttribute('data-badge'));
-ok(badgeN >= nAdv && await dockNav.locator('a[aria-current="page"]').getAttribute('aria-label').then((x) => x.includes('Thông báo')), `Thanh dưới: Thông báo đang sáng, có số ${badgeN}`);
+const badgeN = Number(await page.locator('header a[data-notice-bell] [data-badge]').getAttribute('data-badge'));
+ok(badgeN >= nAdv && await page.locator('header a[data-notice-bell]').getAttribute('aria-current') === 'page' && await page.locator('header a[data-notice-bell]').getAttribute('data-on') === 'true', `Thông báo: chuông đang sáng, có số ${badgeN}`);
 ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Thông báo: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
 const planTxt = await page.locator('ul[aria-label="Lịch chi sắp tới"]').innerText().catch(() => '');
 ok(/\/lần|Hết quỹ/.test(planTxt), `Thông báo: lịch chi sắp tới có mức mỗi lần (${planTxt.split('\n').slice(0, 3).join(' | ')})`);
@@ -464,7 +473,7 @@ ok((await why.innerText()).includes(advName) && whyBars === 1, `Cảnh báo: ch�
 // Xem các khoản chi rồi quay lại: về Thông báo, mở lại đúng báo cáo vì sao
 await why.getByRole('link', { name: 'Xem các khoản chi' }).click();
 await page.waitForSelector('h1:has-text("Nhật ký")');
-ok(await dockNav.locator('a[aria-current="page"]').count() === 0 && (await dockNav.locator('[data-dock-on="true"]').getAttribute('aria-label')).includes('Thông báo'), 'Nhật ký mở từ Thông báo: thanh dưới vẫn sáng ở Thông báo');
+ok(await page.locator('header a[data-notice-bell]').getAttribute('aria-current') === null && await page.locator('header a[data-notice-bell]').getAttribute('data-on') === 'true' && await dockNav.locator('[data-dock-on="true"]').count() === 0, 'Nhật ký mở từ Thông báo: chuông vẫn sáng');
 await page.getByRole('link', { name: 'Quay lại' }).click();
 await page.waitForSelector('h1:has-text("Thông báo")');
 await page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày")):visible').waitFor({ timeout: 4000 });
