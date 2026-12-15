@@ -8,6 +8,7 @@ import { noticeCount } from '@/lib/domain/notice';
 import { periodLabel, periodOf } from '@/lib/domain/period';
 import { buildToday } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
+import { getVeilSec } from '@/lib/prefs';
 import { useApp } from '@/lib/storage/store';
 import { MoneyFxProvider } from './MoneyFx';
 import { QuickAdd } from './QuickAdd';
@@ -37,8 +38,6 @@ const SUB: { href: string; label: string; parent: string }[] = [
 const NOTICE = '/thong-bao/';
 /** Thanh dưới: Thông báo đã chuyển lên nút chuông ở góc trên bên phải; nút Nhập nhanh nằm giữa. */
 const DOCK_NAV = NAV.filter((n) => n.href !== NOTICE);
-/** Thời gian chờ tối thiểu khi chuyển tab (mili giây). */
-const VEIL_MS = 5000;
 const GROUPS = [...new Set(NAV.map((n) => n.group))];
 /** Đường dẫn `path` có thuộc mục `h` không ('/' chỉ khớp đúng trang chủ). */
 const onPath = (path: string, h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
@@ -78,8 +77,8 @@ export function Shell({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (lastPath.current === path) return;
     lastPath.current = path;
-    const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? VEIL_MS;
-    if (ms <= 0) return;
+    const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? getVeilSec() * 1000;
+    if (ms <= 0) { setVeil(0); return; }
     setVeil(ms);
     const id = window.setTimeout(() => setVeil(0), ms);
     return () => window.clearTimeout(id);

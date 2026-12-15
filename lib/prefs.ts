@@ -34,7 +34,8 @@ const getLang = () => (lang ??= read(KEY.lang, LANGS, DEFAULT_LANG));
 
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY.theme) theme = null;
+    if (e.key === VEIL_KEY) veil = null;
+    else if (e.key === KEY.theme) theme = null;
     else if (e.key === KEY.lang) lang = null;
     else return;
     cb();
@@ -70,3 +71,25 @@ export function setLang(l: Lang) {
 /** Lúc dựng HTML tĩnh luôn là mặc định; trên trình duyệt đọc giá trị đã lưu. */
 export const useTheme = () => useSyncExternalStore(subscribe, getTheme, () => DEFAULT_THEME);
 export const useLang = () => useSyncExternalStore(subscribe, getLang, () => DEFAULT_LANG);
+
+// Thời gian màn hình chờ khi chuyển tab (giây): mặc định 2, chọn từ 1 đến 5.
+export const VEIL_MIN = 1;
+export const VEIL_MAX = 5;
+export const VEIL_DEFAULT = 2;
+const VEIL_KEY = 'pref.veil';
+let veil: number | null = null;
+export function getVeilSec(): number {
+  if (veil !== null) return veil;
+  let n = VEIL_DEFAULT;
+  try {
+    const v = Number(window.localStorage.getItem(VEIL_KEY));
+    if (Number.isInteger(v) && v >= VEIL_MIN && v <= VEIL_MAX) n = v;
+  } catch { /* dùng mặc định */ }
+  return (veil = n);
+}
+export function setVeilSec(n: number) {
+  veil = Math.min(VEIL_MAX, Math.max(VEIL_MIN, Math.round(n)));
+  write(VEIL_KEY, String(veil));
+  window.dispatchEvent(new Event(EVENT));
+}
+export const useVeilSec = () => useSyncExternalStore(subscribe, getVeilSec, () => VEIL_DEFAULT);

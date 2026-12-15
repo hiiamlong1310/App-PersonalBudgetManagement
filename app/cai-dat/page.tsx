@@ -1,14 +1,14 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Check, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Languages, Lock, LogOut, Palette, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Languages, Lock, LogOut, Palette, RefreshCw, Timer, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { Btn, Card, KV, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
 import { fmt, parseAmount } from '@/lib/format';
 import { currentLang, t } from '@/lib/i18n';
-import { setLang, setTheme, useLang, useTheme, type Lang, type Theme } from '@/lib/prefs';
+import { setLang, setTheme, setVeilSec, useLang, useTheme, useVeilSec, VEIL_MAX, VEIL_MIN, type Lang, type Theme } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
@@ -28,6 +28,7 @@ export default function SettingsPage() {
   const theme = useTheme();
   const phone = usePhone();
   const lang = useLang();
+  const veilSec = useVeilSec();
   const [msg, setMsg] = useState('');
   const files = exportFiles();
   const names = Object.keys(files).sort();
@@ -103,6 +104,24 @@ export default function SettingsPage() {
             </div>
           </fieldset>
         </div>
+      </Card>
+
+      <Card title={t('Màn hình chờ khi chuyển tab')} icon={Timer} className="mb-4" hint={t('Thời gian hiện màn hình chờ mỗi lần đổi tab. Mặc định 2 giây. Lưu riêng trên thiết bị này.')}>
+        <div role="radiogroup" aria-label={t('Màn hình chờ khi chuyển tab')} data-veil-setting="" className="grid grid-cols-5 gap-2">
+          {Array.from({ length: VEIL_MAX - VEIL_MIN + 1 }, (_, i) => VEIL_MIN + i).map((n) => {
+            const on = veilSec === n;
+            return (
+              <button
+                key={n} type="button" role="radio" aria-checked={on} onClick={() => setVeilSec(n)}
+                className={`flex h-14 touch-manipulation flex-col items-center justify-center rounded-2xl transition-[box-shadow,transform,background-color] duration-300 active:scale-[.96] ${on ? 'bg-white shadow-[0_10px_24px_-14px_var(--glow)] ring-2 ring-brand-500' : 'bg-white/60 ring-1 ring-slate-900/10 hover:bg-white'}`}
+              >
+                <span className={`font-display text-[20px] font-bold leading-none ${on ? 'text-brand-800' : 'text-ink-2'}`}>{n}</span>
+                <span className="mt-1 text-[11.5px] font-medium text-faint">{t('giây')}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[12.5px] text-faint">{veilSec === 2 ? t('Đang dùng mặc định: 2 giây.') : t('Đang chọn {n} giây (mặc định 2 giây).', { n: veilSec })}</p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
