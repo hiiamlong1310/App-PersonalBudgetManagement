@@ -561,6 +561,22 @@ ok(true, 'Lưu trữ Kỳ 10 đã bỏ: đường dẫn cũ về Hôm nay');
 // Hướng dẫn: sửa "Lần chi tới"; khoản "bất cứ lúc nào" xem riêng dưới biểu đồ Hôm nay
 await page.goto(`${BASE}/huong-dan/?today=2026-12-14`);
 await page.waitForSelector('h1');
+// Thứ tự danh mục trong Nhập nhanh: mặc định theo đề xuất, chỉnh được ở Hướng dẫn
+const qoNames = async () => page.locator('[data-qo]').evaluateAll((es) => es.map((e) => e.getAttribute('data-qo')));
+const wantOut = ['Ăn uống', 'Hẹn hò', 'Bạn bè & hiếu hỉ', 'Sinh hoạt & cá nhân', 'Xe & đi lại', 'Nhà & điện nước', 'Cước & ứng dụng', 'Dịp đặc biệt'];
+let qo = await qoNames();
+ok(wantOut.every((n, i) => qo[i] === n) && qo.slice(8, 11).join('|').startsWith('Khác'), `Hướng dẫn: thứ tự mặc định theo đề xuất (${qo.slice(0, 11).join(' → ')})`);
+const tilesOut = async () => { await page.locator('nav button[aria-label="Nhập nhanh"]').click(); const d = page.getByRole('dialog', { name: 'Nhập nhanh' }); await d.waitFor(); await page.waitForTimeout(500); const r = await d.locator('div.stagger:visible button[aria-pressed]').evaluateAll((es) => es.map((e) => e.textContent.trim())); await page.keyboard.press('Escape'); await page.waitForTimeout(450); return r; };
+let tl = await tilesOut();
+ok(wantOut.every((n, i) => tl[i] === n), `Nhập nhanh: các ô danh mục xếp theo đề xuất (${tl.slice(0, 4).join(' → ')}…)`);
+await page.getByRole('button', { name: 'Đưa Hẹn hò lên' }).click();
+await page.waitForTimeout(300);
+qo = await qoNames();
+tl = await tilesOut();
+ok(qo[0] === 'Hẹn hò' && tl[0] === 'Hẹn hò' && tl[1] === 'Ăn uống', 'Hướng dẫn: đưa Hẹn hò lên đầu → Nhập nhanh cũng đổi theo');
+await page.locator('[data-quick-reset]').click();
+await page.waitForTimeout(300);
+ok((await qoNames())[0] === 'Ăn uống', 'Hướng dẫn: “Đặt lại theo đề xuất” trả về thứ tự mặc định');
 await page.locator('li:has(select[aria-label="Lần chi tới Ăn uống"]) button[aria-expanded]').click();
 const foodSpend = page.getByLabel('Lần chi tới Ăn uống', { exact: true });
 ok(await foodSpend.inputValue() === 'daily' && await page.getByLabel('Lần chi tới Sinh hoạt & cá nhân', { exact: true }).inputValue() === 'anytime', 'Hướng dẫn: Ăn uống hằng ngày, Sinh hoạt bất cứ lúc nào (mặc định)');

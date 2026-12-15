@@ -34,7 +34,8 @@ const getLang = () => (lang ??= read(KEY.lang, LANGS, DEFAULT_LANG));
 
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
-    if (e.key === VEIL_KEY) veil = null;
+    if (e.key === QUICK_KEY) quick = null;
+    else if (e.key === VEIL_KEY) veil = null;
     else if (e.key === KEY.theme) theme = null;
     else if (e.key === KEY.lang) lang = null;
     else return;
@@ -93,3 +94,32 @@ export function setVeilSec(n: number) {
   window.dispatchEvent(new Event(EVENT));
 }
 export const useVeilSec = () => useSyncExternalStore(subscribe, getVeilSec, () => VEIL_DEFAULT);
+
+// Thứ tự danh mục trong Nhập nhanh (riêng từng thiết bị). Lưu mã `order` của danh mục (không đổi khi đổi tên).
+/** Đề xuất mặc định: Ăn uống → Hẹn hò → Bạn bè → Sinh hoạt → Xe → Nhà → Cước → Dịp đặc biệt → Khác → Trả nợ → Gửi tiết kiệm → Vay → Thu khác; phần còn lại theo thứ tự gốc. */
+export const QUICK_ORDER_DEFAULT: readonly number[] = [6, 7, 10, 9, 8, 4, 5, 11, 12, 14, 15, 13, 3, 1, 2, 16];
+const QUICK_KEY = 'pref.quickOrder';
+let quick: number[] | null = null;
+export function getQuickOrder(): number[] {
+  if (quick) return quick;
+  let v: number[] = [...QUICK_ORDER_DEFAULT];
+  try {
+    const raw = window.localStorage.getItem(QUICK_KEY);
+    const a = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(a) && a.every((x) => Number.isInteger(x))) v = a as number[];
+  } catch { /* dùng mặc định */ }
+  return (quick = v);
+}
+export function setQuickOrder(v: number[] | null) {
+  quick = v ?? [...QUICK_ORDER_DEFAULT];
+  if (v) write(QUICK_KEY, JSON.stringify(v));
+  else { try { window.localStorage.removeItem(QUICK_KEY); } catch { /* bỏ qua */ } }
+  window.dispatchEvent(new Event(EVENT));
+}
+const QUICK_SSR: number[] = [...QUICK_ORDER_DEFAULT];
+export const useQuickOrder = () => useSyncExternalStore(subscribe, getQuickOrder, () => QUICK_SSR);
+/** Xếp danh mục theo thứ tự đã chọn; danh mục chưa có trong danh sách (mới thêm) nằm cuối theo thứ tự gốc. */
+export function byQuickOrder<T extends { order: number }>(cats: T[], rank: readonly number[]): T[] {
+  const at = (c: T) => { const i = rank.indexOf(c.order); return i < 0 ? rank.length + c.order : i; };
+  return [...cats].sort((a, b) => at(a) - at(b));
+}

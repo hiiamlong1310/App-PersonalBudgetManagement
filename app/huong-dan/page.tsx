@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Palette, Shapes, Zap } from 'lucide-react';
 import { Btn, Card, inputCls, PageTitle, Pill } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
+import { QuickOrderCard } from '@/components/QuickOrderCard';
 import { RowList } from '@/components/table/RowList';
 import { SPEND_LABEL, spendOf, spendOptions, TODAY_ORDERS } from '@/lib/domain/categories';
 import { mixWhite } from '@/lib/domain/colorScale';
@@ -106,6 +107,7 @@ export default function GuidePage() {
           </div>
         </Card>
       </div>
+      <QuickOrderCard />
       <Card
         title={t('Danh mục (16)')} icon={Shapes}
         hint={t('Lần chi tới — Hằng ngày: chia đều cho số ngày còn lại của kỳ. Theo lịch: chia cho số ngày đánh dấu ở Lịch (trang Ngân sách). Bất cứ lúc nào: chi khi cần, miễn còn quỹ kỳ này; chỉ cảnh báo khi hết quỹ.')}

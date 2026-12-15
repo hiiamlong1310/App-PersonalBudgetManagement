@@ -11,6 +11,7 @@ import type { Category, Flow, Tx } from '@/lib/domain/types';
 import { parseAmount } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
+import { byQuickOrder, useQuickOrder } from '@/lib/prefs';
 import { usePhone } from '@/lib/useMedia';
 import { CategoryIcon } from './CategoryIcon';
 import { useMoneyFx } from './MoneyFx';
@@ -163,10 +164,11 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
 
   const amount = parseAmount(amountText);
   const typedWords = amountText !== '' && regroup(amountText) === null;
+  const rank = useQuickOrder();
   const byFlow = useMemo(() => ({
-    out: data.categories.filter((c) => c.flow === 'out'),
-    in: data.categories.filter((c) => c.flow === 'in'),
-  }), [data.categories]);
+    out: byQuickOrder(data.categories.filter((c) => c.flow === 'out'), rank),
+    in: byQuickOrder(data.categories.filter((c) => c.flow === 'in'), rank),
+  }), [data.categories, rank]);
   const cats = byFlow[flow];
   const pick = useCallback((name: string) => { setCat(name); setErr(''); }, []);
   const current = data.categories.find((c) => c.name === cat);
