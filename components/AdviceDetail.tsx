@@ -103,7 +103,10 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
       </dl>
 
 
-      <section className="mt-4" aria-labelledby="adv-tx" data-adv-list="">
+      <div className="mt-4">
+        <DailyChart points={view.points} orders={view.orders} model={model} range={range} onRange={setRange} title={t('Chi theo ngày')} heading="h3" />
+      </div>
+      <section className="mt-5" aria-labelledby="adv-tx" data-adv-list="">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 id="adv-tx" className="font-display text-[14.5px] font-semibold text-ink">
             {t('Các khoản chi')} <span className="font-normal text-muted">· {t('{n} khoản', { n: list.length })} · {fmtDM(view.from)} – {fmtDM(d.date)}</span>
@@ -143,9 +146,6 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
           </div>
         )}
       </section>
-      <div className="mt-5">
-        <DailyChart points={view.points} orders={view.orders} model={model} range={range} onRange={setRange} title={t('Chi theo ngày')} heading="h3" />
-      </div>
     </Modal>
   );
 }
