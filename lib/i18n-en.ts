@@ -592,4 +592,7 @@ export const EN: Record<string, string> = {
   'Rút': 'Withdraw',
   'Mở Nhật ký': 'Open Journal',
   'Lịch chi': 'Spend plan',
+  'còn {n} ngày': '{n} days left',
+  'còn {n} lần': '{n} times left',
+  'Thanh = đã chi trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).': 'Bar = spent before today vs the period budget (red = over). Special occasions are not in this table (rolling fund, spent when the occasion comes).',
 };

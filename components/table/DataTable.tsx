@@ -14,17 +14,19 @@ export interface Col<T> {
 
 /** Bảng thống nhất: nền trắng mờ, tiêu đề dính trên, cột đầu dính trái, cuộn trong khung. */
 export function DataTable<T>({
-  cols, rows, footer, rowKey, rowClass, rowStyle, maxHeight, onRowClick, flat,
+  cols, rows, footer, rowKey, rowClass, rowStyle, maxHeight, onRowClick, flat, compact,
 }: {
   cols: Col<T>[]; rows: T[]; footer?: ReactNode; rowKey: (r: T, i: number) => string;
   rowClass?: (r: T, i: number) => string | undefined; rowStyle?: (r: T, i: number) => CSSProperties | undefined;
   maxHeight?: string; onRowClick?: (r: T) => void;
   /** Không viền/bo góc riêng (khi đã nằm sát mép trong một Card). */
   flat?: boolean;
+  /** Lề ô hẹp + tiêu đề/ô được xuống dòng: vừa khung hẹp mà không phải cuộn ngang. */
+  compact?: boolean;
 }) {
   return (
     <div
-      className={`tbl-wrap scroll-thin overflow-auto overscroll-x-contain ${flat ? '' : 'rounded-2xl ring-1 ring-slate-900/[.07] shadow-[0_1px_2px_rgba(15,23,42,.04)]'}`}
+      className={`tbl-wrap ${compact ? 'tbl-compact' : ''} scroll-thin overflow-auto overscroll-x-contain ${flat ? '' : 'rounded-2xl ring-1 ring-slate-900/[.07] shadow-[0_1px_2px_rgba(15,23,42,.04)]'}`}
       style={{ maxHeight }}
     >
       <table className="tbl">

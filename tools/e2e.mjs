@@ -252,6 +252,21 @@ ok(await page.locator('main h2 > button[aria-expanded="true"]').filter({ hasText
 const todayTxt = await page.locator('main').innerText();
 ok(!todayTxt.includes('Tiết kiệm & quỹ') && !todayTxt.includes('Khoản theo lịch'), 'Hôm nay: đã bỏ “Tiết kiệm & quỹ” và “Khoản theo lịch”');
 ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Hôm nay: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
+// Máy tính: bảng "Chi tiết từng danh mục" luôn mở, gọn (6 cột), không phải cuộn ngang/dọc
+for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.waitForTimeout(500);
+  const card = page.locator('main section:has(h2:has-text("Chi tiết từng danh mục"))');
+  const heads = await card.locator('thead th').allInnerTexts();
+  const scr = await card.locator('.tbl-wrap').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight }));
+  const foldBtn = await page.locator('main h2 > button[aria-expanded]').filter({ hasText: 'Chi tiết từng danh mục' }).count();
+  const used = await card.locator('[data-used]').count();
+  ok(foldBtn === 0 && heads.length === 6 && !heads.some((x) => /Hôm nay được chi|Đã chi hôm nay|Còn được chi|Lần chi tới/.test(x)), `Hôm nay (${w}px): bảng luôn mở, 6 cột đã bỏ 4 cột đề nghị (${heads.join(' | ')})`);
+  ok(scr.sw <= scr.cw + 1 && scr.sh <= scr.ch + 1, `Hôm nay (${w}px): bảng không phải cuộn (${scr.sw}/${scr.cw} × ${scr.sh}/${scr.ch})`);
+  ok(used >= 6, `Hôm nay (${w}px): mỗi danh mục có thanh đã dùng (${used})`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(400);
 
 await page.goto(`${BASE}/nhat-ky/?today=2026-12-14`);
 await page.waitForSelector('h1');

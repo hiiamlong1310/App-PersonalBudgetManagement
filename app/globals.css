@@ -263,6 +263,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
   transition: background-color .2s ease;
 }
 .tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl-compact .tbl th, .tbl-compact .tbl td { padding-left: 8px; padding-right: 8px; white-space: normal; }
+.tbl-compact .tbl th { line-height: 1.25; }
+.tbl-compact .tbl .pill { white-space: normal; text-align: left; }
 .tbl tbody tr:hover td:not([style]) { background-color: var(--row-hover); }
 .tbl tr.total td { background: var(--total-bg); font-weight: 650; border-top: 1px solid rgb(15 23 42 / 0.1); }
 .tbl tr.group td { font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em; padding-top: 9px; padding-bottom: 9px; }

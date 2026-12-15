@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
 import { CalendarDays, ChevronLeft, ChevronRight, Search, Target } from 'lucide-react';
 import { TodayBars } from '@/components/charts/TodayBars';
+import { UsageBar } from '@/components/charts/UsageBar';
 import { UpcomingEvents, UpcomingPlan } from '@/components/UpcomingCards';
 import { Card, Fold, Money, PageTitle, Pill, Seg } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
@@ -11,7 +12,7 @@ import { usePhone } from '@/lib/useMedia';
 import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
 import { buildToday, type TodayRow, type TodayStatus } from '@/lib/domain/today';
-import { fmt } from '@/lib/format';
+import { fmt, fmtPct } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
@@ -19,6 +20,20 @@ const RED: TodayStatus[] = ['Vượt mức hôm nay', 'Ngoài kế hoạch', 'H�
 const YELLOW: TodayStatus[] = ['Chưa lên lịch', 'Không có ngân sách'];
 const statusTone = (s: TodayStatus) => (RED.includes(s) ? 'bad' : YELLOW.includes(s) ? 'warn' : undefined);
 const nextLabel = (n: TodayRow['next']) => (/^\d{4}-/.test(n) ? fmtDM(n) : t(n));
+
+/** Ô "đã dùng": số đã chi trước hôm nay + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
+function UsedCell({ spent, budget, color }: { spent: number; budget: number; color: string }) {
+  const pct = budget > 0 ? spent / budget : null;
+  return (
+    <div className="min-w-[7.5rem] text-left" data-used={pct === null ? '' : Math.round(pct * 100)}>
+      <div className="flex items-baseline justify-between gap-2 leading-none">
+        <span className={`amt font-semibold ${spent > budget ? 'text-[var(--money-out)]' : 'text-ink'}`}>{fmt(spent, '0')}</span>
+        <span className="text-[12px] font-semibold text-muted">{pct === null ? '–' : fmtPct(pct)}</span>
+      </div>
+      <UsageBar spent={spent} budget={budget} color={color} />
+    </div>
+  );
+}
 
 export default function TodayPage() {
   const { model, today } = useApp();
@@ -43,22 +58,30 @@ export default function TodayPage() {
   const canRows = d.rows.filter((r) => (r.kind === 'anytime' ? r.Er > 0 : r.H > 0 || r.I > 0));
   const barRows = show === 'can' ? canRows : d.rows;
 
+  // Bảng máy tính gọn, không cần cuộn: bỏ các cột "hôm nay" (đã có ở thẻ chính + biểu đồ bên trên); thanh = đã dùng / ngân sách kỳ
   const cols: Col<TodayRow>[] = [
     {
       key: 'n', header: t('Danh mục'), sticky: true,
-      render: (r) => <span className="inline-flex items-center gap-2 font-semibold"><i className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} />{r.name}</span>,
+      render: (r) => (
+        <div className="leading-tight">
+          <span className="inline-flex items-center gap-2 font-semibold"><i className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} />{r.name}</span>
+          <div className="pl-[18px] text-[12px] text-muted">{t(r.how)}</div>
+        </div>
+      ),
       style: (r) => ({ background: mixWhite(r.color, 0.86) }),
     },
-    { key: 'how', header: t('Cách tính'), render: (r) => <span className="text-muted">{t(r.how)}</span> },
     { key: 'C', header: t('Ngân sách kỳ'), num: true, render: (r) => fmt(r.C) },
-    { key: 'Dt', header: t('Đã chi trước hôm nay'), num: true, render: (r) => <Money v={r.Dt} tone="out" /> },
-    { key: 'Er', header: t('Còn lại đầu ngày'), num: true, render: (r) => <Money v={r.Er} /> },
-    { key: 'F', header: t('Số ngày / lần còn'), num: true, render: (r) => r.F },
-    { key: 'G', header: t('Mức mỗi ngày / lần'), num: true, render: (r) => fmt(r.G) },
-    { key: 'H', header: t('Hôm nay được chi'), num: true, render: (r) => <b className="text-ink">{fmt(r.H)}</b> },
-    { key: 'I', header: t('Đã chi hôm nay'), num: true, render: (r) => <Money v={r.I} tone="out" /> },
-    { key: 'J', header: t('Còn được chi'), num: true, render: (r) => <b><Money v={r.J} /></b> },
-    { key: 'K', header: t('Lần chi tới'), render: (r) => nextLabel(r.next) },
+    { key: 'bar', header: t('Đã chi trước hôm nay'), render: (r) => <UsedCell spent={r.Dt} budget={r.C} color={r.color} /> },
+    { key: 'Er', header: t('Còn lại đầu ngày'), num: true, render: (r) => <b><Money v={r.Er} /></b> },
+    {
+      key: 'G', header: t('Mức mỗi ngày / lần'), num: true,
+      render: (r) => (
+        <div className="leading-tight">
+          <b className="text-ink">{fmt(r.G)}</b>
+          {r.kind !== 'anytime' && r.F > 0 && <div className="text-[12px] font-normal text-muted">{r.kind === 'daily' ? t('còn {n} ngày', { n: r.F }) : t('còn {n} lần', { n: r.F })}</div>}
+        </div>
+      ),
+    },
     { key: 'S', header: t('Trạng thái'), render: (r) => <Pill tone={statusTone(r.status)}>{t(r.status)}</Pill> },
   ];
 
@@ -73,10 +96,10 @@ export default function TodayPage() {
     <>
       <PageTitle title={t('Hôm nay')} />
 
-      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-3">
+      <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
+        <div className="flex min-w-0 flex-col gap-3 lg:h-full">
           {/* Thẻ chính: còn được chi hôm nay */}
-          <section onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`touch-pan-y relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 ${hero.box}`}>
+          <section onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`touch-pan-y relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 lg:flex lg:flex-1 lg:flex-col lg:justify-between ${hero.box}`}>
             <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/50 blur-2xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -bottom-24 -left-10 -z-10 h-56 w-56 rounded-full bg-white/35 blur-2xl" aria-hidden="true" />
             <div className="flex items-start justify-between gap-2">
@@ -131,14 +154,29 @@ export default function TodayPage() {
         </Card>
       </div>
 
+      {!phone && (
+        <Card
+          className="mb-3" title={t('Chi tiết từng danh mục')} icon={Target}
+          hint={t('Thanh = đã chi trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}
+        >
+            <DataTable compact cols={cols} rows={d.rows} rowKey={(r) => r.name} footer={
+              <tr className="total">
+                <td className="sticky-col">{t('Tổng')}</td>
+                <td className="num">{fmt(d.total.C)}</td>
+                <td><UsedCell spent={d.total.Dt} budget={d.total.C} color="#64748b" /></td>
+                <td className="num"><Money v={d.total.Er} /></td><td /><td />
+              </tr>
+            } />
+        </Card>
+      )}
       <div className="mb-3 grid gap-3 lg:grid-cols-2 lg:items-start">
         <UpcomingPlan d={dNow} today={today} />
         <UpcomingEvents today={today} />
       </div>
 
-      <div className="space-y-3">
-        <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>
-          {phone ? (
+      {phone && (
+        <div className="space-y-3">
+          <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>
             <RowList
               flat rows={d.rows} rowKey={(r) => r.name} accent={(r) => r.color}
               title={(r) => r.name}
@@ -157,19 +195,9 @@ export default function TodayPage() {
               ]}
               footer={<TotalRow label={t('Tổng')} value={<Money v={d.total.J} />} valueSub={`${t('Được chi')} ${fmt(d.total.H)} · ${t('Đã chi')} ${fmt(d.total.I)}`} />}
             />
-          ) : (
-            <DataTable cols={cols} rows={d.rows} rowKey={(r) => r.name} footer={
-              <tr className="total">
-                <td className="sticky-col">{t('Tổng')}</td><td />
-                <td className="num">{fmt(d.total.C)}</td><td className="num"><Money v={d.total.Dt} tone="out" /></td>
-                <td className="num"><Money v={d.total.Er} /></td><td /><td />
-                <td className="num">{fmt(d.total.H)}</td><td className="num"><Money v={d.total.I} tone="out" /></td>
-                <td className="num"><Money v={d.total.J} /></td><td /><td />
-              </tr>
-            } />
-          )}
-        </Fold>
-      </div>
+          </Fold>
+        </div>
+      )}
     </>
   );
 }
