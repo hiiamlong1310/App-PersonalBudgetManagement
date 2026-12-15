@@ -484,8 +484,13 @@ await page.waitForTimeout(700);
 const whyTicks = await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count();
 const whyBars = await why.locator('.recharts-bar').count();
 ok((await why.innerText()).includes(advName) && whyBars === 1, `Cảnh báo: chạm 1 lần → vì sao "${advName}" + biểu đồ chỉ 1 danh mục (${whyTicks} nhãn, ${whyBars} loại cột)`);
-// Xem các khoản chi rồi quay lại: về Thông báo, mở lại đúng báo cáo vì sao
-await why.getByRole('link', { name: 'Xem các khoản chi' }).click();
+// Các khoản chi hiện sẵn trong cửa sổ, cửa sổ rộng và cao cố định
+const nTx = await why.locator('[data-adv-tx]').count();
+const whyBox = await why.boundingBox();
+ok(nTx > 0 && await why.getByRole('link', { name: 'Xem các khoản chi' }).count() === 0 && await why.getByText(new RegExp(`${nTx} khoản`)).count() > 0, `Cảnh báo: các khoản chi đã lọc hiện sẵn (${nTx} khoản), không cần bấm thêm nút`);
+ok(whyBox && whyBox.height >= 0.8 * 844 * 0.88 - 2 && whyBox.width >= 380, `Cảnh báo: cửa sổ lớn, chiều cao cố định (${whyBox && Math.round(whyBox.width)}×${whyBox && Math.round(whyBox.height)}px)`);
+// Mở Nhật ký rồi quay lại: về Thông báo, mở lại đúng báo cáo vì sao
+await why.getByRole('link', { name: 'Mở Nhật ký' }).click();
 await page.waitForSelector('h1:has-text("Nhật ký")');
 ok(await page.locator('header a[data-notice-bell]').getAttribute('aria-current') === null && await page.locator('header a[data-notice-bell]').getAttribute('data-on') === 'true' && await dockNav.locator('[data-dock-on="true"]').count() === 0, 'Nhật ký mở từ Thông báo: chuông vẫn sáng');
 await page.getByRole('link', { name: 'Quay lại' }).click();

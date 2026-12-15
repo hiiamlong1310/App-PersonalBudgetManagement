@@ -531,6 +531,8 @@ export const EN: Record<string, string> = {
   'Quỹ kỳ này': 'Fund this period',
   'Vì sao có cảnh báo này?': 'Why this warning?',
   'Xem các khoản chi': 'See the spending',
+  'Các khoản chi': 'Spending',
+  '{n} khoản': '{n} items',
   'Mở lịch': 'Open calendar',
   'Chạm 2 lần để xem vì sao': 'Tap twice to see why',
   'Chạm lần nữa để xem vì sao': 'Tap again to see why',
