@@ -110,14 +110,14 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
         return (
           <div
             key={d.date} style={grid} data-cal-day={d.date} data-cal-today={d.date === today ? '' : undefined}
-            className={`grid items-center border-b border-slate-900/[.05] px-2 py-1.5 last:border-b-0 ${rc === 'is-today' ? 'bg-[var(--row-today)] shadow-[inset_3px_0_0_#f59e0b]' : rc === 'is-weekend' ? 'bg-[var(--row-weekend)]/80' : ''}`}
+            className={`grid items-center border-b border-slate-900/[.05] px-2 py-1 last:border-b-0 sm:py-1.5 ${rc === 'is-today' ? 'bg-[var(--row-today)] shadow-[inset_3px_0_0_#f59e0b]' : rc === 'is-weekend' ? 'bg-[var(--row-weekend)]/80' : ''}`}
           >
             <span className="pl-1 leading-tight">
-              <b className={`block text-[14px] tabular ${weekend(d) ? 'text-red-600' : ''}`}>{fmtDM(d.date)}</b>
+              <b className={`block text-[13.5px] tabular sm:text-[14px] ${weekend(d) ? 'text-red-600' : ''}`}>{fmtDM(d.date)}</b>
               <span className={`text-[11px] ${weekend(d) ? 'font-semibold text-red-500' : 'text-faint'}`}>{t(WEEKDAY_LABEL[weekday(d.date)])}</span>
             </span>
             {kinds.map(({ k, order }) => (
-              <label key={k} className="flex h-11 cursor-pointer items-center justify-center">{box(d, k, order)}</label>
+              <label key={k} className="flex h-9 cursor-pointer items-center justify-center sm:h-11">{box(d, k, order)}</label>
             ))}
             <EventInput day={d} className="w-full min-w-0 text-[16px]" />
           </div>

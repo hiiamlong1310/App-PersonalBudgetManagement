@@ -321,8 +321,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .amt-loan { color: var(--money-loan); }
 .amt-save { color: var(--money-save); }
 /* Xuống dòng gọn: tiêu đề chia đều hai dòng, đoạn văn không để một chữ mồ côi ở dòng cuối. */
-h1, h2, h3, dt, th, td, button, figcaption { text-wrap: balance; }
-p, dd, li, label { text-wrap: pretty; }
+/* Dùng `text-wrap-style` (không dùng `text-wrap` viết tắt): viết tắt đặt lại chế độ xuống dòng → làm hỏng `truncate` / `whitespace-nowrap`. */
+h1, h2, h3, dt, th, td, button, figcaption { text-wrap-style: balance; }
+p, dd, li, label { text-wrap-style: pretty; }
 .warn { background: #fdf0c4 !important; color: #78350f; }
 .alert { background: #fde3e3 !important; color: #b42318; font-weight: 600; }
 .input-cell { background: #fff8e1; }

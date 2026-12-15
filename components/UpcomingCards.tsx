@@ -53,7 +53,7 @@ export function UpcomingPlan({ d, today, isRead, onToggleRead }: { d: TodayRepor
       ) : (
         <ul className="stagger space-y-1.5" aria-label={t('Lịch chi sắp tới')}>
           {plan.map((p) => (
-            <li key={p.date} data-read={isRead?.(planReadKey(p.date)) ?? false} data-plan-day={p.date} className={`flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05] transition-opacity duration-200 ${isRead?.(planReadKey(p.date)) ? 'opacity-60' : ''}`}>
+            <li key={p.date} data-read={isRead?.(planReadKey(p.date)) ?? false} data-plan-day={p.date} className={`flex items-center gap-2.5 rounded-2xl bg-white/60 px-2.5 py-1.5 ring-1 sm:gap-3 sm:px-3 sm:py-2 ring-slate-900/[.05] transition-opacity duration-200 ${isRead?.(planReadKey(p.date)) ? 'opacity-60' : ''}`}>
               <DateChip date={p.date} today={p.date === today} />
               <div className="min-w-0 flex-1">
                 <div className={`text-[12px] font-semibold ${p.date === today ? 'text-brand-700' : 'text-faint'}`}>{t(WEEKDAY_LABEL[weekday(p.date)])} · {left(p.date)}</div>
@@ -88,7 +88,7 @@ export function UpcomingEvents({ today, isRead, onToggleRead }: { today: ISODate
       {events.length === 0 ? <p className="py-1 text-[14px] text-faint">{t('Không có sự kiện nào.')}</p> : (
         <ul className="stagger space-y-1.5" aria-label={t('Nhắc việc 14 ngày tới')}>
           {events.map((r) => (
-            <li key={r.date + r.event} data-read={isRead?.(eventReadKey(r.date, r.event)) ?? false} data-event-day={r.date} className={`flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05] transition-opacity duration-200 ${isRead?.(eventReadKey(r.date, r.event)) ? 'opacity-60' : ''}`}>
+            <li key={r.date + r.event} data-read={isRead?.(eventReadKey(r.date, r.event)) ?? false} data-event-day={r.date} className={`flex items-center gap-2.5 rounded-2xl bg-white/60 px-2.5 py-1.5 ring-1 sm:gap-3 sm:px-3 sm:py-2 ring-slate-900/[.05] transition-opacity duration-200 ${isRead?.(eventReadKey(r.date, r.event)) ? 'opacity-60' : ''}`}>
               <DateChip date={r.date} today={r.date === today} />
               <div className="min-w-0 flex-1">
                 <div className={`text-[12px] font-semibold ${r.date === today ? 'text-brand-700' : 'text-faint'}`}>{t(WEEKDAY_LABEL[weekday(r.date)])} · {left(r.date)}</div>

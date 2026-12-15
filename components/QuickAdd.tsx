@@ -89,9 +89,9 @@ function SheetTabs({ tab, onTab }: { tab: 'tx' | 'cal'; onTab: (t: 'tx' | 'cal')
         return (
           <button
             key={x.id} type="button" role="tab" aria-selected={on} data-sheet-tab={x.id} onClick={() => onTab(x.id)}
-            className={`flex h-11 touch-manipulation items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
+            className={`flex h-10 touch-manipulation items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold sm:h-11 sm:gap-2 sm:text-[14.5px] transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
           >
-            <x.icon size={17} strokeWidth={2.4} aria-hidden="true" />{x.label}
+            <x.icon size={16} strokeWidth={2.4} aria-hidden="true" className="shrink-0" /><span className="truncate">{x.label}</span>
           </button>
         );
       })}
@@ -287,23 +287,22 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
       )}
     >
       {onCal && <CalendarPane open={open} />}
-      <div hidden={onCal} className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-x-5">
+      <div hidden={onCal} className="grid grid-cols-1 gap-2.5 sm:gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-x-5">
         {/* Loại · ngày · số tiền: ghim ở đầu khung, cuộn danh mục/ghi chú phía dưới vẫn luôn thấy để khỏi nhầm */}
         <div
           data-quick-pin=""
-          className="sticky -top-1 z-10 -mx-5 -mt-1 space-y-3 bg-white px-5 pb-1 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-white after:to-transparent md:col-start-1 md:row-start-1"
+          className="sticky -top-1 z-10 -mx-4 -mt-1 space-y-2 bg-white px-4 pb-1 pt-1 sm:-mx-5 sm:space-y-3 sm:px-5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-white after:to-transparent md:col-start-1 md:row-start-1"
         >
-          <FlowSwitch flow={flow} onChange={switchFlow} />
-
-          <div className="rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06]">
-            <Row label={t('Ngày')}>
-              <div className="flex items-center gap-1">
-                <StepBtn label={t('Ngày trước')} onClick={() => setDate((d) => addDays(d, -1))}><ChevronLeft size={20} /></StepBtn>
-                <div className="@container relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-slate-900/[.04] transition-colors hover:bg-slate-900/[.07] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600/60">
+          {/* Một hàng: Tiền chi | Tiền thu + ngày; hàng dưới: số tiền (đủ rộng) */}
+          <div className="flex items-center gap-2">
+            <FlowSwitch flow={flow} onChange={switchFlow} />
+            <div className="flex h-11 min-w-0 flex-1 items-center rounded-2xl bg-white ring-1 ring-inset ring-slate-900/[.08]">
+              <StepBtn label={t('Ngày trước')} onClick={() => setDate((d) => addDays(d, -1))}><ChevronLeft size={20} /></StepBtn>
+                <div className="@container relative flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl transition-colors hover:bg-slate-900/[.05] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-600/60">
                   <span key={date} className="fade-in flex min-w-0 items-center gap-2">
-                    <span className="whitespace-nowrap font-display text-[16px] font-semibold text-ink tabular">
-                      {fmtDate(date).slice(0, 5)}<span className="hidden @min-[150px]:inline">{fmtDate(date).slice(5)}</span>{' '}
-                      <span className="font-medium text-muted">({t(WD[weekday(date)])})</span>
+                    <span className="whitespace-nowrap font-display text-[15px] font-semibold text-ink tabular sm:text-[16px]">
+                      {fmtDate(date).slice(0, 5)}<span className="hidden @min-[170px]:inline">{fmtDate(date).slice(5)}</span>{' '}
+                      <span className="text-[0.9em] font-medium text-muted">{t(WD[weekday(date)])}</span>
                     </span>
                     {rel && <span className="hidden whitespace-nowrap rounded-full bg-brand-600/10 px-2 py-0.5 text-[11.5px] font-semibold text-brand-800 @min-[236px]:inline">{t(rel)}</span>}
                   </span>
@@ -314,46 +313,43 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
                     className="absolute inset-0 h-full w-full cursor-pointer text-[16px] opacity-0"
                   />
                 </div>
-                <StepBtn label={t('Ngày sau')} onClick={() => setDate((d) => addDays(d, 1))}><ChevronRight size={20} /></StepBtn>
-              </div>
-            </Row>
-            <div className="mx-3 h-px bg-slate-900/[.06]" />
-            <Row label={<label htmlFor={amountId}>{t('Số tiền')}</label>}>
-              <div ref={amountBox} className={`relative flex h-14 items-center rounded-xl ring-1 transition-[box-shadow,background-color] duration-300 focus-within:ring-2 ${tone.box}`}>
-                <input
-                  id={amountId} ref={amountRef} value={amountText} onChange={onAmountChange} onKeyDown={onEnter}
-                  inputMode="numeric" enterKeyHint="done" autoComplete="off" placeholder="0"
-                  className="h-full min-w-0 flex-1 bg-transparent pl-3.5 font-display text-[28px] font-bold tracking-[-0.02em] text-ink tabular outline-none placeholder:text-slate-300"
-                />
-                {amountText && (
-                  <button type="button" aria-label={t('Xoá số tiền')} onClick={clearAmount} className="fade-in flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-faint transition hover:bg-slate-900/[.06] active:scale-90">
-                    <X size={17} />
-                  </button>
-                )}
-                <span aria-hidden="true" className="pl-1 pr-3.5 font-display text-[18px] font-semibold text-faint">đ</span>
-                {fly.map((f) => (
-                  <span
-                    key={f.id} aria-hidden="true" onAnimationEnd={() => setFly((l) => l.filter((x) => x.id !== f.id))}
-                    className={`fly pointer-events-none absolute -top-2 font-display text-[15px] font-bold ${tone.fly}`}
-                    style={{ right: 46 + (f.id % 3) * 16 }}
-                  >{f.label}</span>
-                ))}
-              </div>
-              {typedWords && (
-                <p className={`fade-in mt-1.5 text-[12.5px] font-semibold ${Number.isFinite(amount) ? 'text-brand-800' : 'text-red-700'}`}>
-                  {Number.isFinite(amount) ? `= ${show(amount)} đ` : t('Chưa hiểu số tiền — gõ 35k, 1.5tr hoặc 35000')}
-                </p>
-              )}
-            </Row>
+              <StepBtn label={t('Ngày sau')} onClick={() => setDate((d) => addDays(d, 1))}><ChevronRight size={20} /></StepBtn>
+            </div>
           </div>
+          <label htmlFor={amountId} className="sr-only">{t('Số tiền')}</label>
+          <div ref={amountBox} className={`relative flex h-12 items-center sm:h-14 rounded-xl ring-1 transition-[box-shadow,background-color] duration-300 focus-within:ring-2 ${tone.box}`}>
+            <input
+              id={amountId} ref={amountRef} value={amountText} onChange={onAmountChange} onKeyDown={onEnter}
+              inputMode="numeric" enterKeyHint="done" autoComplete="off" placeholder="0"
+              className="h-full min-w-0 flex-1 bg-transparent pl-3.5 font-display text-[26px] sm:text-[28px] font-bold tracking-[-0.02em] text-ink tabular outline-none placeholder:text-slate-300"
+            />
+            {amountText && (
+              <button type="button" aria-label={t('Xoá số tiền')} onClick={clearAmount} className="fade-in flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-faint transition hover:bg-slate-900/[.06] active:scale-90">
+                <X size={17} />
+              </button>
+            )}
+            <span aria-hidden="true" className="pl-1 pr-3.5 font-display text-[18px] font-semibold text-faint">đ</span>
+            {fly.map((f) => (
+              <span
+                key={f.id} aria-hidden="true" onAnimationEnd={() => setFly((l) => l.filter((x) => x.id !== f.id))}
+                className={`fly pointer-events-none absolute -top-2 font-display text-[15px] font-bold ${tone.fly}`}
+                style={{ right: 46 + (f.id % 3) * 16 }}
+              >{f.label}</span>
+            ))}
+          </div>
+          {typedWords && (
+            <p className={`fade-in text-[12.5px] font-semibold ${Number.isFinite(amount) ? 'text-brand-800' : 'text-red-700'}`}>
+              {Number.isFinite(amount) ? `= ${show(amount)} đ` : t('Chưa hiểu số tiền — gõ 35k, 1.5tr hoặc 35000')}
+            </p>
+          )}
         </div>
 
         {/* Mệnh giá: bấm nhiều lần = cộng dồn vào ô số tiền đang ghim phía trên */}
-        <div className="grid grid-cols-5 gap-1.5 rounded-2xl bg-white/80 p-3 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] md:col-start-1 md:row-start-2">
+        <div className="grid grid-cols-5 gap-1.5 rounded-2xl bg-white/80 p-2 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] md:col-start-1 md:row-start-2">
           {NOTES.map((n) => <NoteChip key={n.v} n={n} count={counts.get(n.v) ?? 0} onClick={() => addNote(n)} />)}
           <button
             type="button" onClick={undo} disabled={!taps.length} aria-label={t('Hoàn tác lần cộng gần nhất')} title={t('Hoàn tác')}
-            className="flex h-11 items-center justify-center rounded-xl bg-white text-ink-2 ring-1 ring-inset ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.93] disabled:opacity-40"
+            className="flex h-9 items-center justify-center rounded-xl bg-white text-ink-2 ring-1 ring-inset ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.93] disabled:opacity-40 sm:h-11"
           >
             <Undo2 size={18} />
           </button>
@@ -361,20 +357,20 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
 
         {/* Danh mục */}
         <section ref={catBox} aria-labelledby={catsId} className="md:col-start-2 md:row-span-3 md:row-start-1">
-          <h3 id={catsId} className="mb-2 px-0.5 text-[13.5px] font-semibold text-ink-2">{t('Danh mục')}</h3>
+          <h3 id={catsId} className="max-sm:sr-only sm:mb-2 sm:px-0.5 sm:text-[13.5px] sm:font-semibold sm:text-ink-2">{t('Danh mục')}</h3>
           {/* Dựng sẵn cả hai lưới (chi / thu), đổi tab chỉ ẩn/hiện → không phải dựng lại; hiệu ứng lần lượt vẫn chạy lại khi hiện. */}
           {(['out', 'in'] as const).map((f) => (
-            <div key={f} hidden={flow !== f} className="stagger grid grid-cols-3 gap-2 min-[360px]:grid-cols-4 sm:grid-cols-6 md:grid-cols-3">
+            <div key={f} hidden={flow !== f} className="stagger grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2 md:grid-cols-3">
               {byFlow[f].map((c) => <CatTile key={c.order} c={c} on={cat === c.name} onPick={pick} />)}
               <Link
                 href="/huong-dan/" onClick={onClose}
-                className="flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-900/15 px-1 text-center text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
+                className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-900/15 px-0.5 text-center text-[11.5px] sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
               >
                 <PencilLine size={18} />{t('Sửa danh mục')}
               </Link>
             </div>
           ))}
-          <p key={cat} className="fade-in mt-2 min-h-[2.6em] px-0.5 text-[12.5px] leading-snug text-faint">{hint}</p>
+          <p key={cat} className="fade-in mt-1.5 min-h-[2.6em] px-0.5 text-[12px] sm:mt-2 sm:text-[12.5px] leading-snug text-faint">{hint}</p>
         </section>
 
         {/* Ghi chú */}
@@ -420,7 +416,7 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
 
 function StepBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl text-ink-2 transition hover:bg-slate-900/[.06] active:scale-90">
+    <button type="button" aria-label={label} onClick={onClick} className="flex h-11 w-8 shrink-0 items-center justify-center rounded-xl text-ink-2 sm:w-10 transition hover:bg-slate-900/[.06] active:scale-90">
       {children}
     </button>
   );
@@ -428,7 +424,7 @@ function StepBtn({ label, onClick, children }: { label: string; onClick: () => v
 
 function FlowSwitch({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void }) {
   return (
-    <div role="group" aria-label={t('Loại giao dịch')} className="relative grid grid-cols-2 rounded-2xl bg-slate-900/[.055] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+    <div role="group" aria-label={t('Loại giao dịch')} className="relative grid shrink-0 grid-cols-2 rounded-2xl bg-slate-900/[.055] p-1 ring-1 ring-inset ring-slate-900/[.04]">
       <span
         aria-hidden="true"
         className="absolute inset-y-1 left-1 w-[calc(50%-4px)] overflow-hidden rounded-xl shadow-[0_8px_18px_-12px_rgba(15,23,42,.45)] ring-1 ring-inset ring-white/60 transition-transform duration-[450ms] ease-spring"
@@ -441,7 +437,7 @@ function FlowSwitch({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => voi
       {(['out', 'in'] as const).map((f) => (
         <button
           key={f} type="button" aria-pressed={flow === f} onClick={() => onChange(f)}
-          className={`relative h-10 rounded-xl text-[15px] font-semibold transition-colors duration-300 ${flow === f ? TONE[f].on : 'text-muted hover:text-ink'}`}
+          className={`relative h-9 whitespace-nowrap rounded-xl px-2.5 text-[14px] font-semibold transition-colors sm:px-4 sm:text-[15px] duration-300 ${flow === f ? TONE[f].on : 'text-muted hover:text-ink'}`}
         >{t(TONE[f].label)}</button>
       ))}
     </div>
@@ -452,10 +448,10 @@ function NoteChip({ n, count, onClick }: { n: Note; count: number; onClick: () =
   return (
     <button
       type="button" onClick={onClick} aria-label={t('Cộng {x}', { x: n.label })}
-      className="relative flex h-11 items-center justify-center rounded-xl font-display text-[14.5px] font-bold text-ink tabular ring-1 ring-inset transition-[transform,filter] duration-150 hover:brightness-[1.03] active:scale-[.93]"
+      className="relative flex h-9 items-center justify-center rounded-xl font-display text-[14.5px] sm:h-11 font-bold text-ink tabular ring-1 ring-inset transition-[transform,filter] duration-150 hover:brightness-[1.03] active:scale-[.93]"
       style={{ background: `linear-gradient(180deg, ${mixWhite(n.color, 0.9)}, ${mixWhite(n.color, 0.8)})`, ['--tw-ring-color' as string]: mixWhite(n.color, 0.55) }}
     >
-      <span aria-hidden="true" className="absolute inset-x-2.5 bottom-1 h-[3px] rounded-full opacity-80" style={{ background: n.color }} />
+      <span aria-hidden="true" className="absolute inset-x-2.5 bottom-[3px] h-[3px] rounded-full opacity-80 sm:bottom-1" style={{ background: n.color }} />
       {n.label}
       {count > 0 && (
         <span
@@ -473,16 +469,16 @@ const CatTile = memo(function CatTile({ c, on, onPick }: { c: Category; on: bool
   return (
     <button
       type="button" aria-pressed={on} onClick={() => onPick(c.name)}
-      className={`relative flex min-h-[84px] flex-col items-center justify-start gap-1.5 rounded-2xl px-1 pb-2 pt-2.5 text-center transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
+      className={`relative flex min-h-[64px] flex-col items-center justify-start gap-1 rounded-2xl px-0.5 pb-1 pt-1.5 text-center sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:pb-2 sm:pt-2.5 transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
       style={on ? { background: mixWhite(c.color, 0.86), boxShadow: `inset 0 0 0 2px ${c.color}, 0 10px 20px -14px ${c.color}` } : undefined}
     >
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors duration-200"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200 sm:h-9 sm:w-9 sm:rounded-xl"
         style={{ background: on ? c.color : mixWhite(c.color, 0.84), color: on ? fg : mixBlack(c.color, 0.25) }}
       >
-        <CategoryIcon order={c.order} size={19} strokeWidth={2.1} />
+        <CategoryIcon order={c.order} size={17} strokeWidth={2.1} />
       </span>
-      <span className="line-clamp-2 break-words text-[12px] font-semibold leading-[1.25] text-ink">{c.name}</span>
+      <span className="line-clamp-2 text-balance break-words text-[11.5px] font-semibold leading-[1.2] text-ink sm:text-[12px] sm:leading-[1.25]">{c.name}</span>
       {on && (
         <span aria-hidden="true" className="pop absolute right-1 top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full" style={{ background: c.color, color: fg }}>
           <Check size={12} strokeWidth={3.2} />

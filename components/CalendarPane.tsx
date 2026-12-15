@@ -48,9 +48,9 @@ export function CalendarPane({ open }: { open: boolean }) {
 
   return (
     <div ref={body} data-cal-sheet="" style={{ '--cal-head': `${headH}px` } as CSSProperties}>
-        <p className="mb-2 text-[13px] leading-snug text-muted">{t('Đánh dấu ngày định chi cho khoản theo lịch · Mục Tiêu Hôm Nay chia ngân sách theo số lần đã đánh dấu.')}</p>
+        <p className="mb-2 text-[12.5px] leading-snug text-muted sm:text-[13px]">{t('Đánh dấu ngày định chi cho khoản theo lịch · Mục Tiêu Hôm Nay chia ngân sách theo số lần đã đánh dấu.')}</p>
         {/* Kỳ đang xem + ngân sách đi kèm: luôn thấy kể cả khi cuộn bảng */}
-        <div ref={head} data-cal-head="" className="sticky -top-1 z-[3] -mx-5 mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 bg-white px-5 pb-2 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-gradient-to-b after:from-white after:to-transparent">
+        <div ref={head} data-cal-head="" className="sticky -top-1 z-[3] -mx-4 mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 bg-white px-4 pb-2 pt-1 sm:-mx-5 sm:px-5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-gradient-to-b after:from-white after:to-transparent">
           {/* Điện thoại: Kỳ ở trên, ngân sách đi kèm (số lần · mức mỗi lần) ngay dưới */}
           <div className="order-first w-full sm:order-none sm:w-auto"><PeriodNav label={t(periodLabel(p))} onPrev={() => setP(addPeriods(p, -1))} onNext={() => setP(addPeriods(p, 1))} onToday={p !== cur ? () => setP(cur) : undefined} /></div>
           <CalendarChips period={p} dense />

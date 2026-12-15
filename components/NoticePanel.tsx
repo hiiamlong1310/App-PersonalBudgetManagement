@@ -49,8 +49,8 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
 
   return (
     <PopPanel label="Thông báo" onClose={onClose} escape={escape} data-notice-panel="">
-        <header className="flex items-center gap-2 px-4 pb-2 pt-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600/10 text-brand-700"><Bell size={17} strokeWidth={2.2} aria-hidden="true" /></span>
+        <header className="flex items-center gap-2 px-3 pb-2 pt-2.5 sm:px-4 sm:pt-3">
+          <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600/10 text-brand-700 sm:flex"><Bell size={17} strokeWidth={2.2} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1 leading-tight">
             <h2 className="font-display text-[16px] font-bold text-ink">{t('Thông báo')}</h2>
             <p className="truncate text-[12px] text-muted" data-unread={unread}>
@@ -61,7 +61,7 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
           <IconAction label={t('Ẩn thông báo')} kind="ghost" onClick={onClose} data-notice-close=""><X size={20} aria-hidden="true" /></IconAction>
         </header>
 
-        <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3">
+        <div className="scroll-thin min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-2 pb-2 sm:space-y-3 sm:px-3 sm:pb-3">
           <Card title={t('Cảnh báo hôm nay')} icon={TriangleAlert} right={advice.length > 0 ? <Count n={advice.length} /> : undefined}>
             {advice.length > 0 ? (
               <>
@@ -69,7 +69,7 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
                   items={advice} max={advice.length} onOpen={onOpenWhy}
                   isRead={(a) => isRead(adviceReadKey(today, a))} onToggleRead={(a) => toggle(adviceReadKey(today, a))}
                 />
-                <p className="mt-2 text-[12.5px] text-faint">{t('Chạm vào một cảnh báo để xem vì sao.')} {t('Xem chi tiết là đã đọc.')}</p>
+                <p className="mt-2 text-[12px] text-faint sm:text-[12.5px]">{t('Chạm vào một cảnh báo để xem vì sao.')} {t('Xem chi tiết là đã đọc.')}</p>
               </>
             ) : (
               <p className="flex items-center gap-2 py-2 text-[14px] text-muted">

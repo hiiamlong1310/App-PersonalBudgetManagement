@@ -57,10 +57,10 @@ export function AdviceList({ items, max = 1, onOpen, isRead, onToggleRead }: {
           >
             <button
               type="button" onClick={() => onOpen?.(a)} title={t('Chạm để xem vì sao')}
-              className="flex min-h-11 min-w-0 flex-1 touch-manipulation select-none items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-[13.5px] font-semibold leading-snug active:scale-[.99]"
+              className="flex min-h-11 min-w-0 flex-1 touch-manipulation select-none items-center gap-2 rounded-2xl px-2.5 py-1.5 text-left text-[13.5px] sm:gap-2.5 sm:px-3 sm:py-2 font-semibold leading-snug active:scale-[.99]"
             >
-              <Icon size={17} strokeWidth={2.2} aria-hidden="true" className={`shrink-0 ${bad ? 'text-red-600' : 'text-amber-600'}`} />
-              {a.color && <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color }} aria-hidden="true" />}
+              <Icon size={16} strokeWidth={2.2} aria-hidden="true" className={`shrink-0 ${bad ? 'text-red-600' : 'text-amber-600'}`} />
+              {a.color && <i className="h-2 w-2 shrink-0 rounded-full sm:h-2.5 sm:w-2.5" style={{ background: a.color }} aria-hidden="true" />}
               <span className="min-w-0 flex-1 text-pretty">
                 {adviceText(a)}
               </span>

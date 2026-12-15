@@ -289,18 +289,19 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
       <div className={`absolute inset-0 bg-slate-900/30 ${hidden ? 'opacity-0' : closing ? 'fade-out' : 'fade-in'}`} onMouseDown={onClose} aria-hidden="true" />
       <div
         role="dialog" aria-modal="true" aria-labelledby={id}
-        className={`sheet-panel relative flex ${fixedHeight ? 'h-[88dvh] sm:h-[min(720px,calc(100dvh-48px))] short:h-[calc(100dvh-16px)]' : 'max-h-[92dvh]'} w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${hidden ? 'translate-y-full sm:translate-y-0' : closing ? 'sheet-out' : 'sheet-in'}`}
+        className={`sheet-panel relative flex ${fixedHeight ? 'h-[calc(100dvh-12px)] sm:h-[min(720px,calc(100dvh-48px))] short:h-[calc(100dvh-16px)]' : 'max-h-[92dvh]'} w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${hidden ? 'translate-y-full sm:translate-y-0' : closing ? 'sheet-out' : 'sheet-in'}`}
       >
         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-900/15 sm:hidden" aria-hidden="true" />
-        <header className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-3 sm:pt-4">
-          <h2 id={id} className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink">{title}</h2>
-          <button aria-label={t('Đóng')} onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-slate-900/[.06] active:scale-90">
+        {/* Có hàng thẻ: điện thoại bỏ dòng tiêu đề (vẫn đọc được cho trình đọc màn hình), thẻ nằm cùng hàng nút đóng */}
+        <header className={`flex shrink-0 flex-wrap items-center justify-between gap-x-2 px-4 sm:px-5 sm:pt-4 ${tabs ? 'gap-y-2 pb-2 pt-2' : 'pb-2 pt-3'}`}>
+          <h2 id={id} className={`font-display text-[19px] font-bold tracking-[-0.01em] text-ink ${tabs ? 'max-sm:sr-only sm:flex-1' : ''}`}>{title}</h2>
+          {tabs && <div className="min-w-0 flex-1 sm:order-last sm:basis-full">{tabs}</div>}
+          <button aria-label={t('Đóng')} onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-slate-900/[.06] active:scale-90">
             <X size={20} />
           </button>
         </header>
-        {tabs && <div className="shrink-0 px-5 pb-2">{tabs}</div>}
-        <div className={`scroll-thin overflow-y-auto overscroll-contain px-5 pb-4 pt-1 ${fixedHeight ? 'min-h-0 flex-1' : ''}`}>{children}</div>
-        {footer && <footer className="flex shrink-0 gap-2 border-t border-slate-900/[.06] px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 sm:pb-4">{footer}</footer>}
+        <div className={`scroll-thin overflow-y-auto overscroll-contain px-4 pb-4 pt-1 sm:px-5 ${fixedHeight ? 'min-h-0 flex-1' : ''}`}>{children}</div>
+        {footer && <footer className="flex shrink-0 gap-2 border-t border-slate-900/[.06] px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2.5 sm:pb-4 sm:pt-3">{footer}</footer>}
       </div>
     </div>
   );

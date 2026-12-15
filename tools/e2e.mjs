@@ -894,6 +894,10 @@ ok(await calDlg.locator('[data-sheet-tab="tx"][aria-selected="true"]').count() =
 const hTx = (await calDlg.boundingBox()).height;
 // Phần Tiền chi | Tiền thu · Ngày · Số tiền được ghim: cuộn xuống danh mục/ghi chú vẫn luôn thấy
 const txBody = calDlg.locator('.scroll-thin.overflow-y-auto').first();
+// Màn hình thấp (khung phải cuộn) để kiểm tra phần ghim
+const vpTx = page.viewportSize();
+await page.setViewportSize({ width: vpTx.width, height: 520 });
+await page.waitForTimeout(300);
 const txSc = await txBody.evaluate((e) => ({ ch: e.clientHeight, sh: e.scrollHeight }));
 await txBody.evaluate((e) => { e.scrollTop = e.scrollHeight; });
 await page.waitForTimeout(400);
@@ -908,7 +912,19 @@ await page.waitForTimeout(200);
 ok(await calDlg.getByRole('button', { name: 'Tiền thu' }).getAttribute('aria-pressed') === 'true' && inBody(await calDlg.getByRole('button', { name: 'Tiền thu' }).boundingBox()), 'Nhập giao dịch: đổi Tiền chi → Tiền thu ngay khi đang cuộn xuống danh mục');
 await calDlg.getByRole('button', { name: 'Tiền chi' }).click();
 await txBody.evaluate((e) => { e.scrollTop = 0; });
-await page.waitForTimeout(200);
+// Điện thoại 330×660: thấy hết danh mục chi ngay, không phải cuộn
+await page.setViewportSize({ width: 330, height: 660 });
+await page.waitForTimeout(400);
+const catFit = await calDlg.evaluate((dlg) => {
+  const body = dlg.querySelector('.scroll-thin.overflow-y-auto').getBoundingClientRect();
+  const tiles = [...dlg.querySelectorAll('section .grid:not([hidden]) > *')];
+  const last = Math.max(...tiles.map((e) => e.getBoundingClientRect().bottom));
+  const amt = dlg.querySelector('input[inputmode="numeric"]').getBoundingClientRect();
+  return { n: tiles.length, last: Math.round(last), bottom: Math.round(body.bottom), amtW: Math.round(amt.width) };
+});
+ok(catFit.n >= 10 && catFit.last <= catFit.bottom + 1 && catFit.amtW >= 200, `Nhập nhanh (330×660): thấy hết ${catFit.n} ô danh mục không cần cuộn (ô cuối ${catFit.last} ≤ ${catFit.bottom}), ô số tiền rộng ${catFit.amtW}px`);
+await page.setViewportSize(vpTx);
+await page.waitForTimeout(300);
 await calDlg.locator('[data-sheet-tab="cal"]').click();
 await page.waitForTimeout(700);
 const hCal = (await calDlg.boundingBox()).height;
