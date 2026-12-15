@@ -58,7 +58,8 @@ export default function TodayPage() {
   const canRows = d.rows.filter((r) => (r.kind === 'anytime' ? r.Er > 0 : r.H > 0 || r.I > 0));
   const barRows = show === 'can' ? canRows : d.rows;
 
-  // Bảng máy tính gọn, không cần cuộn: bỏ các cột "hôm nay" (đã có ở thẻ chính + biểu đồ bên trên); thanh = đã dùng / ngân sách kỳ
+  // Bảng máy tính gọn: chỉ danh mục, ngân sách kỳ và thanh đã dùng; xếp theo ngân sách kỳ từ lớn đến nhỏ
+  const byBudget = useMemo(() => [...d.rows].sort((a, b) => b.C - a.C), [d.rows]);
   const cols: Col<TodayRow>[] = [
     {
       key: 'n', header: t('Danh mục'), sticky: true,
@@ -72,17 +73,6 @@ export default function TodayPage() {
     },
     { key: 'C', header: t('Ngân sách kỳ'), num: true, render: (r) => fmt(r.C) },
     { key: 'bar', header: t('Đã chi trước hôm nay'), render: (r) => <UsedCell spent={r.Dt} budget={r.C} color={r.color} /> },
-    { key: 'Er', header: t('Còn lại đầu ngày'), num: true, render: (r) => <b><Money v={r.Er} /></b> },
-    {
-      key: 'G', header: t('Mức mỗi ngày / lần'), num: true,
-      render: (r) => (
-        <div className="leading-tight">
-          <b className="text-ink">{fmt(r.G)}</b>
-          {r.kind !== 'anytime' && r.F > 0 && <div className="text-[12px] font-normal text-muted">{r.kind === 'daily' ? t('còn {n} ngày', { n: r.F }) : t('còn {n} lần', { n: r.F })}</div>}
-        </div>
-      ),
-    },
-    { key: 'S', header: t('Trạng thái'), render: (r) => <Pill tone={statusTone(r.status)}>{t(r.status)}</Pill> },
   ];
 
   const over = d.left < 0;
@@ -159,12 +149,11 @@ export default function TodayPage() {
           className="mb-3" title={t('Chi tiết từng danh mục')} icon={Target}
           hint={t('Thanh = đã chi trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}
         >
-            <DataTable compact cols={cols} rows={d.rows} rowKey={(r) => r.name} footer={
+            <DataTable compact cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">
                 <td className="sticky-col">{t('Tổng')}</td>
                 <td className="num">{fmt(d.total.C)}</td>
                 <td><UsedCell spent={d.total.Dt} budget={d.total.C} color="#64748b" /></td>
-                <td className="num"><Money v={d.total.Er} /></td><td /><td />
               </tr>
             } />
         </Card>

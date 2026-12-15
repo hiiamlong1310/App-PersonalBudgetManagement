@@ -261,9 +261,12 @@ for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
   const scr = await card.locator('.tbl-wrap').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight }));
   const foldBtn = await page.locator('main h2 > button[aria-expanded]').filter({ hasText: 'Chi tiết từng danh mục' }).count();
   const used = await card.locator('[data-used]').count();
-  ok(foldBtn === 0 && heads.length === 6 && !heads.some((x) => /Hôm nay được chi|Đã chi hôm nay|Còn được chi|Lần chi tới/.test(x)), `Hôm nay (${w}px): bảng luôn mở, 6 cột đã bỏ 4 cột đề nghị (${heads.join(' | ')})`);
+  ok(foldBtn === 0 && heads.length === 3 && !heads.some((x) => /Còn lại đầu ngày|Mức mỗi ngày|Trạng thái|Hôm nay được chi|Đã chi hôm nay|Còn được chi|Lần chi tới/.test(x)), `Hôm nay (${w}px): bảng luôn mở, chỉ 3 cột (${heads.join(' | ')})`);
   ok(scr.sw <= scr.cw + 1 && scr.sh <= scr.ch + 1, `Hôm nay (${w}px): bảng không phải cuộn (${scr.sw}/${scr.cw} × ${scr.sh}/${scr.ch})`);
   ok(used >= 6, `Hôm nay (${w}px): mỗi danh mục có thanh đã dùng (${used})`);
+  const budgets = await card.locator('tbody tr:not(.total) td:nth-child(2)').allInnerTexts();
+  const bn = budgets.map((x) => Number(x.replace(/[^\d]/g, '')));
+  ok(bn.length >= 6 && bn.every((v, i) => i === 0 || bn[i - 1] >= v), `Hôm nay (${w}px): xếp theo ngân sách kỳ từ lớn đến nhỏ (${bn.join(' ≥ ')})`);
 }
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
