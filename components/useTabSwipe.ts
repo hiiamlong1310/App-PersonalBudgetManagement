@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 /** Lướt ngang tối thiểu (px) để tính là đổi tab, và độ "ngang" so với độ lướt dọc (dx ≥ 1.6·dy, tức lệch dưới ~32°). */
 export const SWIPE_MIN = 64;
@@ -11,13 +11,16 @@ export const SWIPE_EDGE = 18;
  * Điểm chạm có nên để yên cho thành phần đang chạm xử lý không: ô nhập, thanh trượt, cửa sổ đang mở,
  * vùng tự xử lý lướt (`data-no-swipe`) hoặc vùng đang cuộn ngang được (bảng, dải chọn…).
  */
-export function swipeBlocked(from: EventTarget | null): boolean {
+export function swipeBlocked(from: EventTarget | null, root?: Element | null): boolean {
   let n = from instanceof Element ? from : null;
-  while (n && n !== document.body) {
+  // `root`: phần tử tự xử lý lướt (cửa sổ nhập nhanh) → chỉ xét các thành phần nằm bên trong nó
+  while (n && n !== document.body && n !== root) {
     if (n instanceof HTMLElement) {
       if (n.hasAttribute('data-no-swipe')) return true;
       const tag = n.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || n.isContentEditable) return true;
+      // Ô nhập chữ/số/ngày, danh sách chọn: để yên. Ô tích (Lịch chi) thì vẫn cho lướt: chỉ chạm nhẹ mới đổi trạng thái.
+      if (tag === 'INPUT' && !/^(checkbox|radio|button|submit)$/.test((n as HTMLInputElement).type)) return true;
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || n.isContentEditable) return true;
       const role = n.getAttribute('role');
       if (role === 'dialog' || role === 'slider') return true;
       const ox = getComputedStyle(n).overflowX;
@@ -78,4 +81,47 @@ export function useTabSwipe(o: Opts) {
       document.removeEventListener('touchcancel', cancel);
     };
   }, []);
+}
+
+/**
+ * Lướt ngang ngay trong một cửa sổ (Nhập nhanh: Tiền chi ⇄ Tiền thu ⇄ Lịch chi). Lướt sang TRÁI → `onSwipe(1)` (mục kế tiếp),
+ * sang PHẢI → `onSwipe(-1)`. Cùng ngưỡng và cùng những chỗ được bỏ qua (ô nhập, dải cuộn ngang…) như đổi tab.
+ */
+export function useSheetSwipe(ref: RefObject<HTMLElement | null>, enabled: boolean, onSwipe: (step: 1 | -1) => void) {
+  const cur = useRef(onSwipe);
+  useEffect(() => { cur.current = onSwipe; });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !enabled) return;
+    let s: { x: number; y: number } | null = null;
+    const start = (e: TouchEvent) => {
+      s = null;
+      if (e.touches.length !== 1) return;
+      const p = e.touches[0];
+      if (p.clientX < SWIPE_EDGE || p.clientX > window.innerWidth - SWIPE_EDGE) return;
+      if (swipeBlocked(e.target, el)) return;
+      s = { x: p.clientX, y: p.clientY };
+    };
+    const move = (e: TouchEvent) => { if (s && e.touches.length !== 1) s = null; };
+    const end = (e: TouchEvent) => {
+      const a = s; s = null;
+      if (!a || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - a.x;
+      const dy = e.changedTouches[0].clientY - a.y;
+      if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return;
+      if (window.getSelection()?.toString()) return;
+      cur.current(dx < 0 ? 1 : -1);
+    };
+    const cancel = () => { s = null; };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: true });
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', cancel, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', cancel);
+    };
+  }, [ref, enabled]);
 }

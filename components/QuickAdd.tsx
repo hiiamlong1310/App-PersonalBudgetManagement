@@ -7,6 +7,7 @@ import {
 import { CalendarDays, Check, ChevronLeft, ChevronRight, PencilLine, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { hexToRgb, mixBlack, mixWhite } from '@/lib/domain/colorScale';
 import { addDays, diffDays, fmtDate, weekday } from '@/lib/domain/dates';
+import { buildNoteIndex, suggestNotes, type Suggestion } from '@/lib/domain/noteSuggest';
 import type { Category, Flow, Tx } from '@/lib/domain/types';
 import { parseAmount } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -112,9 +113,12 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
   const [taps, setTaps] = useState<number[]>([]);
   const [fly, setFly] = useState<{ id: number; label: string }[]>([]);
   const [err, setErr] = useState('');
+  /** Vừa chọn một gợi ý ghi chú → ẩn danh sách cho đến khi gõ tiếp hoặc đổi danh mục. */
+  const [noteDone, setNoteDone] = useState(false);
   const [saved, setSaved] = useState<{ n: number; text: string } | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const amountBox = useRef<HTMLDivElement>(null);
+  const sugBox = useRef<HTMLDivElement>(null);
   const catBox = useRef<HTMLElement>(null);
   const caret = useRef<number | null>(null);
   const flyId = useRef(0);
@@ -127,7 +131,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
   const empty = <T,>(a: T[]) => (a.length ? [] : a);
   useEffect(() => {
     if (open) {
-      setErr(''); setSaved(null); setTaps(empty); setFly(empty);
+      setErr(''); setSaved(null); setTaps(empty); setFly(empty); setNoteDone(!!editing);
       if (editing) {
         setDate(editing.date); setCat(editing.category); setAmountText(show(editing.amount)); setNote(editing.note);
         setFlow(data.categories.find((c) => c.name === editing.category)?.flow ?? 'out');
@@ -137,7 +141,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
       return;
     }
     const tm = setTimeout(() => {
-      setErr(''); setSaved(null); setTaps(empty); setFly(empty);
+      setErr(''); setSaved(null); setTaps(empty); setFly(empty); setNoteDone(false);
       setDate(today); setCat(''); setAmountText(''); setNote(''); setFlow('out');
     }, 320);
     return () => clearTimeout(tm);
@@ -170,23 +174,28 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
     in: byQuickOrder(data.categories.filter((c) => c.flow === 'in'), rank),
   }), [data.categories, rank]);
   const cats = byFlow[flow];
-  const pick = useCallback((name: string) => { setCat(name); setErr(''); }, []);
+  const pick = useCallback((name: string) => { setCat(name); setErr(''); setNoteDone(false); }, []);
   const current = data.categories.find((c) => c.name === cat);
   const counts = useMemo(() => {
     const m = new Map<number, number>();
     for (const v of taps) m.set(v, (m.get(v) ?? 0) + 1);
     return m;
   }, [taps]);
-  // Ghi chú gần đây: của danh mục đang chọn, hoặc của cả loại chi/thu khi chưa chọn.
-  const suggest = useMemo(() => {
-    const names = new Set(cat ? [cat] : cats.map((c) => c.name));
-    const seen = new Set<string>();
-    for (let i = model.txs.length - 1; i >= 0 && seen.size < (cat ? 6 : 8); i--) {
-      const t = model.txs[i];
-      if (names.has(t.category) && t.note) seen.add(t.note);
-    }
-    return [...seen];
-  }, [cat, cats, model.txs]);
+  // Gợi ý ghi chú từ những gì đã nhập, nhóm theo danh mục: danh mục đang chọn đứng đầu, chữ đang gõ lọc danh sách.
+  const noteIndex = useMemo(() => buildNoteIndex(model.txs), [model.txs]);
+  const allowed = useMemo(() => new Set(cats.map((c) => c.name)), [cats]);
+  const typedNote = note.trim() !== '';
+  const groups = useMemo(
+    () => (noteDone ? [] : suggestNotes(noteIndex, { query: note, category: cat, allowed, ownMax: typedNote ? 5 : 6, otherMax: typedNote ? 6 : 8 })),
+    [noteDone, noteIndex, note, cat, allowed, typedNote],
+  );
+  const colorOf = useMemo(() => new Map(data.categories.map((c) => [c.name, c.color])), [data.categories]);
+  const pickNote = (x: Suggestion) => {
+    setNote(x.note); setNoteDone(true); setErr('');
+    if (x.category !== cat) setCat(x.category); // gợi ý của danh mục khác → chuyển luôn sang danh mục đó
+  };
+  // Đang gõ: cuộn để danh sách gợi ý luôn nằm trong tầm nhìn (nhất là khi bàn phím đang mở).
+  useEffect(() => { if (typedNote && groups.length) reveal(sugBox.current); }, [typedNote, groups]);
 
   const base = () => (Number.isFinite(amount) ? amount : 0);
   const addNote = (n: Note) => {
@@ -219,6 +228,16 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
     if (f === flow) return;
     setFlow(f); setErr('');
     if (current && current.flow !== f) setCat('');
+  };
+  // Lướt ngang trong cửa sổ: Tiền chi → Tiền thu → Lịch chi (và ngược lại). Đang sửa giao dịch thì không lướt, tránh đổi nhầm loại.
+  const swipeStep = (step: 1 | -1) => {
+    if (editing || !onTab) return;
+    const at = onCal ? 2 : flow === 'in' ? 1 : 0;
+    const to = at + step;
+    if (to < 0 || to > 2) return;
+    if (to === 2) { onTab('cal'); return; }
+    if (onCal) onTab('tx');
+    switchFlow(to === 1 ? 'in' : 'out');
   };
 
   const save = (again: boolean) => {
@@ -254,7 +273,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
 
   return (
     <Modal
-      open={open} onClose={onClose} wide="xl" keepMounted fixedHeight={!editing} title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
+      open={open} onClose={onClose} wide="xl" keepMounted fixedHeight={!editing} onSwipe={editing || !onTab ? undefined : swipeStep} title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
       tabs={!editing && onTab ? <SheetTabs tab={tab} onTab={onTab} /> : undefined}
       footer={onCal ? undefined : (
         <div className="flex w-full flex-col gap-2">
@@ -378,31 +397,68 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
           <Row label={<label htmlFor={noteId}>{t('Ghi chú')}</label>}>
             <div className="flex items-center">
               <input
-                id={noteId} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={onEnter}
+                id={noteId} value={note} onChange={(e) => { setNote(e.target.value); setNoteDone(false); }} onKeyDown={onEnter}
                 enterKeyHint="done" placeholder={t('Chưa nhập (tuỳ chọn)')}
                 className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-slate-400"
               />
               {note && (
-                <button type="button" aria-label={t('Xoá ghi chú')} onClick={() => setNote('')} className="fade-in flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-faint transition hover:bg-slate-900/[.06] active:scale-90">
+                <button type="button" aria-label={t('Xoá ghi chú')} onClick={() => { setNote(''); setNoteDone(false); }} className="fade-in flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-faint transition hover:bg-slate-900/[.06] active:scale-90">
                   <X size={16} />
                 </button>
               )}
             </div>
           </Row>
-          {suggest.length > 0 && (
-            <div className="scroll-thin -mt-1 flex gap-1.5 overflow-x-auto px-3 pb-3">
-              {suggest.map((s) => (
-                <button
-                  key={s} type="button" onClick={() => setNote(s)}
-                  className={`h-9 shrink-0 rounded-full px-3 text-[13px] font-medium transition active:scale-95 ${note === s ? 'bg-brand-600/15 text-brand-900' : 'bg-slate-900/[.05] text-ink-2 hover:bg-slate-900/[.08]'}`}
-                >{s}</button>
+          {groups.length > 0 && (typedNote ? (
+            <div ref={sugBox} role="group" aria-label={t('Gợi ý ghi chú')} data-note-suggest="" className="fade-in mx-2 mb-2 -mt-1 overflow-hidden rounded-xl bg-slate-900/[.035] ring-1 ring-inset ring-slate-900/[.05]">
+              {groups.map((g) => (
+                <div key={g.category} data-sug-cat={g.category} className="border-b border-slate-900/[.05] pb-0.5 last:border-b-0">
+                  <div className="flex items-center gap-1.5 px-2.5 pb-0.5 pt-1.5 text-[11.5px] font-semibold text-muted">
+                    <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(g.category) }} aria-hidden="true" />
+                    <span className="truncate">{g.category}</span>
+                    {g.category === cat && <span className="shrink-0 font-normal text-faint">· {t('đang chọn')}</span>}
+                  </div>
+                  {g.items.map((x) => (
+                    <button
+                      key={x.note} type="button" data-sug="" onClick={() => pickNote(x)}
+                      className="flex min-h-10 w-full touch-manipulation items-center gap-2 px-2.5 text-left text-[13.5px] text-ink-2 transition-colors hover:bg-white/70 active:bg-white"
+                    >
+                      <span className="min-w-0 flex-1 truncate"><Marked s={x.note} marks={x.marks} /></span>
+                      {x.count > 1 && <span className="shrink-0 text-[11.5px] font-medium text-faint">×{x.count}</span>}
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
-          )}
+          ) : (
+            <div ref={sugBox} data-note-suggest="" className="scroll-thin -mt-1 flex gap-1.5 overflow-x-auto px-3 pb-3">
+              {groups.flatMap((g) => g.items).map((x) => (
+                <button
+                  key={`${x.category}|${x.note}`} type="button" data-sug="" onClick={() => pickNote(x)}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-900/[.05] px-3 text-[13px] font-medium text-ink-2 transition hover:bg-slate-900/[.08] active:scale-95"
+                >
+                  {!cat && <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(x.category) }} aria-hidden="true" />}
+                  {x.note}
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     </Modal>
   );
+}
+
+/** Chữ `s` với các đoạn khớp (`marks`) được tô đậm. */
+function Marked({ s, marks }: { s: string; marks: [number, number][] }) {
+  const out: ReactNode[] = [];
+  let p = 0;
+  for (const [a, b] of marks) {
+    if (a > p) out.push(s.slice(p, a));
+    out.push(<b key={a} className="font-bold text-ink">{s.slice(a, b)}</b>);
+    p = b;
+  }
+  if (p < s.length) out.push(s.slice(p));
+  return <>{out}</>;
 }
 
 function Row({ label, children }: { label: ReactNode; children: ReactNode }) {

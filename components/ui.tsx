@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
 import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
+import { useSheetSwipe } from '@/components/useTabSwipe';
 import { toneClass, type Tone } from '@/lib/domain/tone';
 import { fmt } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -260,14 +261,17 @@ function usePresence(open: boolean, ms: number) {
  * làm mờ một khối đang trượt buộc máy vẽ lại vùng mờ ở mọi khung hình → giật trên điện thoại.
  * `keepMounted`: dựng sẵn lúc rảnh và giữ lại sau khi đóng (ẩn đi) → mở ra chỉ còn chạy hiệu ứng.
  */
-export function Modal({ open, onClose, title, children, footer, wide, keepMounted, fixedHeight, tabs }: {
+export function Modal({ open, onClose, title, children, footer, wide, keepMounted, fixedHeight, tabs, onSwipe }: {
   open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode;
   /** Hàng thẻ chuyển nội dung, nằm dưới tiêu đề và đứng yên khi phần thân cuộn. */
   tabs?: ReactNode; wide?: boolean | 'xl'; keepMounted?: boolean;
   /** Giữ khung cao cố định (không co giãn theo nội dung); phần thân tự cuộn. */
   fixedHeight?: boolean;
+  /** Lướt ngang trong cửa sổ trên màn hình cảm ứng: sang trái = 1 (mục kế tiếp), sang phải = -1. Thiếu = không bắt lướt. */
+  onSwipe?: (step: 1 | -1) => void;
 }) {
   const { mounted, closing } = usePresence(open, 260);
+  const panel = useRef<HTMLDivElement>(null);
   const warm = useIdleReady(!!keepMounted);
   const id = useId();
   useEffect(() => {
@@ -280,6 +284,7 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
     return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; markModal(-1); };
   }, [open, onClose]);
   const hidden = !mounted;
+  useSheetSwipe(panel, !!onSwipe && !hidden && !closing, (n) => onSwipe?.(n));
   if (hidden && !(keepMounted && warm)) return null;
   return (
     <div
@@ -288,7 +293,7 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
     >
       <div className={`absolute inset-0 bg-slate-900/30 ${hidden ? 'opacity-0' : closing ? 'fade-out' : 'fade-in'}`} onMouseDown={onClose} aria-hidden="true" />
       <div
-        role="dialog" aria-modal="true" aria-labelledby={id}
+        ref={panel} role="dialog" aria-modal="true" aria-labelledby={id}
         className={`sheet-panel relative flex ${fixedHeight ? 'h-[calc(100dvh-12px)] sm:h-[min(720px,calc(100dvh-48px))] short:h-[calc(100dvh-16px)]' : 'max-h-[92dvh]'} w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${hidden ? 'translate-y-full sm:translate-y-0' : closing ? 'sheet-out' : 'sheet-in'}`}
       >
         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-900/15 sm:hidden" aria-hidden="true" />

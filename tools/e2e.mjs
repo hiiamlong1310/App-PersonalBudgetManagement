@@ -923,6 +923,64 @@ const catFit = await calDlg.evaluate((dlg) => {
   return { n: tiles.length, last: Math.round(last), bottom: Math.round(body.bottom), amtW: Math.round(amt.width) };
 });
 ok(catFit.n >= 10 && catFit.last <= catFit.bottom + 1 && catFit.amtW >= 200, `Nhập nhanh (330×660): thấy hết ${catFit.n} ô danh mục không cần cuộn (ô cuối ${catFit.last} ≤ ${catFit.bottom}), ô số tiền rộng ${catFit.amtW}px`);
+// Lướt ngang ngay trong cửa sổ: Tiền chi → Tiền thu → Lịch chi và ngược lại (cảm ứng thật qua CDP)
+const flowOn = async () => (await calDlg.getByRole('button', { name: 'Tiền thu' }).getAttribute('aria-pressed')) === 'true' ? 'in' : 'out';
+const tabOn = async () => (await calDlg.locator('[data-sheet-tab="cal"]').getAttribute('aria-selected')) === 'true' ? 'cal' : 'tx';
+const where = async () => (await tabOn()) === 'cal' ? 'cal' : await flowOn();
+const cdpQ = await ctx.newCDPSession(page);
+await cdpQ.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+const sw = async (x0, y0, x1, y1) => {
+  const pt = (x, y) => ({ x, y, id: 1 });
+  await cdpQ.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(x0, y0)] });
+  for (let i = 1; i <= 8; i++) await cdpQ.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8)] });
+  await cdpQ.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(450);
+};
+const SWL = [270, 330, 90, 334], SWR = [90, 330, 270, 334];
+const routeBefore = new URL(page.url()).pathname;
+const seq = [];
+seq.push(await where());                       // out
+await sw(...SWR); seq.push(await where());     // ở đầu: không đổi → out
+await sw(...SWL); seq.push(await where());     // in
+await sw(...SWL); seq.push(await where());     // cal
+await sw(...SWL); seq.push(await where());     // ở cuối: không đổi → cal
+await sw(...SWR); seq.push(await where());     // in
+await sw(...SWR); seq.push(await where());     // out
+ok(seq.join('>') === 'out>out>in>cal>cal>in>out' && new URL(page.url()).pathname === routeBefore, `Nhập nhanh: lướt trái Tiền chi → Tiền thu → Lịch chi, lướt phải đi ngược lại, hai đầu không đổi (${seq.join(' > ')}), không đổi tab trang`);
+const amtIn = await calDlg.getByLabel('Số tiền', { exact: true }).boundingBox();
+await sw(amtIn.x + amtIn.width - 20, amtIn.y + amtIn.height / 2, amtIn.x + 20, amtIn.y + amtIn.height / 2 + 4);
+const vOnly = [await where()];
+await sw(150, 300, 200, 470); vOnly.push(await where());
+ok(vOnly.join() === 'out,out', 'Nhập nhanh: lướt bắt đầu trên ô nhập hoặc lướt chéo/dọc thì không đổi mục');
+await cdpQ.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+await cdpQ.detach();
+
+// Gợi ý ghi chú theo danh mục
+const noteIn = calDlg.getByLabel('Ghi chú', { exact: true });
+const tileOn = async (name) => (await calDlg.locator('section button[aria-pressed]').filter({ hasText: name }).first().getAttribute('aria-pressed')) === 'true';
+await calDlg.locator('section button[aria-pressed]').filter({ hasText: 'Ăn uống' }).first().click();
+await noteIn.fill('an sang');
+await page.waitForTimeout(300);
+const sug = calDlg.locator('[data-note-suggest]');
+const groupsTxt = await calDlg.locator('[data-sug-cat]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sug-cat')));
+const firstSug = await calDlg.locator('[data-sug-cat="Ăn uống"] [data-sug]').first().innerText();
+ok(await sug.isVisible() && groupsTxt[0] === 'Ăn uống' && groupsTxt.includes('Hẹn hò') && /Ăn Sáng/i.test(firstSug), `Gợi ý ghi chú: gõ “an sang” (không dấu) khi chọn Ăn uống → danh mục đang chọn đứng đầu, danh mục khác ở sau (${groupsTxt.join(', ')}; “${firstSug.slice(0, 28)}”)`);
+await calDlg.locator('[data-sug-cat="Ăn uống"] [data-sug]').first().click();
+await page.waitForTimeout(200);
+ok(/^Ăn Sáng/i.test(await noteIn.inputValue()) && await sug.count() === 0 && await tileOn('Ăn uống'), 'Gợi ý ghi chú: chạm một gợi ý → điền vào ô ghi chú, ẩn danh sách, giữ nguyên danh mục');
+await noteIn.fill('an sang');
+await calDlg.locator('[data-sug-cat="Hẹn hò"] [data-sug]').first().click();
+await page.waitForTimeout(200);
+ok(await tileOn('Hẹn hò') && !(await tileOn('Ăn uống')) && /Lạch Tray/i.test(await noteIn.inputValue()), 'Gợi ý ghi chú: chạm gợi ý của danh mục khác → tự chuyển sang danh mục đó');
+await noteIn.fill('');
+await page.waitForTimeout(200);
+const idle = await calDlg.locator('[data-note-suggest] [data-sug]').count();
+ok(idle > 0 && idle <= 6, `Gợi ý ghi chú: chưa gõ gì → hiện vài ghi chú gần đây của danh mục đang chọn (${idle})`);
+await noteIn.fill('xyzkhongco');
+await page.waitForTimeout(200);
+ok(await calDlg.locator('[data-note-suggest]').count() === 0, 'Gợi ý ghi chú: gõ chữ chưa từng nhập → không hiện gì');
+await noteIn.fill('');
+await page.waitForTimeout(100);
 await page.setViewportSize(vpTx);
 await page.waitForTimeout(300);
 await calDlg.locator('[data-sheet-tab="cal"]').click();
