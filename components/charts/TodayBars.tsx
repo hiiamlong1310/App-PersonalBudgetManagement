@@ -20,6 +20,8 @@ export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) 
       left: any ? Math.round(r.Er - r.I) : Math.round(r.J), idle: any ? r.C === 0 : r.H === 0 && r.I === 0,
     };
   });
+  // Xếp từ nhỏ đến lớn: theo số được chi, bằng nhau thì theo số đã chi
+  data.sort((a, b) => a.allowed - b.allowed || a.spent - b.spent);
   const hasAny = rows.some((r) => r.kind === 'anytime');
   const Tick = (p: { x?: number | string; y?: number | string; index?: number; payload?: { value?: unknown; index?: number } }) => {
     const i = p.payload?.index ?? p.index ?? data.findIndex((d) => d.name === p.payload?.value);
