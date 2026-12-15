@@ -547,8 +547,6 @@ export const EN: Record<string, string> = {
   'Chưa đánh dấu ngày nào đến hết kỳ.': 'No days marked until the end of the period.',
   '{x}/lần': '{x}/time',
   'Thu – Chi kỳ': 'Period income vs. outflow',
-  'Thu nhập = Lương + Tăng ca & thưởng + Thu khác. Chi & trả nợ = chi tiêu (cố định + linh động) + trả nợ. Phần nét đứt trên cột Chi = chênh lệch: xanh khi thu vẫn nhiều hơn chi, đỏ khi không. Tiết kiệm = gửi tiết kiệm − rút tiết kiệm trong kỳ.': 'Income = Salary + Overtime & bonus + Other income. Spending & repayments = spending (fixed + flexible) + debt repayments. The dashed part on the spending column is the gap: green while income is still higher, red otherwise. Savings = savings deposits − withdrawals this period.',
-  'Thu nhập {a}, chi tiêu {b}, trả nợ {c}, chênh lệch {d}, tiết kiệm {e}': 'Income {a}, spending {b}, repayments {c}, gap {d}, savings {e}',
   'Chi & trả nợ': 'Spending & repayments',
   'Chi tiêu {a}, trả nợ {b}': 'Spending {a}, repayments {b}',
   'Chi tiêu': 'Spending',
@@ -577,4 +575,9 @@ export const EN: Record<string, string> = {
   'Tắt': 'Turn off',
   'Chưa kết nối': 'Not connected',
   'Hết quỹ': 'Out of funds',
+  'Còn dư': 'Left over',
+  'Vượt thu nhập': 'Above income',
+  'Chi, trả nợ & tiết kiệm': 'Spending, repayments & savings',
+  'Thu nhập {a}; chi tiêu {b}, trả nợ {c}, tiết kiệm {e}; còn dư {d}': 'Income {a}; spending {b}, repayments {c}, savings {e}; left over {d}',
+  'Cột trái: thu nhập (Lương + Tăng ca & thưởng + Thu khác). Cột phải: chi tiêu + trả nợ + tiết kiệm (gửi − rút tiết kiệm). Khung nét đứt: xanh = thu nhập còn dư; đỏ = đã chi, trả nợ và tiết kiệm nhiều hơn thu nhập (phần này lấy từ số dư đầu kỳ hoặc tiền vay). "Chênh lệch" ở góc = thu − chi & trả nợ: xanh khi thu vẫn nhiều hơn, còn lại đỏ.': 'Left: income (Salary + Overtime & bonus + Other income). Right: spending + repayments + savings (deposits − withdrawals). Dashed box: green = income left over; red = spending, repayments and savings exceed income (the extra came from the opening balance or loans). "Gap" in the corner = income − spending & repayments: green while income is higher, red otherwise.',
 };
