@@ -1,14 +1,14 @@
 'use client';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { CalendarDays, Copy, Target } from 'lucide-react';
-import { CalendarChips, CalendarEditor, calendarPlan } from '@/components/CalendarEditor';
+import { Copy, Target } from 'lucide-react';
+import { calendarPlan } from '@/components/CalendarEditor';
 import { PlanCumulative, PlanStack } from '@/components/charts/YearCharts';
 import { GroupHead, Reveal, RowList } from '@/components/table/RowList';
-import { Btn, Card, Fold, Hint, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { Btn, Card, Hint, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
 import { buildBudget, type BudgetColumn } from '@/lib/domain/budget';
 import { groupRowBg, groupRowText } from '@/lib/domain/colorScale';
-import { addPeriods, periodLabel, periodOf, prevPeriod } from '@/lib/domain/period';
+import { periodLabel, periodOf, prevPeriod } from '@/lib/domain/period';
 import { GOAL_ITEM } from '@/lib/domain/types';
 import { toneClass, toneOf, type Tone } from '@/lib/domain/tone';
 import { fmt, fmtK, fmtPct, parseAmount } from '@/lib/format';
@@ -71,8 +71,6 @@ export default function BudgetPage() {
   const sheet = useMemo(() => buildBudget(model, start), [model, start]);
   const T = sheet.total;
   const curP = periodOf(today);
-  // Lịch (máy tính): chọn kỳ riêng, mặc định kỳ hiện tại
-  const [calP, setCalP] = useState(curP);
   const name = (o: number) => model.name(o);
   const incomeRow = (o: number): Spec => ({ t: 'input', label: name(o), order: o, item: name(o), tone: toneOf(data.categories.find((x) => x.order === o)) });
 
@@ -123,7 +121,6 @@ export default function BudgetPage() {
     if (!c) return undefined;
     return c.n > 0 ? t('{n} lần · {x}/lần', { n: c.n, x: fmtK(c.per) }) : <span className="font-medium text-amber-800">{t('chưa lên lịch')}</span>;
   };
-  const calHint = t('Đánh dấu ngày định chi cho khoản theo lịch · Mục Tiêu Hôm Nay chia ngân sách theo số lần đã đánh dấu.');
   const phoneValue = (s: RowSpec): ReactNode => {
     if (s.t === 'input') {
       return <NumCell label={rowLabel(s)} value={s.order === null ? model.goal(p) : model.budget(p, s.order)} onCommit={(n) => setBudget(p, s.item, n ?? 0)} tone={s.tone} />;
@@ -175,12 +172,6 @@ export default function BudgetPage() {
                   title={rowLabel} sub={phoneSub} value={phoneValue} details={phoneDetails}
                 />
               </section>
-              {sec.head.color === COLORS.flex && (
-                <Fold anchor="lich" className="my-3" title={t('Lịch chi & nhắc việc')} icon={CalendarDays} hint={calHint}>
-                  <CalendarChips period={p} className="mb-3" />
-                  <CalendarEditor period={p} />
-                </Fold>
-              )}
             </Fragment>
           ))}
         </Swap>
@@ -258,16 +249,6 @@ export default function BudgetPage() {
             </table>
           </div>
         </Card>
-        )}
-
-        {!phone && (
-          <Fold anchor="lich" className="mb-4" title={t('Lịch chi & nhắc việc')} icon={CalendarDays} hint={calHint}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <CalendarChips period={calP} />
-              <PeriodNav label={t(periodLabel(calP))} onPrev={() => setCalP(addPeriods(calP, -1))} onNext={() => setCalP(addPeriods(calP, 1))} onToday={calP !== curP ? () => setCalP(curP) : undefined} />
-            </div>
-            <Swap k={calP}><CalendarEditor period={calP} /></Swap>
-          </Fold>
         )}
 
         <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,440px)_1fr]">

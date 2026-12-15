@@ -591,4 +591,5 @@ export const EN: Record<string, string> = {
   'Gửi': 'Deposit',
   'Rút': 'Withdraw',
   'Mở Nhật ký': 'Open Journal',
+  'Lịch chi': 'Spend plan',
 };

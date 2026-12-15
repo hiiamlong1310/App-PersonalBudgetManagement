@@ -62,7 +62,7 @@ function EventInput({ day, className = '' }: { day: CalendarDay; className?: str
 }
 
 /** Lịch chi & nhắc việc của một kỳ: đánh dấu ngày định chi cho khoản theo lịch + ghi sự kiện. */
-export function CalendarEditor({ period }: { period: PeriodKey }) {
+export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey; inSheet?: boolean }) {
   const { model, today, setCalendar } = useApp();
   const desktop = !usePhone();
   const kinds = calendarKinds(model);
@@ -89,13 +89,13 @@ export function CalendarEditor({ period }: { period: PeriodKey }) {
       })),
       { key: 'e', header: t('Sự kiện & nhắc việc'), render: (d) => <EventInput day={d} className="w-72 lg:w-96" /> },
     ];
-    return <DataTable cols={cols} rows={days} rowKey={(d) => d.date} maxHeight="70vh" rowClass={rowClass} />;
+    return <DataTable cols={cols} rows={days} rowKey={(d) => d.date} maxHeight={inSheet ? '52vh' : '70vh'} rowClass={rowClass} />;
   }
 
   const grid = { gridTemplateColumns: `52px ${'46px '.repeat(kinds.length)}minmax(0,1fr)` };
   return (
     <div className="overflow-clip rounded-[18px] bg-white/50 ring-1 ring-slate-900/[.05]">
-      <div className="sticky top-[var(--app-top)] z-[2] grid items-center border-b border-slate-900/[.07] bg-[var(--th-bg)] px-2 py-2 text-[11.5px] font-semibold text-muted" style={grid}>
+      <div className={`sticky ${inSheet ? 'top-0' : 'top-[var(--app-top)]'} z-[2] grid items-center border-b border-slate-900/[.07] bg-[var(--th-bg)] px-2 py-2 text-[11.5px] font-semibold text-muted`} style={grid}>
         <span className="pl-1">{t('Ngày')}</span>
         {kinds.map(({ k, order }) => (
           <span key={k} className="flex flex-col items-center gap-0.5 text-center leading-tight"><i className="h-2 w-2 rounded-full" style={{ background: color(order) }} />{shortCat(model.name(order))}</span>
@@ -106,7 +106,7 @@ export function CalendarEditor({ period }: { period: PeriodKey }) {
         const rc = rowClass(d);
         return (
           <div
-            key={d.date} style={grid}
+            key={d.date} style={grid} data-cal-today={d.date === today ? '' : undefined}
             className={`grid items-center border-b border-slate-900/[.05] px-2 py-1.5 last:border-b-0 ${rc === 'is-today' ? 'bg-[var(--row-today)] shadow-[inset_3px_0_0_#f59e0b]' : rc === 'is-weekend' ? 'bg-[var(--row-weekend)]/80' : ''}`}
           >
             <span className="pl-1 leading-tight">

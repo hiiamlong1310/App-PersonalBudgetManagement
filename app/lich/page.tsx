@@ -1,10 +1,12 @@
 'use client';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuick } from '@/components/Shell';
 
-/** Lịch chi đã gộp vào trang Ngân sách: giữ đường dẫn cũ để không bị lỗi khi mở lại. */
+/** Lịch chi giờ là cửa sổ mở từ nút nổi: đường dẫn cũ về Hôm nay và mở cửa sổ lịch. */
 export default function CalendarMoved() {
   const router = useRouter();
-  useEffect(() => { router.replace('/ngan-sach/#lich'); }, [router]);
+  const { openCalendar } = useQuick();
+  useEffect(() => { router.replace('/'); openCalendar(); }, [router, openCalendar]);
   return null;
 }

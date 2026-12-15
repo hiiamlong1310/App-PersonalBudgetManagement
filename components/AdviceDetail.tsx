@@ -14,6 +14,7 @@ import { fmtK } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { adviceText } from './AdviceList';
+import { useQuick } from './Shell';
 
 const pct = (x: number) => Math.round(x * 100);
 
@@ -23,6 +24,7 @@ const pct = (x: number) => Math.round(x * 100);
  */
 export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: Advice | null; report: TodayReport; onClose: () => void; onLeave: () => void }) {
   const { model } = useApp();
+  const { openCalendar } = useQuick();
   const [range, setRange] = useState<Range>('7');
   // Giữ nội dung trong lúc khung đang trượt xuống
   const [last, setLast] = useState<Advice | null>(advice);
@@ -104,9 +106,9 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
           </Link>
         )}
         {(a.kind === 'unscheduled' || a.kind === 'off-plan') && (
-          <Link href="/ngan-sach/#lich" onClick={onLeave} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
+          <button type="button" onClick={() => { onLeave(); openCalendar(); }} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
             <CalendarDays size={16} aria-hidden="true" />{t('Mở lịch')}
-          </Link>
+          </button>
         )}
       </div>
     </Modal>

@@ -245,10 +245,13 @@ await page.waitForSelector('h1');
 await page.waitForTimeout(600);
 const todayChart = await bottomOf(page.locator('main section:has(h2:has-text("Theo danh mục"))'));
 ok(await page.getByText('Còn được chi hôm nay').first().isVisible() && todayChart <= FOLD, `Hôm nay: còn được chi + biểu đồ nằm trong màn hình đầu (đáy ${todayChart}px)`);
-const todayFolds = page.locator('main h2 > button[aria-expanded="false"]');
-ok(await todayFolds.count() >= 3, `Hôm nay: các phần phụ thu gọn (${await todayFolds.count()})`);
+const todayFolds = page.locator('main h2 > button[aria-expanded="false"]').filter({ hasText: /\S/ });
+ok(await todayFolds.count() === 1, `Hôm nay: còn 1 phần phụ thu gọn (Chi tiết từng danh mục) (${await todayFolds.count()})`);
 await todayFolds.first().click();
-ok(await page.locator('main h2 > button[aria-expanded="true"]').count() === 1, 'Hôm nay: chạm để mở phần thu gọn');
+ok(await page.locator('main h2 > button[aria-expanded="true"]').filter({ hasText: /\S/ }).count() === 1, 'Hôm nay: chạm để mở phần thu gọn');
+const todayTxt = await page.locator('main').innerText();
+ok(!todayTxt.includes('Tiết kiệm & quỹ') && !todayTxt.includes('Khoản theo lịch'), 'Hôm nay: đã bỏ “Tiết kiệm & quỹ” và “Khoản theo lịch”');
+ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Hôm nay: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
 
 await page.goto(`${BASE}/nhat-ky/?today=2026-12-14`);
 await page.waitForSelector('h1');
@@ -338,7 +341,7 @@ ok(barBox && fabBox && fabBox.x >= barBox.x + barBox.width + 4 && fabBox.width >
   `Nút ＋ tách hẳn ra bên phải thanh dưới, vẫn to (thanh tới ${barBox && Math.round(barBox.x + barBox.width)}px, nút ${fabBox && Math.round(fabBox.x)}–${fabBox && Math.round(fabBox.x + fabBox.width)}px)`);
 ok(barBox && fabBox && barBox.y - fabBox.y >= 16, `Nút ＋ nhô cao hơn thanh dưới (đỉnh nút cao hơn đỉnh thanh ${barBox && fabBox && Math.round(barBox.y - fabBox.y)}px)`);
 const labelGap = await dockNav.evaluate((nav) => {
-  const rs = [...nav.querySelectorAll(':scope > div > a, :scope > div > button')].map((el) => {
+  const rs = [...nav.querySelectorAll(':scope > div:first-child > a, :scope > div:first-child > button')].map((el) => {
     const txt = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
     const r = document.createRange(); r.selectNodeContents(txt); return r.getBoundingClientRect();
   });
@@ -350,7 +353,7 @@ const moreTxt = await page.locator('[role=dialog]:visible').innerText();
 ok(!/Lưu trữ|Lịch|Nhật ký|Thông báo/.test(moreTxt), 'Mục Thêm: không còn Lưu trữ Kỳ 10, Lịch, Nhật ký; Thông báo nằm ở thanh dưới');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
-ok(await page.locator('ul[aria-label="Cảnh báo chi tiêu"]').count() === 0 && !(await page.locator('main').innerText()).includes('Nhắc việc 14 ngày tới'), 'Hôm nay: không còn cảnh báo và nhắc việc (đã chuyển sang Thông báo)');
+ok(await page.locator('ul[aria-label="Cảnh báo chi tiêu"]').count() === 0, 'Hôm nay: không có cảnh báo (nằm ở tab Thông báo)');
 await page.getByRole('link', { name: 'Nhật ký giao dịch' }).click();
 await page.waitForSelector('h1:has-text("Nhật ký")');
 ok(true, 'Hôm nay: nút kính lúp mở Nhật ký');
@@ -415,26 +418,38 @@ const nAll = await catCard.locator('.recharts-xAxis .recharts-cartesian-axis-tic
 ok(nAll === 6 && nCan <= nAll, `Theo danh mục: "Có thể chi" ${nCan} mục → "Tất cả" ${nAll} mục`);
 await catCard.getByRole('radio', { name: 'Có thể chi' }).click();
 
-// Ngân sách có Lịch: đường dẫn cũ /lich/ mở thẳng phần Lịch; đánh dấu ngày → số lần · mức mỗi lần cập nhật
+// Lịch chi & nhắc việc: nút nổi dưới nút ＋ (ngoài thanh tab) mở cửa sổ lịch, tự cuộn tới hôm nay; đánh dấu ngày → lưu
 await page.goto(`${BASE}/lich/?today=2026-12-14`);
-await page.waitForSelector('h1:has-text("Kế hoạch ngân sách")');
-await page.waitForTimeout(600);
-const calFold = page.getByRole('button', { name: 'Lịch chi & nhắc việc' });
-ok(await calFold.getAttribute('aria-expanded') === 'true', 'Lịch cũ (/lich/) → trang Ngân sách, phần Lịch tự mở');
-await page.goto(`${BASE}/ngan-sach/?today=2026-12-14`);
-await page.waitForSelector('h1:has-text("Kế hoạch ngân sách")');
-ok(await calFold.getAttribute('aria-expanded') === 'false', 'Ngân sách: phần Lịch thu gọn sẵn');
-await calFold.click();
+await page.waitForSelector('h1:has-text("Hôm nay")');
+const calDlg = page.getByRole('dialog', { name: 'Lịch chi & nhắc việc' });
+await calDlg.waitFor();
+ok(page.url().includes('/App-PersonalBudgetManagement/') && !page.url().includes('/lich'), 'Lịch cũ (/lich/) → Hôm nay và mở cửa sổ lịch');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+const calBtn = page.locator('button[data-open-calendar]:visible');
+const calBox = await calBtn.boundingBox();
+const fabB = await page.locator('button[data-quick-fab]').boundingBox();
+const barB = await page.locator('nav[aria-label="Điều hướng chính"] > div').first().boundingBox();
+ok(calBox && fabB && barB && calBox.y >= fabB.y + fabB.height + 4 && calBox.x >= barB.x + barB.width + 4 && calBox.width >= 56 && calBox.x + calBox.width <= 390, `Nút Lịch chi nằm dưới nút ＋, ngoài thanh tab, to (${calBox && Math.round(calBox.width)}px, cách nút ＋ ${calBox && fabB && Math.round(calBox.y - fabB.y - fabB.height)}px)`);
+await calBtn.click();
+await calDlg.waitFor();
+await page.waitForTimeout(700);
+const todayRow = calDlg.locator('[data-cal-today]');
+const trBox = await todayRow.boundingBox();
+const dlgBox = await calDlg.boundingBox();
+ok(trBox && dlgBox && trBox.y > dlgBox.y && trBox.y + trBox.height < dlgBox.y + dlgBox.height, `Cửa sổ lịch tự cuộn tới hôm nay (hàng hôm nay y=${trBox && Math.round(trBox.y)}, cửa sổ ${dlgBox && Math.round(dlgBox.y)}–${dlgBox && Math.round(dlgBox.y + dlgBox.height)})`);
 const friendBox = page.getByLabel('Bạn bè & hiếu hỉ 20/12', { exact: true });
 await friendBox.click();
 await page.waitForTimeout(500);
-ok(await friendBox.isChecked(), 'Ngân sách → Lịch: chạm ô Bạn bè 20/12 → đã đánh dấu');
+ok(await friendBox.isChecked(), 'Lịch: chạm ô Bạn bè 20/12 → đã đánh dấu');
 await waitPending(0);
-ok(/^2026-12-20,[01],[01],1,/m.test(await fileText('calendar.csv')), 'Ngân sách → Lịch: đánh dấu Bạn bè 20/12 → lưu calendar.csv');
-ok(await page.locator('main').getByText(/^1 lần · .+\/lần$/).count() > 0, 'Ngân sách: khoản theo lịch hiện số lần · mức mỗi lần');
+ok(/^2026-12-20,[01],[01],1,/m.test(await fileText('calendar.csv')), 'Lịch: đánh dấu Bạn bè 20/12 → lưu calendar.csv');
+ok(await calDlg.getByText(/^1 lần · .+\/lần$/).count() > 0, 'Lịch: khoản theo lịch hiện số lần · mức mỗi lần');
 await friendBox.click();
 await page.waitForTimeout(500);
 await waitPending(0);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
 await page.goto(`${BASE}/luu-tru/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
 ok(true, 'Lưu trữ Kỳ 10 đã bỏ: đường dẫn cũ về Hôm nay');

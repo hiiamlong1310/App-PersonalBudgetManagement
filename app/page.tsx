@@ -1,9 +1,10 @@
 'use client';
 import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Coins, Flame, PiggyBank, Search, Sparkles, Target } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Search, Target } from 'lucide-react';
 import { TodayBars } from '@/components/charts/TodayBars';
-import { Card, Fold, Money, PageTitle, Pill, Seg, Stat } from '@/components/ui';
+import { UpcomingEvents, UpcomingPlan } from '@/components/UpcomingCards';
+import { Card, Fold, Money, PageTitle, Pill, Seg } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
@@ -25,6 +26,8 @@ export default function TodayPage() {
   const phone = usePhone();
   const D = picked || today;
   const d = useMemo(() => buildToday(model, D), [model, D]);
+  // Lịch sắp tới / nhắc việc luôn tính từ hôm nay thật, kể cả khi đang xem một ngày khác
+  const dNow = useMemo(() => (D === today ? d : buildToday(model, today)), [model, D, today, d]);
   const [show, setShow] = useState<'can' | 'all'>('can');
   // Chuyển ngày: nút ‹ › hoặc vuốt ngang trên thẻ chính
   const go = (n: number) => { const x = addDays(D, n); setPicked(x === today ? '' : x); };
@@ -128,6 +131,11 @@ export default function TodayPage() {
         </Card>
       </div>
 
+      <div className="mb-3 grid gap-3 lg:grid-cols-2 lg:items-start">
+        <UpcomingPlan d={dNow} today={today} />
+        <UpcomingEvents today={today} />
+      </div>
+
       <div className="space-y-3">
         <Fold title={t('Chi tiết từng danh mục')} icon={Target} summary={<Money v={d.total.J} />} hint={t('Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}>
           {phone ? (
@@ -159,43 +167,6 @@ export default function TodayPage() {
                 <td className="num"><Money v={d.total.J} /></td><td /><td />
               </tr>
             } />
-          )}
-        </Fold>
-
-        <Fold
-          title={t('Tiết kiệm & quỹ')} icon={PiggyBank} summary={<Money v={d.projectedSaving} tone="signed" />}
-          hint={t('Số bên phải = tiết kiệm dự kiến cuối kỳ: tiết kiệm kế hoạch trừ phần đã chi vượt kế hoạch, nếu từ nay chi đúng mức.')}
-        >
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Stat icon={PiggyBank} money="in" label={t('Tiết kiệm kế hoạch kỳ')} value={<Money v={d.planSaving} tone="signed" />} />
-            <Stat icon={Flame} label={t('Đã chi vượt kế hoạch')} value={<Money v={d.overPlan} tone="out" />} money="out" tone={d.overPlan > 0 ? 'warn' : undefined} />
-            <Stat icon={Target} money="in" label={t('Tiết kiệm dự kiến cuối kỳ')} value={<Money v={d.projectedSaving} tone="signed" />} />
-            <Stat icon={Sparkles} label={t('Quỹ Dịp đặc biệt còn')} value={<Money v={d.specialFund} />} tone={d.specialFund < 0 ? 'bad' : undefined} />
-            <Stat icon={Coins} className="col-span-2 lg:col-span-1" label={t('Tổng còn lại đầu ngày')} value={<Money v={d.total.Er} />} sub={t('ngân sách {x}', { x: fmt(d.total.C) })} />
-          </div>
-        </Fold>
-
-        <Fold title={t('Khoản theo lịch')} icon={CalendarClock}>
-          {phone ? (
-            <RowList
-              flat rows={d.schedule} rowKey={(r) => r.name}
-              title={(r) => r.name}
-              sub={(r) => t('Đã qua {a}/{b} lần · còn {c} lần', { a: r.passed, b: r.total, c: r.left })}
-              value={(r) => fmt(r.current)} valueSub={() => t('mỗi lần (hiện tại)')}
-              details={(r) => [[t('Ngân sách / lần'), fmt(r.perTime)], [t('Số lần trong kỳ'), r.total]]}
-            />
-          ) : (
-            <DataTable
-              rows={d.schedule} rowKey={(r) => r.name}
-              cols={[
-                { key: 'n', header: t('Khoản'), sticky: true, render: (r) => <b>{r.name}</b> },
-                { key: 't', header: t('Số lần trong kỳ'), num: true, render: (r) => r.total },
-                { key: 'p', header: t('Đã qua'), num: true, render: (r) => r.passed },
-                { key: 'l', header: t('Còn lại'), num: true, render: (r) => r.left },
-                { key: 'b', header: t('Ngân sách / lần'), num: true, render: (r) => fmt(r.perTime) },
-                { key: 'c', header: t('Mức / lần hiện tại'), num: true, render: (r) => fmt(r.current) },
-              ]}
-            />
           )}
         </Fold>
       </div>

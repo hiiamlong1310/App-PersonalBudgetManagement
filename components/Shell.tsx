@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Bell, BookOpen, ChartPie, ChevronLeft, LayoutGrid, Plus, Settings, Sun, TrendingUp, Wallet,
+  Bell, BookOpen, CalendarDays, ChartPie, ChevronLeft, LayoutGrid, Plus, Settings, Sun, TrendingUp, Wallet,
 } from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
 import { noticeCount } from '@/lib/domain/notice';
@@ -12,12 +12,13 @@ import { buildToday } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { MoneyFxProvider } from './MoneyFx';
+import { CalendarSheet } from './CalendarSheet';
 import { QuickAdd } from './QuickAdd';
 import { SyncBadge } from './SyncBadge';
 import { Modal, type IconType } from './ui';
 
-interface QuickCtx { open: (t?: Tx) => void }
-const QC = createContext<QuickCtx>({ open: () => {} });
+interface QuickCtx { open: (t?: Tx) => void; openCalendar: () => void }
+const QC = createContext<QuickCtx>({ open: () => {}, openCalendar: () => {} });
 export const useQuick = () => useContext(QC);
 
 /** `label`, `group` là câu tiếng Việt, dịch lúc vẽ bằng t(). `tint` = ô biểu tượng pastel. */
@@ -59,10 +60,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const { today, model } = useApp();
   const [quick, setQuick] = useState<{ open: boolean; tx: Tx | null }>({ open: false, tx: null });
   const [more, setMore] = useState(false);
+  const [cal, setCal] = useState(false);
+  const openCalendar = useCallback(() => setCal(true), []);
+  const closeCal = useCallback(() => setCal(false), []);
   const open = useCallback((tx?: Tx) => setQuick({ open: true, tx: tx ?? null }), []);
   const closeQuick = useCallback(() => setQuick((q) => ({ ...q, open: false })), []);
   const closeMore = useCallback(() => setMore(false), []);
-  const ctx = useMemo(() => ({ open }), [open]);
+  const ctx = useMemo(() => ({ open, openCalendar }), [open, openCalendar]);
   const is = (h: string) => onPath(path, h);
   const sub = SUB.find((n) => is(n.href));
   // Trang con (Nhật ký) mở từ đâu thì "Quay lại" về đó (Hôm nay hoặc Thông báo); mở thẳng thì về trang cha
@@ -122,6 +126,9 @@ export function Shell({ children }: { children: ReactNode }) {
               <button onClick={() => open()} title={t('Nhập giao dịch')} className="group flex h-11 w-full items-center justify-center gap-2 rounded-2xl short:gap-0 bg-gradient-to-br from-brand-200 to-brand2-200 font-semibold text-brand-900 shadow-[0_10px_24px_-12px_var(--glow),inset_0_1px_0_rgba(255,255,255,.65)] ring-1 ring-inset ring-brand-500/25 transition duration-200 hover:brightness-[1.04] active:scale-[.98]">
                 <Plus size={18} strokeWidth={2.6} className="transition-transform duration-300 group-hover:rotate-90" /><span className="short:sr-only">{t('Nhập giao dịch')}</span>
               </button>
+              <button onClick={openCalendar} title={t('Lịch chi & nhắc việc')} data-open-calendar="" className="group mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-200 font-semibold text-amber-950 shadow-[0_10px_24px_-14px_rgba(217,119,6,.7),inset_0_1px_0_rgba(255,255,255,.65)] ring-1 ring-inset ring-amber-500/30 transition duration-200 hover:brightness-[1.04] active:scale-[.98] short:mt-1.5 short:gap-0">
+                <CalendarDays size={18} strokeWidth={2.4} /><span className="short:sr-only">{t('Lịch chi & nhắc việc')}</span>
+              </button>
             </div>
             <nav ref={navRef} aria-label={t('Trang')} className="scroll-thin relative mt-3 flex-1 overflow-y-auto px-3 pb-2 short:mt-2 short:px-2">
               {ind && (
@@ -173,7 +180,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <SyncBadge />
           </header>
 
-          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-7 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
+          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+150px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-7 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
             <div key={path} className="page">{children}</div>
           </main>
 
@@ -194,12 +201,21 @@ export function Shell({ children }: { children: ReactNode }) {
                 <LayoutGrid size={22} strokeWidth={dockIdx === 4 ? 2.4 : 2} className={`transition-transform duration-300 ${dockIdx === 4 ? 'scale-110' : ''}`} />{t('Thêm')}
               </button>
             </div>
-            <button
-              onClick={() => open()} aria-label={t('Nhập giao dịch')} data-quick-fab=""
-              className="mb-7 flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 via-brand-300 to-brand2-300 text-brand-900 shadow-[0_14px_28px_-8px_var(--glow),0_4px_10px_-4px_rgba(15,23,42,.25),inset_0_1px_0_rgba(255,255,255,.6)] ring-4 ring-white/85 transition duration-200 active:scale-90"
-            >
-              <Plus size={28} strokeWidth={2.6} />
-            </button>
+            <div className="flex shrink-0 flex-col items-center gap-3" data-fab-col="">
+              <button
+                onClick={() => open()} aria-label={t('Nhập giao dịch')} data-quick-fab=""
+                className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 via-brand-300 to-brand2-300 text-brand-900 shadow-[0_14px_28px_-8px_var(--glow),0_4px_10px_-4px_rgba(15,23,42,.25),inset_0_1px_0_rgba(255,255,255,.6)] ring-4 ring-white/85 transition duration-200 active:scale-90"
+              >
+                <Plus size={28} strokeWidth={2.6} />
+              </button>
+              <button
+                onClick={openCalendar} aria-label={t('Lịch chi & nhắc việc')} data-open-calendar=""
+                className="flex h-[60px] w-[60px] flex-col items-center justify-center gap-0.5 rounded-[22px] bg-gradient-to-br from-amber-200 via-amber-300 to-orange-300 text-amber-950 shadow-[0_14px_28px_-8px_rgba(217,119,6,.55),0_4px_10px_-4px_rgba(15,23,42,.25),inset_0_1px_0_rgba(255,255,255,.6)] ring-4 ring-white/85 transition duration-200 active:scale-90"
+              >
+                <CalendarDays size={22} strokeWidth={2.4} aria-hidden="true" />
+                <span className="text-[10.5px] font-bold leading-none">{t('Lịch chi')}</span>
+              </button>
+            </div>
           </nav>
 
           <Modal open={more} onClose={closeMore} title={t('Thêm')}>
@@ -222,6 +238,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </Modal>
 
+          <CalendarSheet open={cal} onClose={closeCal} />
           <QuickAdd open={quick.open} editing={quick.tx} onClose={closeQuick} />
         </div>
       </MoneyFxProvider>
