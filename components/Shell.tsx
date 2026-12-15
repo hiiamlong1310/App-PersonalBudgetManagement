@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bell, ChartPie, ChevronLeft, Palette, Plus, Settings, Sun, Wallet } from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
@@ -19,6 +19,7 @@ import { QuickAdd } from './QuickAdd';
 import { RouteVeil } from './RouteVeil';
 import { SyncBadge } from './SyncBadge';
 import type { IconType } from './ui';
+import { useTabSwipe } from './useTabSwipe';
 
 /** `open` = cửa sổ Nhập nhanh ở thẻ Nhập giao dịch; `openCalendar` = cùng cửa sổ ở thẻ Lịch chi. */
 interface QuickCtx { open: (t?: Tx) => void; openCalendar: () => void; openNotice: () => void }
@@ -43,6 +44,8 @@ const DOCK_NAV = NAV;
 const GROUPS = [...new Set(NAV.map((n) => n.group))];
 /** Đường dẫn `path` có thuộc mục `h` không ('/' chỉ khớp đúng trang chủ). */
 const onPath = (path: string, h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
+/** Vị trí tab (theo thứ tự NAV: Hôm nay → Báo cáo → Ngân sách → Cài đặt) của đường dẫn; -1 nếu là trang con. */
+const navIdx = (path: string) => NAV.findIndex((n) => onPath(path, n.href));
 
 function Logo({ size = 36 }: { size?: number }) {
   return (
@@ -83,11 +86,14 @@ export function Shell({ children }: { children: ReactNode }) {
     if (!SUB.some((n) => onPath(path, n.href))) setFrom(NAV.find((n) => onPath(path, n.href))?.href ?? null);
   }, [path]);
   const back = sub ? (from ?? sub.parent) : null;
-  // Chuyển tab: giữ màn hình chờ ít nhất 1 giây rồi mới hiện trang (mở app lần đầu thì không chờ)
+  // Chuyển tab: giữ màn hình chờ (kèm một câu trích dẫn) theo thời gian đã chọn rồi mới hiện trang (mở app lần đầu thì không chờ)
   const [veil, setVeil] = useState(0);
+  const [veilDir, setVeilDir] = useState<-1 | 0 | 1>(0);
   const lastPath = useRef(path);
   useLayoutEffect(() => {
     if (lastPath.current === path) return;
+    const from = navIdx(lastPath.current), to = navIdx(path);
+    setVeilDir(from < 0 || to < 0 || from === to ? 0 : to > from ? 1 : -1);
     lastPath.current = path;
     const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? getVeilSec() * 1000;
     if (ms <= 0) { setVeil(0); return; }
@@ -99,6 +105,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const lit = (h: string) => is(h) || back === h;
   const current = sub ?? NAV.find((n) => is(n.href));
   const dockIdx = DOCK_NAV.findIndex((n) => lit(n.href));
+  // Lướt ngang đổi tab (chỉ ở 4 tab chính, không ở trang con, không khi đang mở cửa sổ nào)
+  const router = useRouter();
+  const tabIdx = sub ? -1 : navIdx(path);
+  useTabSwipe({
+    enabled: tabIdx >= 0 && !quick.open && !noticeOpen && !lookOpen && !why,
+    prev: tabIdx > 0 ? NAV[tabIdx - 1].href : undefined,
+    next: tabIdx >= 0 && tabIdx < NAV.length - 1 ? NAV[tabIdx + 1].href : undefined,
+    go: router.push,
+  });
   const bellOn = noticeOpen;
   // Số trên chuông: cảnh báo + sự kiện hôm nay CHƯA ĐỌC
   const todayReport = useMemo(() => buildToday(model, today), [model, today]);
@@ -260,7 +275,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </header>
 
           <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+92px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-1 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
-            {veil > 0 ? <RouteVeil key={path} ms={veil} /> : <div key={path} className="page">{children}</div>}
+            {veil > 0 ? <RouteVeil key={path} ms={veil} dir={veilDir} /> : <div key={path} className="page">{children}</div>}
           </main>
 
           {/* ── Thanh dưới nổi (điện thoại): chỉ biểu tượng, thuôn; nút Nhập nhanh nằm giữa ── */}

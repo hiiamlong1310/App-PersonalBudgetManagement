@@ -332,7 +332,12 @@ p, dd, li, label { text-wrap: pretty; }
 .sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent); animation: shimmer 1.2s ease-in-out infinite; }
 @keyframes veil-bar { from { transform: scaleX(0.04); } to { transform: scaleX(1); } }
 .veil-bar { transform-origin: left center; animation: veil-bar 1s cubic-bezier(.22,.7,.3,1) both; }
-@media (prefers-reduced-motion: reduce) { .sk::after { animation: none; } .veil-bar { animation: none; transform: none; } }
+/* Thẻ câu trích dẫn trượt vào từ phía của tab mới (tab bên phải: từ phải sang; tab bên trái: từ trái sang). Căn giữa bằng thuộc tính `translate` của Tailwind nên không bị đè. */
+@keyframes veil-in-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes veil-in-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.veil-in-r { animation: veil-in-r .38s var(--ease-out-quint) both; }
+.veil-in-l { animation: veil-in-l .38s var(--ease-out-quint) both; }
+@media (prefers-reduced-motion: reduce) { .sk::after { animation: none; } .veil-bar { animation: none; transform: none; } .veil-in-r, .veil-in-l { animation: none; } }
 
 /* Trang mới: các khối hiện dần lần lượt */
 .page > * { animation: rise .6s var(--ease-out-quint) both; }

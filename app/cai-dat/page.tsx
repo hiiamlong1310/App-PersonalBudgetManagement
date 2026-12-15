@@ -46,7 +46,7 @@ export default function SettingsPage() {
         <ChevronRight size={20} className="shrink-0 text-faint" aria-hidden="true" />
       </Link>
 
-      <Card title={t('Màn hình chờ khi chuyển tab')} icon={Timer} className="mb-4" hint={t('Thời gian hiện màn hình chờ mỗi lần đổi tab. Mặc định 2 giây. Lưu riêng trên thiết bị này.')}>
+      <Card title={t('Màn hình chờ khi chuyển tab')} icon={Timer} className="mb-4" hint={t('Thời gian hiện màn hình chờ mỗi lần đổi tab, kèm một câu trích dẫn về tiền bạc. Mặc định 2 giây; muốn đọc kỹ hơn thì chọn lâu hơn. Lưu riêng trên thiết bị này.')}>
         <div role="radiogroup" aria-label={t('Màn hình chờ khi chuyển tab')} data-veil-setting="" className="grid grid-cols-5 gap-2">
           {Array.from({ length: VEIL_MAX - VEIL_MIN + 1 }, (_, i) => VEIL_MIN + i).map((n) => {
             const on = veilSec === n;

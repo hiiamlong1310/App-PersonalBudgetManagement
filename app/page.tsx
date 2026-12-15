@@ -87,7 +87,7 @@ export default function TodayPage() {
       <div className="mb-3 grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col gap-3 lg:h-full">
           {/* Thẻ chính: còn được chi hôm nay */}
-          <section onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`touch-pan-y relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 lg:flex lg:flex-1 lg:flex-col lg:justify-between ${hero.box}`}>
+          <section data-no-swipe="" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} className={`touch-pan-y relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br p-5 ring-1 ring-inset transition-shadow duration-500 sm:p-6 lg:flex lg:flex-1 lg:flex-col lg:justify-between ${hero.box}`}>
             <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-white/50 blur-2xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -bottom-24 -left-10 -z-10 h-56 w-56 rounded-full bg-white/35 blur-2xl" aria-hidden="true" />
             <div className="flex items-start justify-between gap-2">

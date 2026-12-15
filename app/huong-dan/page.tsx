@@ -90,6 +90,7 @@ export default function GuidePage() {
               <>{t('Cho người khác mượn tiền ghi vào')} <b>Gửi tiết kiệm</b>{t('; nhận lại ghi vào')} <b>Rút tiết kiệm</b>.</>,
               <>{t('Khoản "Theo lịch": đánh dấu ngày định chi ở')} <b>{t('Lịch')}</b> {t('trong trang')} <b>{t('Ngân sách')}</b> {t('— trang')} <b>{t('Hôm nay')}</b> {t('sẽ chia ngân sách theo lịch.')}</>,
               <>{t('Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô')} <b>{t('Chốt kỳ')}</b> {t('ở trang Ngân sách.')}</>,
+              <>{t('Đổi tab nhanh: lướt ngang trên màn hình sang trái hoặc phải (Hôm nay → Báo cáo → Ngân sách → Cài đặt). Ở trang Hôm nay, lướt trên thẻ “Còn được chi hôm nay” là đổi ngày.')}</>,
             ].map((x, i) => (
               <li key={i} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 to-brand2-200 font-display text-[12px] font-bold text-brand-900 ring-1 ring-inset ring-brand-500/25">{i + 1}</span>

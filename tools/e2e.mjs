@@ -626,8 +626,9 @@ const tVeil = Date.now();
 await dockNav.locator('a[aria-label="Báo cáo"]').click();
 await page.waitForSelector('[data-route-veil]', { timeout: 500 });
 ok(await page.locator('h1:has-text("Báo cáo"), main h2').count() === 0, 'Chuyển tab: có màn hình chờ, trang mới chưa hiện');
-const quoteTxt = await page.locator('[data-veil-quote]').innerText();
-ok(quoteTxt.includes('Trước khi tiêu xài, hãy suy nghĩ trong vòng 5 giây để xem việc ấy có xứng đáng không?') && Number(await page.locator('[data-veil-count]').innerText()) === 2, 'Màn hình chờ: có câu nhắc “suy nghĩ 5 giây” và đếm ngược từ 2 (mặc định)');
+const quoteTxt = (await page.locator('[data-veil-text]').innerText()).trim();
+const quoteId = await page.locator('[data-veil-quote]').getAttribute('data-quote-id');
+ok(quoteTxt.length > 5 && /^\d+$/.test(quoteId ?? '') && Number(await page.locator('[data-veil-count]').innerText()) === 2, `Màn hình chờ: hiện một câu trích dẫn về tiền bạc và đếm ngược từ 2 (mặc định) — “${quoteTxt.slice(0, 40)}…”`);
 await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 7000 });
 const vMs = Date.now() - tVeil;
 await page.waitForSelector('main h2');
@@ -649,6 +650,100 @@ await page.waitForSelector('[data-veil-setting]', { timeout: 5000 });
 await page.locator('[data-veil-setting] [role=radio]').nth(1).click();
 ok(await page.evaluate(() => window.__noReload === 1), 'Chuyển tab không tải lại cả trang (không hiện “Đang tải…” của màn hình khoá)');
 await page.evaluate(() => { window.__veilMs = 0; });
+await dockNav.locator('a[aria-label="Hôm nay"]').click();
+await page.waitForSelector('h1:has-text("Hôm nay")');
+
+// Lướt ngang đổi tab bằng cảm ứng thật (CDP): Hôm nay → Báo cáo → Ngân sách → Cài đặt
+const cdp = await ctx.newCDPSession(page);
+await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+const swipe = async (x0, y0, x1, y1) => {
+  const pt = (x, y) => ({ x, y, id: 1 });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(x0, y0)] });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8)] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+const route = () => new URL(page.url()).pathname.replace('/App-PersonalBudgetManagement', '') || '/';
+const swipeGo = async (a, to) => { await swipe(...a); const t0 = Date.now(); while (Date.now() - t0 < 3000 && route() !== to) await page.waitForTimeout(100); return route(); };
+const swipeStay = async (a) => { const before = route(); await swipe(...a); await page.waitForTimeout(700); return route() === before; };
+const SL = [260, 28, 100, 32], SR = [100, 28, 260, 32]; // lướt trên thanh tiêu đề: sang trái / sang phải
+ok(await swipeStay(SR), 'Lướt đổi tab: ở tab đầu (Hôm nay) lướt sang phải không làm gì');
+ok(await swipeGo(SL, '/bao-cao/') === '/bao-cao/', 'Lướt sang trái: Hôm nay → Báo cáo');
+await page.waitForSelector('h1:has-text("Báo cáo")');
+ok(await swipeGo([300, 420, 100, 430], '/ngan-sach/') === '/ngan-sach/', 'Lướt sang trái ngay trên nội dung trang: Báo cáo → Ngân sách');
+await page.waitForSelector('h1:has-text("Ngân sách")');
+ok(await swipeGo(SL, '/cai-dat/') === '/cai-dat/', 'Lướt sang trái: Ngân sách → Cài đặt');
+ok(await swipeStay(SL), 'Lướt đổi tab: ở tab cuối (Cài đặt) lướt sang trái không làm gì');
+ok(await swipeGo(SR, '/ngan-sach/') === '/ngan-sach/', 'Lướt sang phải: Cài đặt → Ngân sách');
+ok(await swipeGo(SR, '/bao-cao/') === '/bao-cao/', 'Lướt sang phải: Ngân sách → Báo cáo');
+ok(await swipeGo(SR, '/') === '/', 'Lướt sang phải: Báo cáo → Hôm nay');
+ok(await swipeStay([200, 300, 150, 600]), 'Lướt gần như dọc (cuộn trang) không đổi tab');
+ok(await swipeStay([260, 28, 220, 30]), 'Lướt quá ngắn (40px) không đổi tab');
+// (Mép trái là cử chỉ “quay lại” của chính trình duyệt nên thử mép phải: trình duyệt không có trang để “tiến”, chỉ còn mã của app có thể đổi tab)
+ok(await swipeStay([384, 300, 190, 305]), 'Lướt bắt đầu sát mép màn hình (vùng dành cho cử chỉ của Android) không đổi tab');
+// Thẻ chính ở Hôm nay tự xử lý lướt (đổi ngày), không đổi tab
+const hero = await page.locator('main section[data-no-swipe]').boundingBox();
+await swipe(hero.x + hero.width - 30, hero.y + hero.height - 22, hero.x + 30, hero.y + hero.height - 18);
+await page.waitForTimeout(700);
+ok(route() === '/' && (await page.locator('[data-back-today]').count()) === 1, 'Lướt trên thẻ “Còn được chi hôm nay”: đổi ngày (hiện nút Về hôm nay), không đổi tab');
+await page.locator('[data-back-today]').click();
+// Cửa sổ đang mở, ô nhập, vùng cuộn ngang: để yên cho chúng
+await page.locator('nav button[aria-label="Nhập nhanh"]').click();
+await page.locator('[role=dialog]').waitFor();
+ok(await swipeStay([300, 500, 100, 505]), 'Đang mở cửa sổ Nhập nhanh: lướt không đổi tab');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(500);
+await page.evaluate(() => {
+  const s = document.createElement('div');
+  s.id = '__swScroll'; s.style.cssText = 'position:fixed;left:0;right:0;top:300px;height:60px;overflow-x:auto;background:#ddd;z-index:60';
+  s.innerHTML = '<div style="width:900px;height:40px">cuộn ngang</div>';
+  const i = document.createElement('input');
+  i.id = '__swInput'; i.style.cssText = 'position:fixed;left:10px;top:400px;width:370px;height:40px;z-index:60';
+  document.body.append(s, i);
+});
+ok(await swipeStay([300, 330, 100, 335]), 'Lướt trên vùng cuộn ngang được (bảng, dải chọn): cuộn vùng đó, không đổi tab');
+ok(await swipeStay([300, 420, 100, 425]), 'Lướt bắt đầu trên ô nhập liệu: không đổi tab');
+await page.evaluate(() => { document.getElementById('__swScroll')?.remove(); document.getElementById('__swInput')?.remove(); });
+// Màn hình chờ hiện đúng chiều và mỗi lần một câu khác nhau
+await page.evaluate(() => { window.__veilMs = 1000; });
+const veilIds = [], dirs = [], centers = [];
+let veilOk = true;
+for (const [a, to] of [[SL, '/bao-cao/'], [SL, '/ngan-sach/'], [SL, '/cai-dat/'], [SR, '/ngan-sach/'], [SR, '/bao-cao/'], [SR, '/']]) {
+  await swipe(...a);
+  await page.waitForSelector('[data-route-veil]', { timeout: 2500 });
+  const fig = page.locator('[data-veil-quote]');
+  veilIds.push(await fig.getAttribute('data-quote-id', { timeout: 300 }));
+  dirs.push(await fig.getAttribute('data-dir', { timeout: 300 }));
+  if (!(await page.locator('[data-veil-text]').innerText({ timeout: 300 })).trim()) veilOk = false;
+  await page.waitForTimeout(550); // hiệu ứng trượt vào đã xong
+  const fb = await fig.boundingBox();
+  centers.push(fb ? Math.round(fb.x + fb.width / 2) : -1);
+  await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 4000 });
+  if (route() !== to) veilOk = false;
+}
+ok(veilOk && dirs.join() === '1,1,1,-1,-1,-1', `Màn hình chờ khi lướt: thẻ câu trượt vào đúng phía (${dirs.join(' ')}) và về đúng tab`);
+ok(centers.every((c) => Math.abs(c - 195) <= 2), `Màn hình chờ: sau khi trượt vào, thẻ câu nằm đúng giữa màn hình (${centers.join(', ')} / 195)`);
+ok(new Set(veilIds).size === veilIds.length, `Màn hình chờ: mỗi lần đổi tab một câu khác nhau (${veilIds.join(', ')})`);
+// Tiếng Anh: câu và nguồn đều là tiếng Anh
+await lookBtn.click();
+await lookPanel.waitFor();
+await lookPanel.getByRole('radio', { name: /English/ }).click();
+await page.waitForSelector('h1:has-text("Today")');
+await page.keyboard.press('Escape');
+await swipe(...SL);
+await page.waitForSelector('[data-route-veil]', { timeout: 2500 });
+const enTxt = await page.locator('[data-veil-text]').innerText({ timeout: 300 });
+const enBy = (await page.locator('[data-veil-by]').count()) ? await page.locator('[data-veil-by]').innerText() : '';
+const VIL = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
+ok(enTxt.trim().length > 5 && !VIL.test(enTxt) && !VIL.test(enBy), `Tiếng Anh: câu trích dẫn hiện bằng tiếng Anh — “${enTxt.slice(0, 40)}…” ${enBy}`);
+await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 4000 });
+await page.evaluate(() => { window.__veilMs = 0; });
+await lookBtn.click();
+await lookPanel.waitFor();
+await lookPanel.getByRole('radio', { name: /Tiếng Việt/ }).click();
+await page.waitForSelector('h1:has-text("Báo cáo")');
+await page.keyboard.press('Escape');
+await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+await cdp.detach();
 await dockNav.locator('a[aria-label="Hôm nay"]').click();
 await page.waitForSelector('h1:has-text("Hôm nay")');
 // Máy tính: thanh bên không còn Tổng hợp năm / Hướng dẫn; một nút Nhập nhanh duy nhất
