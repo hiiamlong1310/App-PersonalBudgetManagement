@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { ChevronUp, OctagonAlert, TriangleAlert } from 'lucide-react';
-import type { Advice } from '@/lib/domain/advice';
+import { adviceKey, type Advice } from '@/lib/domain/advice';
+import { ReadBtn } from '@/components/ReadBtn';
 import { fmtK } from '@/lib/format';
 import { t } from '@/lib/i18n';
 
@@ -26,14 +27,18 @@ export function adviceText(a: Advice): string {
   }
 }
 
-export const adviceKey = (a: Advice) => `${a.kind}-${a.order ?? a.name ?? ''}`;
+export { adviceKey };
 
 /**
  * Cảnh báo chi tiêu: chỉ hiện khi có vấn đề; mặc định 1 dòng (nặng nhất).
  * Nút bên phải dòng đầu: "+n" để xổ hết, bấm lại (˄) để thu gọn.
  * Chạm vào một cảnh báo → `onOpen` (xem vì sao).
  */
-export function AdviceList({ items, max = 1, onOpen }: { items: Advice[]; max?: number; onOpen?: (a: Advice) => void }) {
+export function AdviceList({ items, max = 1, onOpen, isRead, onToggleRead }: {
+  items: Advice[]; max?: number; onOpen?: (a: Advice) => void;
+  /** Đã đọc: dòng mờ đi + nút đánh dấu. */
+  isRead?: (a: Advice) => boolean; onToggleRead?: (a: Advice) => void;
+}) {
   const [all, setAll] = useState(false);
   if (items.length === 0) return null;
   const more = items.length > max;
@@ -44,10 +49,11 @@ export function AdviceList({ items, max = 1, onOpen }: { items: Advice[]; max?: 
       {shown.map((a, i) => {
         const bad = a.tone === 'bad';
         const Icon = bad ? OctagonAlert : TriangleAlert;
+        const read = isRead?.(a) ?? false;
         return (
           <li
-            key={adviceKey(a)}
-            className={`flex items-center rounded-2xl ring-inset transition-shadow duration-200 ${bad ? 'bg-red-50/90 text-red-900 ring-red-200/80' : 'bg-amber-50/90 text-amber-950 ring-amber-200/80'} ring-1`}
+            key={adviceKey(a)} data-read={read} data-advice=""
+            className={`flex items-center rounded-2xl ring-inset transition-[box-shadow,opacity] duration-200 ${read ? 'opacity-60' : ''} ${bad ? 'bg-red-50/90 text-red-900 ring-red-200/80' : 'bg-amber-50/90 text-amber-950 ring-amber-200/80'} ring-1`}
           >
             <button
               type="button" onClick={() => onOpen?.(a)} title={t('Chạm để xem vì sao')}
@@ -59,6 +65,7 @@ export function AdviceList({ items, max = 1, onOpen }: { items: Advice[]; max?: 
                 {adviceText(a)}
               </span>
             </button>
+            {onToggleRead && <ReadBtn read={read} onToggle={() => onToggleRead(a)} className="mr-1.5" />}
             {i === 0 && more && (
               <button
                 type="button" onClick={() => setAll((v) => !v)} aria-expanded={all}

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BellOff, BellRing, Send } from 'lucide-react';
-import { Btn, Card } from '@/components/ui';
+import { Card, IconAction } from '@/components/ui';
 import { newId } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import {
@@ -148,10 +148,10 @@ export function PushSettings({ className = '' }: { className?: string }) {
       </div>
       {(st === 'off' || st === 'on') && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {st === 'off' && <Btn kind="primary" onClick={enable} disabled={busy}><BellRing size={17} aria-hidden="true" />{t('Bật thông báo')}</Btn>}
+          {st === 'off' && <IconAction label={t('Bật thông báo')} kind="primary" onClick={enable} disabled={busy} data-push-enable=""><BellRing size={19} aria-hidden="true" /></IconAction>}
           {st === 'on' && <>
-            <Btn onClick={test} disabled={busy}><Send size={16} aria-hidden="true" />{t('Gửi thử')}</Btn>
-            <Btn kind="ghost" onClick={disable} disabled={busy}><BellOff size={16} aria-hidden="true" />{t('Tắt')}</Btn>
+            <IconAction label={t('Gửi thử')} onClick={test} disabled={busy}><Send size={18} aria-hidden="true" /></IconAction>
+            <IconAction label={t('Tắt thông báo')} kind="ghost" onClick={disable} disabled={busy}><BellOff size={18} aria-hidden="true" /></IconAction>
           </>}
         </div>
       )}

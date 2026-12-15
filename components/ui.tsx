@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
+import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { toneClass, type Tone } from '@/lib/domain/tone';
 import { fmt } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -188,6 +188,23 @@ export function Btn({ kind = 'subtle', small, className = '', ...p }: BtnProps) 
   return <button type="button" className={`${base} ${size} ${k} ${className}`} {...p} />;
 }
 
+export type ActionKind = 'primary' | 'danger' | 'subtle' | 'tint' | 'ghost';
+/** Lớp CSS của nút tròn chỉ có biểu tượng (dùng cho cả <button> lẫn <Link>). Luôn kèm aria-label + title. */
+export const actionCls = (kind: ActionKind = 'subtle', extra = '') => {
+  const k = {
+    primary: 'bg-gradient-to-br from-brand-200 to-brand2-200 text-brand-900 ring-brand-500/25 shadow-[0_10px_22px_-12px_var(--glow),inset_0_1px_0_rgba(255,255,255,.65)] hover:brightness-[1.04]',
+    danger: 'bg-gradient-to-br from-red-100 to-rose-200 text-red-800 ring-red-400/30 hover:brightness-[1.03]',
+    tint: 'bg-brand-600/10 text-brand-800 ring-brand-600/15 hover:bg-brand-600/15',
+    subtle: 'bg-white/80 text-ink-2 ring-slate-900/10 shadow-[0_1px_2px_rgba(15,23,42,.06)] hover:bg-white',
+    ghost: 'bg-transparent text-ink-2 ring-transparent hover:bg-slate-900/[.05]',
+  }[kind];
+  return `inline-flex h-11 w-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-full ring-1 ring-inset transition-[transform,background-color,filter] duration-200 active:scale-90 disabled:pointer-events-none disabled:opacity-45 ${k} ${extra}`;
+};
+/** Nút chỉ có biểu tượng: chữ chú thích nằm ở aria-label (đọc cho người dùng trình đọc màn hình) và tooltip khi rê chuột. */
+export function IconAction({ label, kind = 'subtle', className = '', children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; kind?: ActionKind }) {
+  return <button type="button" aria-label={label} title={label} className={actionCls(kind, className)} {...p}>{children}</button>;
+}
+
 export function IconBtn({ className = '', children, ...p }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-2 transition duration-200 hover:bg-white active:scale-90 ${className}`} {...p}>
@@ -349,9 +366,7 @@ export function PeriodNav({ label, onPrev, onNext, onToday, sub }: { label: stri
       </div>
       <IconBtn onClick={onNext} aria-label={t('Kỳ sau')}><ChevronRight size={19} /></IconBtn>
       {onToday && (
-        <button type="button" onClick={onToday} className="ml-0.5 h-10 shrink-0 whitespace-nowrap rounded-full bg-brand-600/10 px-3 text-[13px] font-semibold text-brand-800 transition hover:bg-brand-600/15 active:scale-95">
-          {t('Kỳ này')}
-        </button>
+        <IconAction label={t('Kỳ này')} kind="tint" onClick={onToday} data-period-today="" className="ml-0.5 h-10! w-10!"><CalendarCheck size={19} aria-hidden="true" /></IconAction>
       )}
     </div>
   );

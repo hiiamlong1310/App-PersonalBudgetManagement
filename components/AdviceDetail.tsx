@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { CalendarDays, OctagonAlert, ReceiptText, TriangleAlert } from 'lucide-react';
 import { DailyChart, type Range } from '@/components/charts/DailyChart';
-import { Money, Modal } from '@/components/ui';
+import { actionCls, IconAction, Money, Modal } from '@/components/ui';
 import type { Advice } from '@/lib/domain/advice';
 import { FLEX_ORDERS, ROLE } from '@/lib/domain/categories';
 import { dailySeries } from '@/lib/domain/daily';
@@ -112,8 +112,8 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
             {t('Các khoản chi')} <span className="font-normal text-muted">· {t('{n} khoản', { n: list.length })} · {fmtDM(view.from)} – {fmtDM(d.date)}</span>
           </h3>
           {name && (
-            <Link href={`/nhat-ky/?c=${encodeURIComponent(name)}`} onClick={onLeave} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-brand-800 transition hover:bg-slate-900/[.05] active:scale-[.97]">
-              <ReceiptText size={15} aria-hidden="true" />{t('Mở Nhật ký')}
+            <Link href={`/nhat-ky/?c=${encodeURIComponent(name)}`} onClick={onLeave} aria-label={t('Mở Nhật ký')} title={t('Mở Nhật ký')} className={actionCls('tint', 'h-10! w-10!')}>
+              <ReceiptText size={18} aria-hidden="true" />
             </Link>
           )}
         </div>
@@ -140,9 +140,7 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
         )}
         {(a.kind === 'unscheduled' || a.kind === 'off-plan') && (
           <div className="mt-3">
-            <button type="button" onClick={() => { onLeave(); openCalendar(); }} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
-              <CalendarDays size={16} aria-hidden="true" />{t('Mở lịch')}
-            </button>
+            <IconAction label={t('Mở lịch')} onClick={() => { onLeave(); openCalendar(); }}><CalendarDays size={19} aria-hidden="true" /></IconAction>
           </div>
         )}
       </section>

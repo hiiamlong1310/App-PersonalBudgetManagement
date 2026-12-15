@@ -71,10 +71,10 @@ export function Timeline({ d, today }: { d: TodayReport; today: ISODate }) {
       className="mb-3" title={t('Time-Line')} icon={CalendarRange}
       right={(
         <button
-          type="button" onClick={toToday} data-tl-today=""
-          className="inline-flex h-10 touch-manipulation items-center gap-1.5 rounded-full bg-white px-3.5 text-[13.5px] font-semibold text-brand-800 ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.97]"
+          type="button" onClick={toToday} data-tl-today="" aria-label={t('Về hôm nay')} title={t('Về hôm nay')}
+          className="inline-flex h-11 w-11 touch-manipulation items-center justify-center rounded-full bg-white text-brand-800 ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-90"
         >
-          <LocateFixed size={15} aria-hidden="true" />{t('Về hôm nay')}
+          <LocateFixed size={18} aria-hidden="true" />
         </button>
       )}
       hint={t('Chạm một ngày để xem chi tiết. Cuộn ngang để xem các ngày khác trong kỳ ({a} – {b}). Chấm xanh = có lịch chi, chấm cam = có nhắc việc.', { a: fmtDM(d.start), b: fmtDM(d.end) })}

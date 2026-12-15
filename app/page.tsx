@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
-import { CalendarDays, ChevronLeft, ChevronRight, Search, Target } from 'lucide-react';
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Search, Target } from 'lucide-react';
 import { TodayBars } from '@/components/charts/TodayBars';
 import { UsageBar } from '@/components/charts/UsageBar';
 import { Timeline } from '@/components/Timeline';
@@ -95,8 +95,8 @@ export default function TodayPage() {
                 <div className={`text-[13.5px] font-semibold ${hero.label}`}>{t('Còn được chi hôm nay')}</div>
                 <div className={`text-[12.5px] font-medium ${hero.soft}`}>{t('{wd}, {date} · còn {n} ngày', { wd: t(WEEKDAY_LABEL[weekday(D)]), date: fmtDM(D), n: d.R })}</div>
                 {picked && picked !== today && (
-                  <button type="button" onClick={() => setPicked('')} className={`mt-2 h-9 rounded-xl bg-white/55 px-3 text-[13px] font-semibold ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
-                    {t('Về hôm nay')}
+                  <button type="button" onClick={() => setPicked('')} aria-label={t('Về hôm nay')} title={t('Về hôm nay')} data-back-today="" className={`mt-2 flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}>
+                    <CalendarCheck size={18} aria-hidden="true" />
                   </button>
                 )}
               </div>

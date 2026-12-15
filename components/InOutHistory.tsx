@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ReceiptText } from 'lucide-react';
-import { Modal } from '@/components/ui';
+import { actionCls, Modal } from '@/components/ui';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
 import { toneClass, type Tone } from '@/lib/domain/tone';
 import { WEEKDAY_LABEL, fmtDM, weekday, type ISODate } from '@/lib/domain/dates';
@@ -111,8 +111,8 @@ export function InOutHistory({ open, onClose, model, from, to, today }: {
       )}
 
       <div className="mt-4 flex flex-wrap gap-2 pb-1">
-        <Link href="/nhat-ky/" onClick={onClose} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-ink ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.98]">
-          <ReceiptText size={16} aria-hidden="true" />{t('Mở Nhật ký')}
+        <Link href="/nhat-ky/" onClick={onClose} aria-label={t('Mở Nhật ký')} title={t('Mở Nhật ký')} className={actionCls()}>
+          <ReceiptText size={19} aria-hidden="true" />
         </Link>
       </div>
     </Modal>

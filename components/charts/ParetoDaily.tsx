@@ -5,6 +5,7 @@ import { FIXED_ORDERS, FLEX_ORDERS } from '@/lib/domain/categories';
 import type { DailyPoint } from '@/lib/domain/daily';
 import type { Model } from '@/lib/domain/model';
 import type { DayRow } from '@/lib/domain/report';
+import { IconAction } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { DailyChart, type Range } from './DailyChart';
 
@@ -65,12 +66,7 @@ export function ParetoDaily({ days, model, period, range, onRange, sel, onSel, o
     </label>
   );
   const tableBtn: ReactNode = (
-    <button
-      type="button" onClick={onTable} data-daily-table-btn=""
-      className="inline-flex h-11 touch-manipulation items-center gap-1.5 rounded-full bg-brand-600/10 px-3.5 text-[13.5px] font-semibold text-brand-800 ring-1 ring-inset ring-brand-600/15 transition hover:bg-brand-600/15 active:scale-95"
-    >
-      <Table2 size={16} aria-hidden="true" />{t('Số liệu theo ngày')}
-    </button>
+    <IconAction label={t('Số liệu theo ngày')} kind="tint" onClick={onTable} data-daily-table-btn=""><Table2 size={19} aria-hidden="true" /></IconAction>
   );
 
   return (

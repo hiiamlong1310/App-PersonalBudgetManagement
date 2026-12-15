@@ -1,7 +1,7 @@
 'use client';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleCheck, Plus, ReceiptText, Search, TriangleAlert, X } from 'lucide-react';
-import { Btn, Collapse, Empty, inputCls, KV, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { Collapse, IconAction, Empty, inputCls, KV, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { useMoneyFx } from '@/components/MoneyFx';
 import { useQuick } from '@/components/Shell';
 import { DataTable, type Col } from '@/components/table/DataTable';
@@ -146,7 +146,7 @@ export default function JournalPage() {
             ))}
           </select>
         </div>
-        <div className="hidden desk:block"><Btn kind="primary" onClick={() => quick.open()}><Plus size={17} strokeWidth={2.5} />{t('Nhập')}</Btn></div>
+        <div className="hidden desk:block"><IconAction label={t('Nhập')} kind="primary" onClick={() => quick.open()}><Plus size={20} strokeWidth={2.5} aria-hidden="true" /></IconAction></div>
       </div>
 
       {/* Tóm tắt 1 dòng: tiền vào / ra + đối soát; chạm để mở */}

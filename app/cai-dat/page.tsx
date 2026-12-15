@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, Check, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Languages, Lock, LogOut, Palette, RefreshCw, Timer, RotateCw, SlidersHorizontal } from 'lucide-react';
-import { Btn, Card, KV, PageTitle } from '@/components/ui';
+import { Card, IconAction, KV, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
@@ -137,10 +137,10 @@ export default function SettingsPage() {
             </dl>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
-            {!demo && <Btn onClick={() => void lock()}><Lock size={16} />{t('Khoá ngay')}</Btn>}
-            <Btn kind="danger" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
-              <LogOut size={16} />{t('Đăng xuất / xoá token')}
-            </Btn>
+            {!demo && <IconAction label={t('Khoá ngay')} onClick={() => void lock()}><Lock size={19} aria-hidden="true" /></IconAction>}
+            <IconAction label={t('Đăng xuất / xoá token')} kind="danger" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
+              <LogOut size={19} aria-hidden="true" />
+            </IconAction>
           </div>
         </Card>
 
@@ -152,8 +152,8 @@ export default function SettingsPage() {
           </dl>
           {sync.error && <p role="alert" className="fade-in mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700 ring-1 ring-red-200">{t(sync.error)}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Btn onClick={() => void refresh()}><RotateCw size={16} />{t('Làm mới từ GitHub')}</Btn>
-            <Btn onClick={() => void flushNow()} disabled={!sync.pending}><CloudUpload size={16} />{t('Đẩy ngay')}</Btn>
+            <IconAction label={t('Làm mới từ GitHub')} onClick={() => void refresh()}><RotateCw size={19} aria-hidden="true" /></IconAction>
+            <IconAction label={t('Đẩy ngay')} onClick={() => void flushNow()} disabled={!sync.pending}><CloudUpload size={19} aria-hidden="true" /></IconAction>
           </div>
         </Card>
 
@@ -183,7 +183,7 @@ export default function SettingsPage() {
           title={t('Xuất dữ liệu / backup')} icon={Database}
           hint={t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config ? config.repo : 'finance-data' })}
         >
-          <Btn kind="primary" onClick={zip}><Download size={17} />{t('Tải toàn bộ (.zip)')}</Btn>
+          <IconAction label={t('Tải toàn bộ (.zip)')} kind="primary" onClick={zip}><Download size={19} aria-hidden="true" /></IconAction>
           {msg && <p className="fade-in mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
         </Card>
       </div>
@@ -194,7 +194,7 @@ export default function SettingsPage() {
             flat interactiveValue rows={names} rowKey={(n) => n}
             title={(n) => <code className="break-all text-[13px] font-medium text-ink-2">{n}</code>}
             sub={(n) => `${fmt(new TextEncoder().encode(files[n]).length)} B`}
-            value={(n) => <Btn small onClick={() => one(n)} aria-label={`${t('Tải')} ${n}`}><Download size={14} />{t('Tải')}</Btn>}
+            value={(n) => <IconAction label={`${t('Tải')} ${n}`} onClick={() => one(n)}><Download size={18} aria-hidden="true" /></IconAction>}
           />
         ) : (
         <DataTable
@@ -202,7 +202,7 @@ export default function SettingsPage() {
           cols={[
             { key: 'n', header: t('File'), sticky: true, render: (n) => <code className="text-[13px] text-ink-2">{n}</code> },
             { key: 's', header: t('Kích thước'), num: true, render: (n) => <span className="text-muted">{fmt(new TextEncoder().encode(files[n]).length)} B</span> },
-            { key: 'd', header: '', render: (n) => <Btn small onClick={() => one(n)}><Download size={14} />{t('Tải')}</Btn> },
+            { key: 'd', header: '', render: (n) => <IconAction label={`${t('Tải')} ${n}`} onClick={() => one(n)}><Download size={18} aria-hidden="true" /></IconAction> },
           ]}
         />
         )}

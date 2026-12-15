@@ -6,7 +6,7 @@ import { ParetoDaily, type DailySel, type Range } from '@/components/charts/Pare
 import { Waterfall } from '@/components/charts/Waterfall';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
-import { Card, Modal, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { Card, IconAction, Modal, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
 import { COLORS, SPEND_ORDERS } from '@/lib/domain/categories';
 import { mixWhite, scaleBg } from '@/lib/domain/colorScale';
 import { fmtDM, WEEKDAY_LABEL } from '@/lib/domain/dates';
@@ -93,12 +93,7 @@ export default function ReportPage() {
 
   const navSub = `${fmtDM(r.start)} – ${fmtDM(r.end)}${r.state === 'future' ? ` · ${t('chưa bắt đầu')}` : ''}`;
   const tableBtn = (label: string, onClick: () => void, attr: string): ReactNode => (
-    <button
-      type="button" onClick={onClick} {...{ [attr]: '' }}
-      className="inline-flex h-11 touch-manipulation items-center gap-1.5 rounded-full bg-brand-600/10 px-3.5 text-[13.5px] font-semibold text-brand-800 ring-1 ring-inset ring-brand-600/15 transition hover:bg-brand-600/15 active:scale-95"
-    >
-      <Table2 size={16} aria-hidden="true" />{label}
-    </button>
+    <IconAction label={label} kind="tint" onClick={onClick} {...{ [attr]: '' }}><Table2 size={19} aria-hidden="true" /></IconAction>
   );
 
   return (

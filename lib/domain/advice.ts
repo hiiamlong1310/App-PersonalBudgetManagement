@@ -35,6 +35,9 @@ export interface Advice {
   saving?: number;
 }
 
+/** Khoá nhận diện một cảnh báo (cùng loại + cùng danh mục). */
+export const adviceKey = (a: Advice) => `${a.kind}-${a.order ?? a.name ?? ''}`;
+
 /** Đã chi (trước hôm nay) nhiều hơn nhịp đều từ 10% ngân sách kỳ trở lên thì nhắc. */
 export const FAST_GAP = 0.1;
 

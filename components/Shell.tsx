@@ -4,21 +4,24 @@ import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bell, ChartPie, ChevronLeft, Plus, Settings, Sun, Wallet } from 'lucide-react';
 import type { Tx } from '@/lib/domain/types';
-import { noticeCount } from '@/lib/domain/notice';
+import type { Advice } from '@/lib/domain/advice';
+import { adviceReadKey } from '@/lib/domain/notice';
 import { periodLabel, periodOf } from '@/lib/domain/period';
 import { buildToday } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
-import { getVeilSec } from '@/lib/prefs';
+import { getVeilSec, markRead } from '@/lib/prefs';
 import { useApp } from '@/lib/storage/store';
+import { AdviceDetail } from './AdviceDetail';
 import { MoneyFxProvider } from './MoneyFx';
+import { NoticePanel, useUnread } from './NoticePanel';
 import { QuickAdd } from './QuickAdd';
 import { RouteVeil } from './RouteVeil';
 import { SyncBadge } from './SyncBadge';
 import type { IconType } from './ui';
 
 /** `open` = cửa sổ Nhập nhanh ở thẻ Nhập giao dịch; `openCalendar` = cùng cửa sổ ở thẻ Lịch chi. */
-interface QuickCtx { open: (t?: Tx) => void; openCalendar: () => void }
-const QC = createContext<QuickCtx>({ open: () => {}, openCalendar: () => {} });
+interface QuickCtx { open: (t?: Tx) => void; openCalendar: () => void; openNotice: () => void }
+const QC = createContext<QuickCtx>({ open: () => {}, openCalendar: () => {}, openNotice: () => {} });
 export const useQuick = () => useContext(QC);
 
 /** `label`, `group` là câu tiếng Việt, dịch lúc vẽ bằng t(). `tint` = ô biểu tượng pastel. */
@@ -26,7 +29,6 @@ interface NavDef { href: string; label: string; icon: IconType; group: string; t
 const NAV: NavDef[] = [
   { href: '/', label: 'Hôm nay', icon: Sun, group: 'Hằng ngày', tint: 'from-amber-100 to-orange-200 text-orange-800' },
   { href: '/bao-cao/', label: 'Báo cáo', icon: ChartPie, group: 'Hằng ngày', tint: 'from-sky-100 to-blue-200 text-blue-800' },
-  { href: '/thong-bao/', label: 'Thông báo', icon: Bell, group: 'Hằng ngày', tint: 'from-rose-100 to-pink-200 text-rose-800' },
   { href: '/ngan-sach/', label: 'Ngân sách', icon: Wallet, group: 'Kế hoạch', tint: 'from-violet-100 to-indigo-200 text-indigo-800' },
   { href: '/cai-dat/', label: 'Cài đặt', icon: Settings, group: 'Khác', tint: 'from-slate-100 to-slate-200 text-slate-700' },
 ];
@@ -35,9 +37,8 @@ const SUB: { href: string; label: string; parent: string }[] = [
   { href: '/nhat-ky/', label: 'Nhật ký', parent: '/' },
   { href: '/huong-dan/', label: 'Hướng dẫn', parent: '/cai-dat/' },
 ];
-const NOTICE = '/thong-bao/';
-/** Thanh dưới: Thông báo đã chuyển lên nút chuông ở góc trên bên phải; nút Nhập nhanh nằm giữa. */
-const DOCK_NAV = NAV.filter((n) => n.href !== NOTICE);
+/** Thông báo là cửa sổ nổi bật/tắt bằng nút chuông (không phải tab). Đường dẫn cũ /thong-bao/ (từ thông báo đẩy) chuyển về Hôm nay và mở cửa sổ này. */
+const DOCK_NAV = NAV;
 const GROUPS = [...new Set(NAV.map((n) => n.group))];
 /** Đường dẫn `path` có thuộc mục `h` không ('/' chỉ khớp đúng trang chủ). */
 const onPath = (path: string, h: string) => (h === '/' ? path === '/' : path.startsWith(h.replace(/\/$/, '')));
@@ -62,7 +63,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const open = useCallback((tx?: Tx) => setQuick({ open: true, tx: tx ?? null, tab: 'tx' }), []);
   const closeQuick = useCallback(() => setQuick((q) => ({ ...q, open: false })), []);
   const setTab = useCallback((tab: 'tx' | 'cal') => setQuick((q) => ({ ...q, tab })), []);
-  const ctx = useMemo(() => ({ open, openCalendar }), [open, openCalendar]);
+  // Cửa sổ Thông báo (nút chuông) + cửa sổ chi tiết cảnh báo (nằm ngoài khung kính để `fixed` không bị nhốt)
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [why, setWhy] = useState<Advice | null>(null);
+  const openNotice = useCallback(() => setNoticeOpen(true), []);
+  const closeNotice = useCallback(() => setNoticeOpen(false), []);
+  const ctx = useMemo(() => ({ open, openCalendar, openNotice }), [open, openCalendar, openNotice]);
   const is = (h: string) => onPath(path, h);
   const sub = SUB.find((n) => is(n.href));
   // Trang con (Nhật ký) mở từ đâu thì "Quay lại" về đó (Hôm nay hoặc Thông báo); mở thẳng thì về trang cha
@@ -87,9 +93,20 @@ export function Shell({ children }: { children: ReactNode }) {
   const lit = (h: string) => is(h) || back === h;
   const current = sub ?? NAV.find((n) => is(n.href));
   const dockIdx = DOCK_NAV.findIndex((n) => lit(n.href));
-  const bellOn = lit(NOTICE);
-  // Số trên biểu tượng Thông báo: cảnh báo hôm nay + sự kiện hôm nay
-  const notices = useMemo(() => noticeCount(model, buildToday(model, today)), [model, today]);
+  const bellOn = noticeOpen;
+  // Số trên chuông: cảnh báo + sự kiện hôm nay CHƯA ĐỌC
+  const todayReport = useMemo(() => buildToday(model, today), [model, today]);
+  const { unread: notices } = useUnread(todayReport);
+  const openWhy = useCallback((a: Advice) => {
+    setWhy(a);
+    markRead([adviceReadKey(today, a)]); // xem chi tiết = đã đọc
+  }, [today]);
+  // Đổi tab thì ẩn cửa sổ thông báo (trừ khi vừa được mở từ đường dẫn /thong-bao/)
+  const prevPath = useRef(path);
+  useEffect(() => {
+    if (prevPath.current !== path && prevPath.current !== '/thong-bao/') setNoticeOpen(false);
+    prevPath.current = path;
+  }, [path]);
   const period = t(periodLabel(periodOf(today)));
 
   // Ô sáng ở thanh dưới: các ô rộng theo độ dài nhãn nên đo vị trí ô đang chọn
@@ -152,33 +169,40 @@ export function Shell({ children }: { children: ReactNode }) {
                     return (
                       <Link
                         key={n.href} href={n.href} aria-current={is(n.href) ? 'page' : undefined} data-on={on} title={t(n.label)}
-                        aria-label={n.href === NOTICE && notices > 0 ? t('{label}, {n} mục mới', { label: t(n.label), n: notices }) : undefined}
-                        className={`${n.href === NOTICE ? 'desk:hidden short:flex' : ''} relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
+                        className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
                       >
                         <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] transition-all duration-300 ${on ? `bg-gradient-to-br ${n.tint} shadow-[0_4px_10px_-5px_rgba(15,23,42,.35)]` : 'text-faint'}`}>
                           <I size={16} strokeWidth={2.2} />
                         </span>
                         <span className="short:sr-only">{t(n.label)}</span>
-                        {n.href === NOTICE && notices > 0 && <Badge n={notices} rail />}
                       </Link>
                     );
                   })}
                 </div>
               ))}
+              {/* Điện thoại nằm ngang: không có thanh trên nên chuông nằm ở thanh bên */}
+              <button
+                type="button" onClick={() => setNoticeOpen((v) => !v)} data-notice-bell-rail="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog"
+                title={t('Thông báo')} aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
+                className={`relative hidden h-11 w-full items-center justify-center rounded-[14px] transition-colors duration-200 short:flex ${bellOn ? 'bg-white text-ink' : 'text-faint hover:bg-white/50'}`}
+              >
+                <Bell size={18} strokeWidth={2.2} aria-hidden="true" />
+                {notices > 0 && <Badge n={notices} rail />}
+              </button>
             </nav>
             <div className="flex justify-center border-t border-slate-900/[.06] px-3 py-3 short:px-1 short:py-2"><SyncBadge rail /></div>
           </aside>
 
           {/* ── Thanh trên (máy tính): chuông Thông báo ở góc phải ── */}
           <div className="sticky top-0 z-20 hidden h-14 items-center justify-end px-7 desk:flex short:hidden">
-              <Link
-                href={NOTICE} data-notice-bell-desk="" data-on={bellOn} aria-current={is(NOTICE) ? 'page' : undefined} title={t('Thông báo')}
+              <button
+                type="button" onClick={() => setNoticeOpen((v) => !v)} data-notice-bell-desk="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog" title={t('Thông báo')}
                 aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
                 className={`relative flex h-10 w-10 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${bellOn ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
               >
                 <Bell size={22} strokeWidth={bellOn ? 2.4 : 2} aria-hidden="true" />
                 {notices > 0 && <Badge n={notices} />}
-              </Link>
+              </button>
           </div>
 
           {/* ── Thanh trên (điện thoại) ── */}
@@ -196,14 +220,14 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <SyncBadge />
-              <Link
-                href={NOTICE} data-notice-bell="" data-on={bellOn} aria-current={is(NOTICE) ? 'page' : undefined} title={t('Thông báo')}
+              <button
+                type="button" onClick={() => setNoticeOpen((v) => !v)} data-notice-bell="" data-on={bellOn} aria-expanded={bellOn} aria-haspopup="dialog" title={t('Thông báo')}
                 aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
                 className={`relative flex h-11 w-11 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${bellOn ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
               >
                 <Bell size={22} strokeWidth={bellOn ? 2.4 : 2} aria-hidden="true" />
                 {notices > 0 && <Badge n={notices} />}
-              </Link>
+              </button>
             </div>
           </header>
 
@@ -237,6 +261,9 @@ export function Shell({ children }: { children: ReactNode }) {
               ))}
             </div>
           </nav>
+
+          {noticeOpen && <NoticePanel onClose={closeNotice} onOpenWhy={openWhy} escape={!why} />}
+          <AdviceDetail advice={why} report={todayReport} onClose={() => setWhy(null)} onLeave={() => { setWhy(null); setNoticeOpen(false); }} />
 
           <QuickAdd open={quick.open} editing={quick.tx} tab={quick.tab} onTab={setTab} onClose={closeQuick} />
         </div>

@@ -35,6 +35,7 @@ const getLang = () => (lang ??= read(KEY.lang, LANGS, DEFAULT_LANG));
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
     if (e.key === QUICK_KEY) quick = null;
+    else if (e.key === READ_KEY) readList = null;
     else if (e.key === VEIL_KEY) veil = null;
     else if (e.key === KEY.theme) theme = null;
     else if (e.key === KEY.lang) lang = null;
@@ -123,3 +124,28 @@ export function byQuickOrder<T extends { order: number }>(cats: T[], rank: reado
   const at = (c: T) => { const i = rank.indexOf(c.order); return i < 0 ? rank.length + c.order : i; };
   return [...cats].sort((a, b) => at(a) - at(b));
 }
+
+// Thông báo đã đọc (riêng từng thiết bị). Lưu danh sách khoá, giữ tối đa READ_MAX khoản gần nhất.
+const READ_KEY = 'pref.noticeRead';
+const READ_MAX = 400;
+let readList: ReadonlySet<string> | null = null;
+const READ_SSR: ReadonlySet<string> = new Set();
+export function getRead(): ReadonlySet<string> {
+  if (readList) return readList;
+  let v: string[] = [];
+  try {
+    const a = JSON.parse(window.localStorage.getItem(READ_KEY) ?? '[]');
+    if (Array.isArray(a)) v = a.filter((x) => typeof x === 'string');
+  } catch { /* coi như chưa đọc gì */ }
+  return (readList = new Set(v));
+}
+/** Đánh dấu đã đọc (`read` = true) hoặc chưa đọc (false) cho các khoá. */
+export function markRead(keys: readonly string[], read = true) {
+  const cur = [...getRead()];
+  const next = read ? [...cur.filter((k) => !keys.includes(k)), ...keys] : cur.filter((k) => !keys.includes(k));
+  const trimmed = next.slice(-READ_MAX);
+  readList = new Set(trimmed);
+  write(READ_KEY, JSON.stringify(trimmed));
+  window.dispatchEvent(new Event(EVENT));
+}
+export const useRead = () => useSyncExternalStore(subscribe, getRead, () => READ_SSR);

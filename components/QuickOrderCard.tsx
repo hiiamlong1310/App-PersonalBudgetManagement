@@ -32,8 +32,9 @@ export function QuickOrderCard() {
       right={(
         <button
           type="button" onClick={() => setQuickOrder(null)} disabled={isDefault} data-quick-reset=""
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-brand-800 ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.97] disabled:opacity-40"
-        ><RotateCcw size={15} aria-hidden="true" />{t('Đặt lại theo đề xuất')}</button>
+          aria-label={t('Đặt lại theo đề xuất')} title={t('Đặt lại theo đề xuất')}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-800 ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-90 disabled:opacity-40"
+        ><RotateCcw size={18} aria-hidden="true" /></button>
       )}
     >
       <div className="grid gap-4 md:grid-cols-2">

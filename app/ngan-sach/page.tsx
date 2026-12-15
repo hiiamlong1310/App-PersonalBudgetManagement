@@ -1,7 +1,7 @@
 'use client';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, Sigma, Undo2, WalletCards } from 'lucide-react';
-import { Btn, Card, Hint, Modal, PageTitle } from '@/components/ui';
+import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Copy, Sigma, Undo2, WalletCards } from 'lucide-react';
+import { Btn, Card, Hint, IconAction, Modal, PageTitle } from '@/components/ui';
 import { AVG_N, AVG_ORDERS, averageSpend, hasActual, isCountedPeriod, priorPeriods, roundStep } from '@/lib/domain/average';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
 import { groupRowBg, groupRowText, mixWhite } from '@/lib/domain/colorScale';
@@ -172,7 +172,7 @@ export default function BudgetPage() {
       </label>
       <button type="button" onClick={() => idx < choices.length - 1 && setP(choices[idx + 1])} disabled={idx >= choices.length - 1} aria-label={t('Kỳ sau')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ChevronRight size={19} /></button>
       {p !== curP && (
-        <button type="button" onClick={() => setP(curP)} className="ml-0.5 h-10 shrink-0 rounded-full bg-brand-600/10 px-3.5 text-[13px] font-semibold text-brand-800 transition hover:bg-brand-600/15 active:scale-95">{t('Kỳ này')}</button>
+        <IconAction label={t('Kỳ này')} kind="tint" onClick={() => setP(curP)} className="ml-0.5 h-10! w-10!"><CalendarCheck size={19} aria-hidden="true" /></IconAction>
       )}
     </div>
   );
@@ -198,8 +198,8 @@ export default function BudgetPage() {
         hint={t('Kết quả chi = số đã chi thực tế của từng kỳ. Trung bình tính trên các kỳ đã kết thúc trong {n} kỳ liền trước. Take Average đặt kế hoạch chi của kỳ đang chọn bằng trung bình đó, làm tròn 10,000đ.', { n: AVG_N })}
         right={(
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {canCopy && <Btn small onClick={() => copyBudget(prevPeriod(p), p)}><Copy size={14} />{t('Sao chép kỳ trước')}</Btn>}
-            <Btn small kind="primary" onClick={() => setConfirm(true)} disabled={counted.length === 0} data-take-avg="" className="h-10!"><Sigma size={15} aria-hidden="true" />{t('Take Average')}</Btn>
+            {canCopy && <IconAction label={t('Sao chép kỳ trước')} onClick={() => copyBudget(prevPeriod(p), p)} data-copy-prev=""><Copy size={18} aria-hidden="true" /></IconAction>}
+            <IconAction label={t('Take Average')} kind="primary" onClick={() => setConfirm(true)} disabled={counted.length === 0} data-take-avg=""><Sigma size={19} aria-hidden="true" /></IconAction>
           </div>
         )}
       >

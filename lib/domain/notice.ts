@@ -1,4 +1,4 @@
-import { buildAdvice } from './advice';
+import { adviceKey, buildAdvice, type Advice } from './advice';
 import { addDays, type ISODate } from './dates';
 import { periodDays } from './period';
 import type { Model } from './model';
@@ -38,9 +38,25 @@ export function upcomingEvents(m: Model, from: ISODate, days = 14): Reminder[] {
     .map((c) => ({ date: c.date, event: c.event }));
 }
 
-/** Số trên biểu tượng tab Thông báo: số cảnh báo hôm nay + số sự kiện diễn ra hôm nay. */
+/**
+ * Khoá để ghi nhớ "đã đọc" (riêng từng thiết bị): cảnh báo tính theo ngày (mai là cảnh báo mới),
+ * sự kiện và lịch chi tính theo ngày diễn ra.
+ */
+export const adviceReadKey = (date: ISODate, a: Advice) => `adv|${date}|${adviceKey(a)}`;
+export const eventReadKey = (date: ISODate, event: string) => `ev|${date}|${event}`;
+export const planReadKey = (date: ISODate) => `plan|${date}`;
+
+/** Các thông báo được đếm trên biểu tượng chuông: cảnh báo hôm nay + sự kiện diễn ra hôm nay. */
+export function noticeKeys(m: Model, d: TodayReport): string[] {
+  return [
+    ...buildAdvice(d).map((a) => adviceReadKey(d.date, a)),
+    ...m.data.calendar.filter((c) => c.event && c.date === d.date).map((c) => eventReadKey(c.date, c.event)),
+  ];
+}
+
+/** Tổng số thông báo hôm nay (cả đã đọc lẫn chưa đọc). */
 export function noticeCount(m: Model, d: TodayReport): number {
-  return buildAdvice(d).length + m.data.calendar.filter((c) => c.event && c.date === d.date).length;
+  return noticeKeys(m, d).length;
 }
 
 /** Một ngày trên Time-Line: các khoản chi đã đánh dấu ở Lịch + nhắc việc. `per` chỉ có từ hôm nay trở đi. */

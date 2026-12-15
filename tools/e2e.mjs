@@ -211,7 +211,7 @@ ok(true, 'Khoá ngay: tải lại vẫn phải nhập PIN');
 await unlock('Hôm nay');
 
 // 7c. Điện thoại đứng: không trang nào phải cuộn ngang; bảng nhiều cột thành danh sách chạm-để-xem
-const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'thong-bao/', 'ngan-sach/', 'huong-dan/', 'cai-dat/'];
+const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'ngan-sach/', 'huong-dan/', 'cai-dat/'];
 const overflow = (pg) => pg.evaluate(() => {
   const doc = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   const inner = [...document.querySelectorAll('.tbl-wrap')].filter((e) => e.scrollWidth - e.clientWidth > 1).length;
@@ -255,9 +255,12 @@ await planRow.locator('button[aria-expanded]').click();
 await page.locator('[data-plan-picker] button[aria-label="Kỳ sau"]').click();
 ok(await planSel.inputValue() === '2026-12', 'Ngân sách: nút › sang kỳ sau');
 ok((await page.locator('[data-plan-table]').locator('xpath=ancestor::section').innerText()).includes('Kỳ 12/2026'), 'Ngân sách: chọn kỳ khác → bảng chỉ hiện kế hoạch của kỳ đó');
+const iconOnly = async (sel) => { const l = page.locator(sel).first(); return (await l.count()) === 1 && !/\p{L}/u.test(await l.innerText()) && !!(await l.getAttribute('aria-label')) && !!(await l.getAttribute('title')); };
+ok(await iconOnly('[data-plan-picker] button[aria-label="Kỳ này"]'), 'Ngân sách: nút “Kỳ này” chỉ có biểu tượng');
 await page.locator('[data-plan-picker]').getByRole('button', { name: 'Kỳ này' }).click();
 ok(await planSel.inputValue() === '2026-11', 'Ngân sách: nút “Kỳ này” về kỳ hiện tại');
 ok(await page.locator('[data-take-avg]').isDisabled(), 'Ngân sách: chưa có kỳ nào kết thúc trong dữ liệu → Take Average bị khoá');
+ok(await iconOnly('[data-take-avg]'), 'Ngân sách: nút Take Average chỉ có biểu tượng (có tên đọc và gợi ý khi rê chuột)');
 
 // Take Average (giả lập hôm nay = 10/02/2027: kỳ 11/2026 và 12/2026 đã kết thúc, kỳ 01/2027 đang chạy)
 await page.setViewportSize({ width: 1440, height: 900 });
@@ -437,6 +440,7 @@ const depColor = await page.locator('[data-flow-amount="deposit"]').evaluate((e)
 ok(await flowNum('deposit') === 0 || depColor === 'rgb(11, 95, 176)', `Dòng tiền kỳ: số Gửi tiết kiệm màu xanh nước biển (${depColor})`);
 // Bảng thực tế vs kế hoạch (có cột Gap) chỉ hiện khi bấm nút
 ok(await page.locator('[data-flow-table]').count() === 0, 'Báo cáo: bảng Thực tế – Kế hoạch ẩn cho tới khi bấm nút');
+ok(await iconOnly('[data-flow-table-btn]') && await iconOnly('[data-daily-table-btn]'), 'Báo cáo: nút xem bảng (Thực tế–Kế hoạch, Số liệu theo ngày) chỉ có biểu tượng');
 await page.locator('[data-flow-table-btn]').click();
 await page.locator('[data-flow-table]').waitFor();
 await page.waitForTimeout(350);
@@ -506,7 +510,7 @@ const barBox = await dockNav.locator(':scope > div').first().boundingBox();
 const fabBox = await dockNav.locator('button[aria-label="Nhập nhanh"]').boundingBox();
 ok(barBox && fabBox && barBox.height <= 60 && Math.abs((fabBox.x + fabBox.width / 2) - (barBox.x + barBox.width / 2)) <= 4 && fabBox.y >= barBox.y && fabBox.y + fabBox.height <= barBox.y + barBox.height && fabBox.width >= 44,
   `Nhập nhanh nằm ngay giữa thanh dưới, đủ to để chạm; thanh thuôn (cao ${barBox && Math.round(barBox.height)}px, nút ${fabBox && Math.round(fabBox.width)}px, lệch tâm ${barBox && fabBox && Math.round(Math.abs((fabBox.x + fabBox.width / 2) - (barBox.x + barBox.width / 2)))}px)`);
-const bell = page.locator('header a[data-notice-bell]');
+const bell = page.locator('header button[data-notice-bell]');
 const bellBox = await bell.boundingBox();
 const syncBox = await page.locator('header.sticky').boundingBox();
 ok(bellBox && syncBox && bellBox.y < 60 && bellBox.width >= 44 && bellBox.height >= 44 && bellBox.x + bellBox.width >= 390 - 20 && bellBox.x + bellBox.width <= 390, `Thông báo: nút chuông riêng ở góc trên bên phải, đủ to để chạm (${bellBox && Math.round(bellBox.x)}–${bellBox && Math.round(bellBox.x + bellBox.width)}px, cao ${bellBox && Math.round(bellBox.height)}px)`);
@@ -549,12 +553,12 @@ await page.waitForSelector('h1:has-text("Hôm nay")');
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.waitForTimeout(300);
 const sideTxt = (await page.locator('aside').innerText()).replace(/\s+/g, ' ');
-ok(!/Tổng hợp|Hướng dẫn|Lịch chi/.test(sideTxt) && /Nhập nhanh/.test(sideTxt) && /Cài đặt/.test(sideTxt), `Máy tính: thanh bên chỉ còn Hôm nay · Báo cáo · Thông báo · Ngân sách · Cài đặt + Nhập nhanh (${sideTxt})`);
+ok(!/Tổng hợp|Hướng dẫn|Lịch chi|Thông báo/.test(sideTxt) && /Nhập nhanh/.test(sideTxt) && /Cài đặt/.test(sideTxt), `Máy tính: thanh bên chỉ còn Hôm nay · Báo cáo · Ngân sách · Cài đặt + Nhập nhanh, chuông Thông báo ở thanh trên (${sideTxt})`);
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
-ok(await page.locator('ul[aria-label="Cảnh báo chi tiêu"]').count() === 0, 'Hôm nay: không có cảnh báo (nằm ở tab Thông báo)');
+ok(await page.locator('ul[aria-label="Cảnh báo chi tiêu"]').count() === 0, 'Hôm nay: không có cảnh báo (nằm trong cửa sổ Thông báo)');
 await page.getByRole('link', { name: 'Nhật ký giao dịch' }).click();
 await page.waitForSelector('h1:has-text("Nhật ký")');
 ok(true, 'Hôm nay: nút kính lúp mở Nhật ký');
@@ -562,23 +566,50 @@ await page.getByRole('link', { name: 'Quay lại' }).click();
 await page.waitForSelector('h1:has-text("Hôm nay")');
 ok(true, 'Nhật ký: nút quay lại về Hôm nay');
 
-// Tab Thông báo: đủ cảnh báo (không phải bấm +n), lịch chi sắp tới, nhắc việc, bật thông báo 7 giờ
-await page.locator('header a[data-notice-bell]').click();
-await page.waitForSelector('h1:has-text("Thông báo")');
+// Thông báo: cửa sổ nổi bật/tắt bằng nút chuông (không chuyển tab), đủ cảnh báo, lịch chi sắp tới, nhắc việc, bật thông báo 7 giờ
+const bellBtn = page.locator('header button[data-notice-bell]');
+const panel = page.locator('[data-notice-panel]');
+ok(await panel.count() === 0 && await bellBtn.getAttribute('aria-expanded') === 'false', 'Thông báo: mặc định đang ẩn');
+await bellBtn.click();
+await panel.waitFor();
 await page.waitForTimeout(500);
-const advUl = page.locator('ul[aria-label="Cảnh báo chi tiêu"]');
+ok(await page.locator('h1:has-text("Hôm nay")').count() === 1 && /\/$|\/\?today/.test(page.url().replace(BASE, '')) && await bellBtn.getAttribute('aria-expanded') === 'true' && await bellBtn.getAttribute('data-on') === 'true', 'Thông báo: bấm chuông → cửa sổ nổi lên trên trang đang xem (không đổi tab), chuông sáng');
+const advUl = panel.locator('ul[aria-label="Cảnh báo chi tiêu"]');
 const adv = advUl.locator(':scope > li');
 const nAdv = await adv.count();
 ok(nAdv > 1 && await advUl.locator('button[aria-expanded]').count() === 0, `Thông báo: hiện đủ ${nAdv} cảnh báo, không cần bấm +n`);
-const badgeN = Number(await page.locator('header a[data-notice-bell] [data-badge]').getAttribute('data-badge'));
-ok(badgeN >= nAdv && await page.locator('header a[data-notice-bell]').getAttribute('aria-current') === 'page' && await page.locator('header a[data-notice-bell]').getAttribute('data-on') === 'true', `Thông báo: chuông đang sáng, có số ${badgeN}`);
-ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Thông báo: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
-const planTxt = await page.locator('ul[aria-label="Lịch chi sắp tới"]').innerText().catch(() => '');
+const badgeOf = async () => (await bellBtn.locator('[data-badge]').count()) ? Number(await bellBtn.locator('[data-badge]').getAttribute('data-badge')) : 0;
+const badge0 = await badgeOf();
+ok(badge0 >= nAdv, `Thông báo: chuông có số chưa đọc ${badge0}`);
+const pbox = await panel.boundingBox();
+ok(pbox && pbox.x >= 0 && pbox.x + pbox.width <= 390 && pbox.y + pbox.height <= 844, `Thông báo: cửa sổ nằm gọn trong màn hình (${pbox && Math.round(pbox.width)}×${pbox && Math.round(pbox.height)}px)`);
+ok(await panel.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await panel.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Thông báo: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
+const planTxt = await panel.locator('ul[aria-label="Lịch chi sắp tới"]').innerText().catch(() => '');
 ok(/\/lần|Hết quỹ/.test(planTxt), `Thông báo: lịch chi sắp tới có mức mỗi lần (${planTxt.split('\n').slice(0, 3).join(' | ')})`);
-ok(await page.locator('[data-push]').count() === 1 && await page.getByRole('heading', { name: 'Thông báo 7 giờ sáng' }).count() === 1, `Thông báo: có khung bật thông báo 7 giờ sáng (${await page.locator('[data-push]').getAttribute('data-push')})`);
+ok(await panel.locator('[data-push]').count() === 1 && await panel.getByRole('heading', { name: 'Thông báo 7 giờ sáng' }).count() === 1, `Thông báo: có khung bật thông báo 7 giờ sáng (${await panel.locator('[data-push]').getAttribute('data-push')})`);
+ok(!/\p{L}/u.test(await panel.locator('[data-push]').locator('xpath=ancestor::section[1]').locator('button').allInnerTexts().then((x) => x.join(''))), 'Nút trong khung thông báo: chỉ có biểu tượng, không có chữ');
 
-// Chạm 1 lần → vì sao + biểu đồ chỉ của danh mục bị cảnh báo
+// Chạm bên ngoài hoặc bấm chuông lần nữa → ẩn, vẫn ở đúng trang đang xem
+await bellBtn.click();
+await page.waitForTimeout(300);
+ok(await panel.count() === 0 && await page.locator('h1:has-text("Hôm nay")').count() === 1 && await bellBtn.getAttribute('aria-expanded') === 'false', 'Thông báo: bấm chuông lần nữa → ẩn cửa sổ, tiếp tục xem tab đang xem');
+await bellBtn.click();
+await panel.waitFor();
+await page.mouse.click(4, 500);
+await page.waitForTimeout(300);
+ok(await panel.count() === 0, 'Thông báo: chạm ra ngoài cửa sổ cũng ẩn');
+await bellBtn.click();
+await panel.waitFor();
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+ok(await panel.count() === 0, 'Thông báo: Esc cũng ẩn');
+await bellBtn.click();
+await panel.waitFor();
+await page.waitForTimeout(400);
+
+// Chạm 1 lần → vì sao + biểu đồ chỉ của danh mục bị cảnh báo; xem chi tiết = đã đọc
 const advName = (await adv.first().innerText()).split(':')[0].trim();
+ok(await adv.first().getAttribute('data-read') === 'false', 'Thông báo: cảnh báo chưa xem → chưa đọc');
 await adv.first().locator('button').first().click();
 const why = page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày"))');
 await why.waitFor();
@@ -586,25 +617,47 @@ await page.waitForTimeout(700);
 const whyTicks = await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count();
 const whyBars = await why.locator('.recharts-bar').count();
 ok((await why.innerText()).includes(advName) && whyBars === 1, `Cảnh báo: chạm 1 lần → vì sao "${advName}" + biểu đồ chỉ 1 danh mục (${whyTicks} nhãn, ${whyBars} loại cột)`);
+ok(await adv.first().getAttribute('data-read') === 'true' && await badgeOf() === badge0 - 1, `Thông báo: xem chi tiết → tự đánh dấu đã đọc, số trên chuông ${badge0} → ${await badgeOf()}`);
 // Các khoản chi hiện sẵn trong cửa sổ, cửa sổ rộng và cao cố định
 const nTx = await why.locator('[data-adv-tx]').count();
 const whyBox = await why.boundingBox();
 ok(nTx > 0 && await why.getByRole('link', { name: 'Xem các khoản chi' }).count() === 0 && await why.getByText(new RegExp(`${nTx} khoản`)).count() > 0, `Cảnh báo: các khoản chi đã lọc hiện sẵn (${nTx} khoản), không cần bấm thêm nút`);
 ok(whyBox && whyBox.height >= 0.8 * 844 * 0.88 - 2 && whyBox.width >= 380, `Cảnh báo: cửa sổ lớn, chiều cao cố định (${whyBox && Math.round(whyBox.width)}×${whyBox && Math.round(whyBox.height)}px)`);
-// Mở Nhật ký rồi quay lại: về Thông báo, mở lại đúng báo cáo vì sao
-await why.getByRole('link', { name: 'Mở Nhật ký' }).click();
-await page.waitForSelector('h1:has-text("Nhật ký")');
-ok(await page.locator('header a[data-notice-bell]').getAttribute('aria-current') === null && await page.locator('header a[data-notice-bell]').getAttribute('data-on') === 'true' && await dockNav.locator('[data-dock-on="true"]').count() === 0, 'Nhật ký mở từ Thông báo: chuông vẫn sáng');
-await page.getByRole('link', { name: 'Quay lại' }).click();
-await page.waitForSelector('h1:has-text("Thông báo")');
-await page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày")):visible').waitFor({ timeout: 4000 });
-ok((await page.locator('[role=dialog]:visible').innerText()).includes(advName), 'Quay lại từ Nhật ký: về Thông báo, báo cáo vì sao mở lại đúng cảnh báo cũ');
+ok(await why.getByRole('link', { name: 'Mở Nhật ký' }).count() === 1 && !/\p{L}/u.test(await why.getByRole('link', { name: 'Mở Nhật ký' }).innerText()), 'Cảnh báo: nút “Mở Nhật ký” chỉ có biểu tượng');
 await why.getByRole('radio', { name: 'Cả kỳ' }).click();
 await page.waitForTimeout(400);
 ok(await why.locator('.recharts-xAxis .recharts-cartesian-axis-tick').count() > 7 && await why.locator('[data-week-scroll]').count() === 0, 'Chi tiết cảnh báo: xem được cả kỳ');
 await page.keyboard.press('Escape');
-await page.waitForTimeout(400);
-ok(await page.evaluate(() => sessionStorage.getItem('notice.why')) === null, 'Đóng báo cáo vì sao: quên trạng thái, lần sau vào Thông báo không tự mở');
+await page.waitForTimeout(500);
+ok(await why.count() === 0 || !(await why.isVisible()), 'Đóng chi tiết cảnh báo bằng Esc');
+ok(await panel.count() === 1, 'Đóng chi tiết cảnh báo → quay lại cửa sổ Thông báo (không bị ẩn theo)');
+// Nút đánh dấu: đã đọc ⇄ chưa đọc, đánh dấu tất cả
+const rb = adv.nth(1).locator('[data-read-btn]');
+await rb.click();
+ok(await adv.nth(1).getAttribute('data-read') === 'true' && await rb.getAttribute('aria-pressed') === 'true' && await badgeOf() === badge0 - 2, `Thông báo: bấm nút đánh dấu → đã đọc (số trên chuông ${await badgeOf()})`);
+await rb.click();
+ok(await adv.nth(1).getAttribute('data-read') === 'false' && await badgeOf() === badge0 - 1, 'Thông báo: bấm lần nữa → trở lại chưa đọc');
+await panel.locator('[data-mark-all]').click();
+await page.waitForTimeout(300);
+ok(await badgeOf() === 0 && await advUl.locator('[data-read="false"]').count() === 0 && /Đã đọc hết/.test(await panel.innerText()), 'Thông báo: “Đánh dấu tất cả đã đọc” → hết số trên chuông');
+// Trạng thái đã đọc nhớ trên thiết bị: tải lại vẫn giữ
+await page.goto(`${BASE}/?today=2026-12-14`);
+await page.waitForSelector('h1:has-text("Hôm nay")');
+ok(await badgeOf() === 0, 'Thông báo: tải lại trang vẫn nhớ đã đọc');
+await bellBtn.click();
+await panel.waitFor();
+ok(await advUl.locator('[data-read="true"]').count() === nAdv, 'Thông báo: mở lại → các cảnh báo vẫn ở trạng thái đã đọc');
+// Đổi tab thì cửa sổ tự ẩn; Nhật ký mở từ chi tiết cảnh báo cũng ẩn cửa sổ
+await dockNav.locator('a[aria-label="Báo cáo"]').click();
+await page.waitForSelector('h1:has-text("Báo cáo")');
+ok(await panel.count() === 0, 'Thông báo: chuyển tab → cửa sổ tự ẩn');
+// Liên kết cũ /thong-bao/ (từ thông báo đẩy): về Hôm nay và mở cửa sổ Thông báo
+await page.goto(`${BASE}/thong-bao/?today=2026-12-14`);
+await page.waitForSelector('[data-notice-panel]');
+await page.waitForSelector('h1:has-text("Hôm nay")');
+ok(await panel.count() === 1, 'Liên kết /thong-bao/ (bấm từ thông báo đẩy) → về Hôm nay và mở cửa sổ Thông báo');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
 
