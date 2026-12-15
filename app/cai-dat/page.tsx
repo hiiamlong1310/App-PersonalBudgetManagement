@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { Card, IconAction, KV, PageTitle } from '@/components/ui';
+import { CategoryNamesCard } from '@/components/CategoryNamesCard';
 import { DataTable } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
@@ -63,6 +64,8 @@ export default function SettingsPage() {
         </div>
         <p className="mt-2 text-[12.5px] text-faint">{veilSec === 2 ? t('Đang dùng mặc định: 2 giây.') : t('Đang chọn {n} giây (mặc định 2 giây).', { n: veilSec })}</p>
       </Card>
+
+      <CategoryNamesCard />
 
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
         <Card

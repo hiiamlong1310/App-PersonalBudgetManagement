@@ -654,7 +654,7 @@ export const EN: Record<string, string> = {
   // ── Ngôn ngữ tên danh mục ──
   'Tên danh mục': 'Category names',
   'Theo ngôn ngữ app': 'Same as app language',
-  'Chỉ đổi cách hiển thị tên danh mục mặc định; dữ liệu trong sổ không đổi.': 'Only changes how the default category names are shown; your data stays the same.',
+  'Chọn ngôn ngữ hiển thị tên danh mục; dữ liệu trong sổ không đổi. Sửa tên từng ngôn ngữ ở Cài đặt.': 'Choose the language for category names; your data stays the same. Edit each language’s names in Settings.',
   'Ví dụ': 'Example',
 
   // ── Câu có chỗ chèn phần tử (Rich) ──
@@ -664,4 +664,9 @@ export const EN: Record<string, string> = {
   'Khoản "Theo lịch": đánh dấu ngày định chi ở {cal} trong trang {budget} — trang {today} sẽ chia ngân sách theo lịch.': '"By calendar" items: mark planned spending days in {cal} on the {budget} page — the {today} page then splits the budget by calendar.',
   'Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô {close} ở trang Ngân sách.': 'At period end (the 24th): count your real money and enter it in {close} on the Budget page.',
   'đơn vị: đồng · {cell} là ô bạn có thể sửa': 'unit: VND · {cell} are editable',
+  'Tên danh mục theo ngôn ngữ': 'Category names by language',
+  'Mỗi ngôn ngữ có tên riêng. Tên mặc định có sẵn theo ngôn ngữ; bạn có thể sửa lại cho hợp ý. Lưu riêng trên thiết bị này.': 'Each language has its own names. Defaults come built in; edit them to your liking. Saved on this device only.',
+  'Tên tiếng Việt là tên gốc trong sổ: đổi tên sẽ áp dụng cho mọi giao dịch, ngân sách và ghi chú.': 'The Vietnamese name is the original name in your book: renaming applies to every transaction, budget and note.',
+  'Đặt lại tên mặc định': 'Reset to default name',
+  'Đặt lại tất cả': 'Reset all',
 };

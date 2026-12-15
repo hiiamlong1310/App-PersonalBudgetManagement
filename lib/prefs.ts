@@ -2,6 +2,7 @@
 // Cài đặt riêng từng thiết bị (theme, ngôn ngữ), lưu ở localStorage.
 // `public/prefs-init.js` đọc cùng các khoá này trước khi trang hiện ra, để không nháy màu.
 import { useSyncExternalStore } from 'react';
+import { withCatName, type CatNameOverrides, type NameLang } from './i18n-cat';
 
 export type Theme = 'light' | 'purple';
 export type Lang = 'vi' | 'en' | 'ko' | 'zh';
@@ -48,6 +49,7 @@ function subscribe(cb: () => void) {
     else if (e.key === KEY.theme) theme = null;
     else if (e.key === KEY.lang) lang = null;
     else if (e.key === KEY.catLang) catLang = null;
+    else if (e.key === NAMES_KEY) catNames = null;
     else return;
     cb();
   };
@@ -88,6 +90,40 @@ export function setCatLang(l: CatLang) {
 export const useTheme = () => useSyncExternalStore(subscribe, getTheme, () => DEFAULT_THEME);
 export const useLang = () => useSyncExternalStore(subscribe, getLang, () => DEFAULT_LANG);
 export const useCatLang = () => useSyncExternalStore(subscribe, getCatLang, () => DEFAULT_CAT_LANG);
+
+// Tên danh mục người dùng tự sửa theo từng ngôn ngữ (en/ko/zh; tiếng Việt là tên gốc trong dữ liệu). Riêng từng thiết bị.
+const NAMES_KEY = 'pref.catNames';
+const NAMES_SSR: CatNameOverrides = {};
+let catNames: CatNameOverrides | null = null;
+export function getCatNames(): CatNameOverrides {
+  if (catNames) return catNames;
+  const out: CatNameOverrides = {};
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(NAMES_KEY) ?? '{}');
+    for (const l of ['en', 'ko', 'zh'] as const) {
+      const rec = raw?.[l];
+      if (!rec || typeof rec !== 'object') continue;
+      const clean: Record<number, string> = {};
+      for (const [k, v] of Object.entries(rec)) if (Number.isInteger(Number(k)) && typeof v === 'string' && v.trim()) clean[Number(k)] = v.trim().slice(0, 60);
+      if (Object.keys(clean).length) out[l] = clean;
+    }
+  } catch { /* dùng tên mặc định */ }
+  return (catNames = out);
+}
+function saveCatNames(next: CatNameOverrides) {
+  catNames = next;
+  write(NAMES_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(EVENT));
+}
+/** Đặt tên danh mục `order` ở ngôn ngữ `lang`; rỗng/null = về tên mặc định. */
+export const setCatName = (lang: NameLang, order: number, name: string | null) => saveCatNames(withCatName(getCatNames(), lang, order, name));
+/** Về tên mặc định cho cả ngôn ngữ `lang`. */
+export function resetCatNames(lang: NameLang) {
+  const next = { ...getCatNames() };
+  delete next[lang];
+  saveCatNames(next);
+}
+export const useCatNames = () => useSyncExternalStore(subscribe, getCatNames, () => NAMES_SSR);
 
 // Thời gian màn hình chờ khi chuyển tab (giây): mặc định 2, chọn từ 1 đến 5.
 export const VEIL_MIN = 1;

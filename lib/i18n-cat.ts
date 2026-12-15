@@ -1,6 +1,8 @@
-// Tên hiển thị của 16 danh mục mặc định ở các ngôn ngữ khác. Khoá = tên danh mục trong dữ liệu (tiếng Việt, giữ nguyên
-// vì ngân sách và giao dịch tham chiếu bằng tên này). Danh mục người dùng tự thêm/đổi tên không có ở đây → hiện nguyên tên.
+// Tên hiển thị MẶC ĐỊNH (cứng trong code) của 16 danh mục ở các ngôn ngữ khác. Khoá = tên danh mục trong dữ liệu (tiếng Việt, giữ
+// nguyên vì ngân sách và giao dịch tham chiếu bằng tên này). Người dùng có thể sửa tên từng ngôn ngữ trong Cài đặt (lưu ở thiết bị);
+// danh mục tự thêm không có tên mặc định → hiện nguyên tên.
 // Dùng " & " để chia tên dài: các biểu đồ lấy phần đầu làm nhãn ngắn (xem shortCat).
+import { DEFAULT_CATEGORIES } from './domain/categories';
 import type { Lang } from './prefs';
 
 export const CAT_NAMES: Record<string, Record<Exclude<Lang, 'vi'>, string>> = {
@@ -21,3 +23,24 @@ export const CAT_NAMES: Record<string, Record<Exclude<Lang, 'vi'>, string>> = {
   'Gửi tiết kiệm': { en: 'Savings deposit', ko: '저축 입금', zh: '存入储蓄' },
   'Rút tiết kiệm': { en: 'Savings withdrawal', ko: '저축 인출', zh: '取出储蓄' },
 };
+
+export type NameLang = Exclude<Lang, 'vi'>;
+/** Tên danh mục do người dùng tự sửa theo từng ngôn ngữ (khoá = mã `order` của danh mục, nên đổi tên gốc không làm mất). */
+export type CatNameOverrides = Partial<Record<NameLang, Record<number, string>>>;
+
+/** Tên gốc (tiếng Việt) → mã `order` của 16 danh mục mặc định. */
+export const DEFAULT_ORDER: ReadonlyMap<string, number> = new Map(DEFAULT_CATEGORIES.map((c) => [c.name, c.order]));
+/** Tên mặc định theo mã `order` (cứng trong code) ở từng ngôn ngữ. */
+export const DEFAULT_BY_ORDER: Readonly<Record<number, Record<NameLang, string>>> = Object.fromEntries(
+  DEFAULT_CATEGORIES.map((c) => [c.order, CAT_NAMES[c.name]]),
+);
+
+/** Bản sao `o` với tên của danh mục `order` ở ngôn ngữ `lang` được đặt thành `name`; rỗng/null = xoá (về mặc định). */
+export function withCatName(o: CatNameOverrides, lang: NameLang, order: number, name: string | null): CatNameOverrides {
+  const rec = { ...(o[lang] ?? {}) };
+  const v = name?.trim();
+  if (v) rec[order] = v; else delete rec[order];
+  const out: CatNameOverrides = { ...o, [lang]: rec };
+  if (Object.keys(rec).length === 0) delete out[lang];
+  return out;
+}

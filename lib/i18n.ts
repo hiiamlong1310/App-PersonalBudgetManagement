@@ -1,7 +1,7 @@
 // Đa ngôn ngữ Việt / Anh / Hàn / Trung. Khoá dịch CHÍNH LÀ câu tiếng Việt (mặc định), nên thiếu bản dịch thì rơi về
 // tiếng Anh rồi tiếng Việt. Dữ liệu người dùng (ghi chú, sự kiện, tên tài khoản…) giữ nguyên, không dịch.
 // Tên danh mục là dữ liệu nhưng có bản hiển thị riêng (cn) theo cài đặt “Tên danh mục”; dữ liệu gốc không đổi.
-import { CAT_NAMES } from './i18n-cat';
+import { DEFAULT_BY_ORDER, DEFAULT_ORDER, type CatNameOverrides } from './i18n-cat';
 import { EN } from './i18n-en';
 import { KO } from './i18n-ko';
 import { ZH } from './i18n-zh';
@@ -16,16 +16,29 @@ export const setCurrentCatLang = (l: CatLang) => { currentCat = l; };
 /** Ngôn ngữ thực tế của tên danh mục (“auto” = theo ngôn ngữ app). */
 export const catLang = (): Lang => (currentCat === 'auto' ? current : currentCat);
 
+let nameToOrder: ReadonlyMap<string, number> = new Map();
+let overrides: CatNameOverrides = {};
+/** Danh sách danh mục hiện có (tên → mã order), gọi từ store mỗi khi dữ liệu đổi: để tìm tên tuỳ chỉnh dù danh mục đã bị đổi tên gốc. */
+export const setCategoryIndex = (cats: readonly { name: string; order: number }[]) => { nameToOrder = new Map(cats.map((c) => [c.name, c.order])); };
+/** Tên danh mục người dùng tự sửa theo ngôn ngữ (từ <PrefsRoot>). */
+export const setCurrentCatNames = (o: CatNameOverrides) => { overrides = o; };
+const orderOf = (name: string): number | undefined => nameToOrder.get(name) ?? DEFAULT_ORDER.get(name);
+
 const DICT: Record<Exclude<Lang, 'vi'>, Record<string, string>> = { en: EN, ko: KO, zh: ZH };
 
 /** Mã locale cho toLocaleString / Intl. */
 export const LOCALE: Record<Lang, string> = { vi: 'vi-VN', en: 'en-GB', ko: 'ko-KR', zh: 'zh-CN' };
 export const localeOf = (l: Lang = current): string => LOCALE[l];
 
-/** Tên hiển thị của danh mục `name` (tên trong dữ liệu). Danh mục tự thêm / không có bản dịch: giữ nguyên. */
+/**
+ * Tên hiển thị của danh mục `name` (tên trong dữ liệu) ở ngôn ngữ tên danh mục: tên người dùng tự sửa, nếu không thì tên mặc định
+ * cứng trong code. Tiếng Việt = tên gốc trong dữ liệu. Danh mục tự thêm chưa có tên ở ngôn ngữ đó: giữ nguyên.
+ */
 export function cn(name: string): string {
   const l = catLang();
-  return l === 'vi' ? name : (CAT_NAMES[name]?.[l] ?? name);
+  if (l === 'vi') return name;
+  const order = orderOf(name);
+  return order === undefined ? name : (overrides[l]?.[order] || DEFAULT_BY_ORDER[order]?.[l] || name);
 }
 
 type Params = Record<string, string | number>;
@@ -33,7 +46,7 @@ type Build = (m: RegExpExecArray) => string;
 interface Pat { re: RegExp; cat?: true; vi?: Build; en: Build; ko: Build; zh: Build }
 
 /** Tên có thể là danh mục (theo cài đặt Tên danh mục) hoặc nhóm (“Cố định”: theo ngôn ngữ app). */
-const nm = (s: string, l: Lang): string => (s in CAT_NAMES ? cn(s) : tr(s, l));
+const nm = (s: string, l: Lang): string => (orderOf(s) !== undefined ? cn(s) : tr(s, l));
 const plural = (n: string) => (n === '1' ? '' : 's');
 
 /** Chuỗi có phần thay đổi sinh ra từ lib/ (không đi qua t() lúc tạo). `cat`: có chứa tên danh mục nên cả tiếng Việt cũng phải xử lý. */

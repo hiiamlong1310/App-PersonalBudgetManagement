@@ -606,7 +606,7 @@ export const ZH: Record<string, string> = {
   'Chạm vào cột để xem chi tiết từng ngày.': '点按一列可查看当天的详情。',
   'Tên danh mục': '分类名称',
   'Theo ngôn ngữ app': '与应用语言相同',
-  'Chỉ đổi cách hiển thị tên danh mục mặc định; dữ liệu trong sổ không đổi.': '仅改变默认分类名称的显示方式；账本中的数据保持不变。',
+  'Chọn ngôn ngữ hiển thị tên danh mục; dữ liệu trong sổ không đổi. Sửa tên từng ngôn ngữ ở Cài đặt.': '选择显示分类名称所用的语言；账本中的数据保持不变。各语言的名称可在“设置”中修改。',
   'Ví dụ': '示例',
   'Mỗi khoản thu/chi: bấm {btn}, gõ số tiền (35k = 35,000), chọn danh mục, lưu.': '每笔收入 / 支出：点按 {btn}，输入金额（35k = 35,000），选择分类，保存。',
   'Kỳ lương chạy từ ngày {a} đến ngày {b} tháng sau. Ngày {a} sang kỳ mới.': '发薪周期从每月 {a} 日到下月 {b} 日。{a} 日起进入新周期。',
@@ -614,4 +614,9 @@ export const ZH: Record<string, string> = {
   'Khoản "Theo lịch": đánh dấu ngày định chi ở {cal} trong trang {budget} — trang {today} sẽ chia ngân sách theo lịch.': '“按日程”项目：在“{budget}”页面的“{cal}”中标记计划支出日 — “{today}”页面会按日程分配预算。',
   'Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô {close} ở trang Ngân sách.': '期末（24 日）：清点真实资金，并在预算页面的 {close} 一栏录入。',
   'đơn vị: đồng · {cell} là ô bạn có thể sửa': '单位：越南盾 · {cell}可以修改',
+  'Tên danh mục theo ngôn ngữ': '各语言的分类名称',
+  'Mỗi ngôn ngữ có tên riêng. Tên mặc định có sẵn theo ngôn ngữ; bạn có thể sửa lại cho hợp ý. Lưu riêng trên thiết bị này.': '每种语言都有自己的名称。默认名称已内置，可以按喜好修改。仅保存在此设备上。',
+  'Tên tiếng Việt là tên gốc trong sổ: đổi tên sẽ áp dụng cho mọi giao dịch, ngân sách và ghi chú.': '越南语名称是账本中的原始名称：重命名会应用到所有交易、预算和备注。',
+  'Đặt lại tên mặc định': '恢复默认名称',
+  'Đặt lại tất cả': '全部恢复',
 };

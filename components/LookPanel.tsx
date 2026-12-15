@@ -83,7 +83,7 @@ export function LookPanel({ onClose }: { onClose: () => void }) {
 
         <fieldset>
           <legend className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-ink-2"><Tags size={15} aria-hidden="true" />{t('Tên danh mục')}</legend>
-          <p className="mb-2 text-[12.5px] leading-snug text-faint">{t('Chỉ đổi cách hiển thị tên danh mục mặc định; dữ liệu trong sổ không đổi.')}</p>
+          <p className="mb-2 text-[12.5px] leading-snug text-faint">{t('Chọn ngôn ngữ hiển thị tên danh mục; dữ liệu trong sổ không đổi. Sửa tên từng ngôn ngữ ở Cài đặt.')}</p>
           <div role="radiogroup" aria-label={t('Tên danh mục')} data-cat-lang="" className="grid grid-cols-2 gap-2">
             {[{ id: 'auto' as CatLang, name: t('Theo ngôn ngữ app') }, ...CAT_OPTS].map((o) => {
               const on = catLang === o.id;

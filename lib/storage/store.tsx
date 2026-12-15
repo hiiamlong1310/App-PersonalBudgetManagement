@@ -4,6 +4,7 @@ import { Model } from '@/lib/domain/model';
 import { todayISO, type ISODate } from '@/lib/domain/dates';
 import type { CalendarDay, Category, Dataset, Settings, Tx } from '@/lib/domain/types';
 import { newId } from '@/lib/format';
+import { setCategoryIndex } from '@/lib/i18n';
 import { AuthError, MemoryBackend, NetworkError, type Backend } from './backend';
 import { decryptText, deriveKey, encryptText, newSalt } from './crypto';
 import { GitHubBackend } from './github';
@@ -195,6 +196,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [engine]);
 
   const data = useMemo(() => parseDataset(sync.files), [sync.files]);
+  useMemo(() => setCategoryIndex(data.categories), [data.categories]); // tên hiển thị tuỳ chỉnh tìm theo mã danh mục
   const model = useMemo(() => new Model(data, today), [data, today]);
 
   const act = useMemo(() => {

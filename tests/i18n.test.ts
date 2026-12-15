@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EN } from '@/lib/i18n-en';
 import { KO } from '@/lib/i18n-ko';
 import { ZH } from '@/lib/i18n-zh';
-import { CAT_NAMES } from '@/lib/i18n-cat';
+import { CAT_NAMES, DEFAULT_BY_ORDER, withCatName } from '@/lib/i18n-cat';
 import { DEFAULT_CATEGORIES } from '@/lib/domain/categories';
-import { cn, localeOf, pick, setCurrentCatLang, setCurrentLang, t, tr } from '@/lib/i18n';
+import { cn, localeOf, pick, setCategoryIndex, setCurrentCatLang, setCurrentCatNames, setCurrentLang, t, tr } from '@/lib/i18n';
 import { fmtK } from '@/lib/format';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -206,7 +206,7 @@ describe('tiếng Hàn / tiếng Trung', () => {
 });
 
 describe('tên danh mục (cn)', () => {
-  afterEach(() => { setCurrentLang('vi'); setCurrentCatLang('auto'); });
+  afterEach(() => { setCurrentLang('vi'); setCurrentCatLang('auto'); setCurrentCatNames({}); setCategoryIndex([]); });
 
   it('có bản dịch cho đủ danh mục mặc định, đủ 3 ngôn ngữ, không còn chữ Việt', () => {
     for (const c of DEFAULT_CATEGORIES) {
@@ -256,5 +256,51 @@ describe('tên danh mục (cn)', () => {
     setCurrentCatLang('auto');
     expect(t('Ăn uống: 80% đã dùng')).toBe('식비: 80% 사용');
     expect(t('Trả nợ · 1.5tr')).toBe('부채 상환 · 1.5M');
+  });
+});
+
+describe('tên danh mục do người dùng sửa theo ngôn ngữ', () => {
+  afterEach(() => { setCurrentLang('vi'); setCurrentCatLang('auto'); setCurrentCatNames({}); setCategoryIndex([]); });
+
+  it('withCatName: đặt, ghi đè, xoá (rỗng/null) và dọn ngôn ngữ trống', () => {
+    let o = withCatName({}, 'en', 6, '  Meals  ');
+    expect(o).toEqual({ en: { 6: 'Meals' } });
+    o = withCatName(o, 'ko', 6, '밥');
+    o = withCatName(o, 'en', 7, 'Date night');
+    expect(o).toEqual({ en: { 6: 'Meals', 7: 'Date night' }, ko: { 6: '밥' } });
+    o = withCatName(o, 'en', 6, null);
+    expect(o.en).toEqual({ 7: 'Date night' });
+    o = withCatName(o, 'en', 7, '   ');
+    expect(o).toEqual({ ko: { 6: '밥' } });
+  });
+
+  it('tên tự sửa thắng tên mặc định, chỉ ở đúng ngôn ngữ; ô trống về mặc định', () => {
+    setCurrentCatNames({ en: { 6: 'Meals' }, ko: { 6: '밥' } });
+    setCurrentLang('en');
+    expect(cn('Ăn uống')).toBe('Meals');
+    expect(cn('Hẹn hò')).toBe(DEFAULT_BY_ORDER[7].en);
+    setCurrentLang('ko');
+    expect(cn('Ăn uống')).toBe('밥');
+    setCurrentLang('zh');
+    expect(cn('Ăn uống')).toBe(CAT_NAMES['Ăn uống'].zh);
+    setCurrentLang('vi');
+    expect(cn('Ăn uống')).toBe('Ăn uống'); // tiếng Việt = tên gốc trong dữ liệu
+  });
+
+  it('theo mã danh mục: đổi tên gốc (tiếng Việt) vẫn giữ tên mặc định / tên tự sửa của ngôn ngữ khác', () => {
+    setCategoryIndex([{ name: 'Ăn uống (mới)', order: 6 }, { name: 'Cà phê sáng', order: 17 }]);
+    setCurrentLang('en');
+    expect(cn('Ăn uống (mới)')).toBe('Food & drink');
+    setCurrentCatNames({ en: { 6: 'Meals', 17: 'Morning coffee' } });
+    expect(cn('Ăn uống (mới)')).toBe('Meals');
+    expect(cn('Cà phê sáng')).toBe('Morning coffee'); // danh mục tự thêm cũng sửa được tên từng ngôn ngữ
+    setCurrentCatNames({});
+    expect(cn('Cà phê sáng')).toBe('Cà phê sáng'); // chưa sửa: giữ nguyên
+  });
+
+  it('chuỗi động dùng tên tự sửa', () => {
+    setCurrentCatNames({ en: { 6: 'Meals' } });
+    setCurrentLang('en');
+    expect(t('Ăn uống: 80% đã dùng')).toBe('Meals: 80% used');
   });
 });

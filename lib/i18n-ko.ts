@@ -606,7 +606,7 @@ export const KO: Record<string, string> = {
   'Chạm vào cột để xem chi tiết từng ngày.': '열을 탭하면 그날의 자세한 내용을 볼 수 있습니다.',
   'Tên danh mục': '카테고리 이름',
   'Theo ngôn ngữ app': '앱 언어와 동일',
-  'Chỉ đổi cách hiển thị tên danh mục mặc định; dữ liệu trong sổ không đổi.': '기본 카테고리 이름의 표시 방식만 바뀌며, 장부의 데이터는 그대로입니다.',
+  'Chọn ngôn ngữ hiển thị tên danh mục; dữ liệu trong sổ không đổi. Sửa tên từng ngôn ngữ ở Cài đặt.': '카테고리 이름을 표시할 언어를 고르세요. 장부의 데이터는 그대로입니다. 언어별 이름은 설정에서 수정할 수 있습니다.',
   'Ví dụ': '예시',
   'Mỗi khoản thu/chi: bấm {btn}, gõ số tiền (35k = 35,000), chọn danh mục, lưu.': '수입/지출이 생길 때마다 {btn}을 누르고, 금액(35k = 35,000)을 입력한 뒤 카테고리를 골라 저장하세요.',
   'Kỳ lương chạy từ ngày {a} đến ngày {b} tháng sau. Ngày {a} sang kỳ mới.': '급여 기간은 매월 {a}일부터 다음 달 {b}일까지입니다. {a}일에 새 기간이 시작됩니다.',
@@ -614,4 +614,9 @@ export const KO: Record<string, string> = {
   'Khoản "Theo lịch": đánh dấu ngày định chi ở {cal} trong trang {budget} — trang {today} sẽ chia ngân sách theo lịch.': '“일정대로” 항목: {budget} 페이지의 {cal}에서 지출 예정일을 표시하세요 — 그러면 {today} 페이지가 일정에 따라 예산을 나눕니다.',
   'Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô {close} ở trang Ngân sách.': '기말(24일): 실제 돈을 세어 예산 페이지의 {close} 칸에 입력하세요.',
   'đơn vị: đồng · {cell} là ô bạn có thể sửa': '단위: 동(VND) · {cell}은 직접 수정할 수 있습니다',
+  'Tên danh mục theo ngôn ngữ': '언어별 카테고리 이름',
+  'Mỗi ngôn ngữ có tên riêng. Tên mặc định có sẵn theo ngôn ngữ; bạn có thể sửa lại cho hợp ý. Lưu riêng trên thiết bị này.': '언어마다 이름이 따로 있습니다. 기본 이름은 내장되어 있으며 원하는 대로 수정할 수 있습니다. 이 기기에만 저장됩니다.',
+  'Tên tiếng Việt là tên gốc trong sổ: đổi tên sẽ áp dụng cho mọi giao dịch, ngân sách và ghi chú.': '베트남어 이름은 장부의 원래 이름입니다. 이름을 바꾸면 모든 거래, 예산, 메모에 적용됩니다.',
+  'Đặt lại tên mặc định': '기본 이름으로 되돌리기',
+  'Đặt lại tất cả': '모두 되돌리기',
 };
