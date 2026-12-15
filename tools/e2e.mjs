@@ -413,7 +413,7 @@ ok(await page.locator('button[data-open-calendar]').count() === 0, 'Không còn 
 const iconBoxes = await dockNav.locator('a').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
 ok(iconBoxes.every(([w, h]) => w >= 44 && h >= 44), `Thanh dưới: mỗi biểu tượng đủ vùng chạm ≥44px (${iconBoxes.map((x) => x.join('×')).join(' ')})`);
 // Màn hình chờ khi chuyển tab: ít nhất 1 giây rồi mới hiện trang
-await page.evaluate(() => { window.__veilMs = undefined; });
+await page.evaluate(() => { window.__veilMs = undefined; window.__noReload = 1; });
 const tVeil = Date.now();
 await dockNav.locator('a[aria-label="Báo cáo"]').click();
 await page.waitForSelector('[data-route-veil]', { timeout: 500 });
@@ -426,6 +426,7 @@ await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 70
 const vMs = Date.now() - tVeil;
 await page.waitForSelector('main h2');
 ok(vMs >= 4900 && vMs < 6500, `Chuyển tab: màn hình chờ kéo dài ≈5 giây rồi hiện trang (${vMs}ms)`);
+ok(await page.evaluate(() => window.__noReload === 1), 'Chuyển tab không tải lại cả trang (không hiện “Đang tải…” của màn hình khoá)');
 await page.evaluate(() => { window.__veilMs = 0; });
 await dockNav.locator('a[aria-label="Hôm nay"]').click();
 await page.waitForSelector('h1:has-text("Hôm nay")');

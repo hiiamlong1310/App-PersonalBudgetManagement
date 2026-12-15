@@ -1,6 +1,6 @@
 /* Service worker tự viết: cache vỏ ứng dụng (HTML/JS/CSS/font) để mở nhanh và dùng được khi offline.
    KHÔNG cache gọi API GitHub (dữ liệu nằm trong IndexedDB, đã mã hoá). */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `finance-shell-${VERSION}`;
 const SCOPE = self.registration.scope; // .../<tên-repo>/
 
@@ -31,12 +31,23 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
-  // Tài nguyên tĩnh (có hash trong tên): cache trước
+  // Tài nguyên tĩnh có hash trong tên (/_next/static/, font, icon): cache trước.
+  if (/\/_next\/static\/|\.(?:woff2?|png|webmanifest)$/.test(url.pathname)) {
+    e.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        return res;
+      })),
+    );
+    return;
+  }
+  // Còn lại (dữ liệu chuyển trang của Next, tên file KHÔNG có hash): mạng trước, rơi về cache khi offline.
+  // Nếu cache trước, sau mỗi lần cập nhật app sẽ lấy nhầm dữ liệu cũ → Next phải tải lại cả trang ("Đang tải…") khi đổi tab.
   e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+    fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
-    })),
+    }).catch(() => caches.match(req)),
   );
 });
 
