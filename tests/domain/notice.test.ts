@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildAdvice } from '@/lib/domain/advice';
 import { ROLE } from '@/lib/domain/categories';
 import { Model } from '@/lib/domain/model';
-import { noticeCount, upcomingEvents, upcomingPlan } from '@/lib/domain/notice';
+import { noticeCount, periodTimeline, upcomingEvents, upcomingPlan } from '@/lib/domain/notice';
 import { buildToday } from '@/lib/domain/today';
 import type { CalendarDay, Dataset } from '@/lib/domain/types';
 import { parseDataset } from '@/lib/storage/schema';
@@ -72,5 +72,33 @@ describe('push.json', () => {
   it('tên thiết bị', () => {
     expect(deviceName('Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36')).toBe('Android · Chrome');
     expect(deviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0')).toBe('Windows · Edge');
+  });
+});
+
+describe('Time-Line (Hôm nay)', () => {
+  const D = '2026-12-15';
+  const m = new Model(withCal([
+    day('2026-12-14', { hen_ho: true, event: 'Đã qua' }),
+    day('2026-12-16', { xe: true }),
+    day('2026-12-20', { hen_ho: true, ban_be: true, event: 'Xem phim' }),
+  ]), D);
+  const d = buildToday(m, D);
+  const tl = periodTimeline(m, d);
+
+  it('phủ cả kỳ, đánh dấu hôm nay và ngày đã qua', () => {
+    expect(tl[0].date).toBe(d.start);
+    expect(tl[tl.length - 1].date).toBe(d.end);
+    expect(tl.filter((x) => x.isToday).map((x) => x.date)).toEqual([D]);
+    expect(tl.find((x) => x.date === '2026-12-14')!.isPast).toBe(true);
+  });
+
+  it('ngày có lịch chi và nhắc việc; mức mỗi lần chỉ từ hôm nay', () => {
+    const t20 = tl.find((x) => x.date === '2026-12-20')!;
+    expect(t20.spend.map((s) => s.order)).toEqual([ROLE.dating, ROLE.friends]);
+    expect(t20.event).toBe('Xem phim');
+    expect(t20.spend[0].per).toBe(d.rows.find((r) => r.order === ROLE.dating)!.G);
+    const past = tl.find((x) => x.date === '2026-12-14')!;
+    expect(past.spend[0].per).toBeUndefined();
+    expect(tl.find((x) => x.date === '2026-12-17')!.spend).toEqual([]);
   });
 });

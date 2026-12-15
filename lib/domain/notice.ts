@@ -1,5 +1,6 @@
 import { buildAdvice } from './advice';
 import { addDays, type ISODate } from './dates';
+import { periodDays } from './period';
 import type { Model } from './model';
 import { isCal, type Reminder, type TodayReport } from './today';
 
@@ -40,4 +41,25 @@ export function upcomingEvents(m: Model, from: ISODate, days = 14): Reminder[] {
 /** Số trên biểu tượng tab Thông báo: số cảnh báo hôm nay + số sự kiện diễn ra hôm nay. */
 export function noticeCount(m: Model, d: TodayReport): number {
   return buildAdvice(d).length + m.data.calendar.filter((c) => c.event && c.date === d.date).length;
+}
+
+/** Một ngày trên Time-Line: các khoản chi đã đánh dấu ở Lịch + nhắc việc. `per` chỉ có từ hôm nay trở đi. */
+export interface TimelineDay {
+  date: ISODate; isToday: boolean; isPast: boolean;
+  spend: { order: number; name: string; color: string; per?: number }[];
+  event: string;
+}
+
+/** Cả kỳ của `d`: mỗi ngày kèm khoản chi theo lịch và nhắc việc (để vẽ Time-Line ở tab Hôm nay). */
+export function periodTimeline(m: Model, d: TodayReport): TimelineDay[] {
+  const cal = d.rows.filter((r) => isCal(r.kind));
+  return periodDays(d.period).map((date): TimelineDay => {
+    const c = m.cal(date);
+    const past = date < d.date;
+    const spend = cal
+      .filter((r) => isCal(r.kind) && c?.[r.kind])
+      .map((r) => ({ order: r.order, name: r.name, color: r.color, per: past ? undefined : r.G }))
+      .sort((a, b) => a.order - b.order);
+    return { date, isToday: date === d.date, isPast: past, spend, event: c?.event ?? '' };
+  });
 }

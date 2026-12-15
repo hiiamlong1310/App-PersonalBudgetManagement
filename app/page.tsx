@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { CalendarDays, ChevronLeft, ChevronRight, Search, Target } from 'lucide-react';
 import { TodayBars } from '@/components/charts/TodayBars';
 import { UsageBar } from '@/components/charts/UsageBar';
-import { UpcomingEvents, UpcomingPlan } from '@/components/UpcomingCards';
+import { Timeline } from '@/components/Timeline';
 import { Card, Money, PageTitle, Seg } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { usePhone } from '@/lib/useMedia';
@@ -142,6 +142,8 @@ export default function TodayPage() {
         </Card>
       </div>
 
+      <Timeline d={dNow} today={today} />
+
       <Card
           className="mb-3" flush={phone} title={t('Chi tiết từng danh mục')} icon={Target}
           right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={setGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
@@ -155,10 +157,6 @@ export default function TodayPage() {
               </tr>
             } />
       </Card>
-      <div className="mb-3 grid gap-3 lg:grid-cols-2 lg:items-start">
-        <UpcomingPlan d={dNow} today={today} />
-        <UpcomingEvents today={today} />
-      </div>
     </>
   );
 }

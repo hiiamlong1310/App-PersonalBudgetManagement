@@ -247,7 +247,31 @@ const todayChart = await bottomOf(page.locator('main section:has(h2:has-text("Th
 ok(await page.getByText('Còn được chi hôm nay').first().isVisible() && todayChart <= FOLD, `Hôm nay: còn được chi + biểu đồ nằm trong màn hình đầu (đáy ${todayChart}px)`);
 const todayTxt = await page.locator('main').innerText();
 ok(!todayTxt.includes('Tiết kiệm & quỹ') && !todayTxt.includes('Khoản theo lịch'), 'Hôm nay: đã bỏ “Tiết kiệm & quỹ” và “Khoản theo lịch”');
-ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Hôm nay: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
+// Time-Line: gộp Lịch chi sắp tới + Nhắc việc, nằm trên bảng Chi tiết từng danh mục
+ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).count() === 0 && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).count() === 0, 'Hôm nay: không còn thẻ Lịch chi sắp tới / Nhắc việc 14 ngày tới');
+const tlY = await page.getByRole('heading', { name: 'Time-Line' }).boundingBox();
+const tbY = await page.getByRole('heading', { name: 'Chi tiết từng danh mục' }).boundingBox();
+ok(tlY && tbY && tlY.y < tbY.y, `Hôm nay: Time-Line nằm trên Chi tiết từng danh mục (${tlY && Math.round(tlY.y)} < ${tbY && Math.round(tbY.y)})`);
+const strip = page.locator('[data-tl-scroll]');
+const inView = () => strip.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return [...el.querySelectorAll('[data-tl-day]')].filter((b) => { const x = b.getBoundingClientRect(); return x.left >= r.left - 2 && x.right <= r.right + 2; }).map((b) => b.getAttribute('data-tl-day'));
+});
+let vis = await inView();
+ok(vis.length === 7 && vis[0] === '2026-12-14', `Time-Line: mở sẵn từ hôm nay, thấy 7 ngày (${vis[0]} → ${vis[vis.length - 1]})`);
+const dots = (d) => page.locator(`[data-tl-day="${d}"]`).getAttribute('data-dots');
+ok(await dots('2026-12-17') === '10' && await dots('2026-12-20') === '11' && await dots('2026-12-11') === '01' && await dots('2026-12-18') === '00', 'Time-Line: chấm xanh = chi, chấm cam = nhắc việc, có cả hai thì 2 chấm');
+await page.locator('[data-tl-day="2026-12-20"]').click();
+const det = await page.locator('[data-tl-detail]').innerText();
+ok(det.includes('Hẹn hò') && det.includes('Avengers Doom Day') && /152k\/lần/.test(det), 'Time-Line: chạm 20/12 → hiện khoản chi theo lịch và nhắc việc');
+await strip.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+await page.waitForTimeout(300);
+vis = await inView();
+ok(!vis.includes('2026-12-14'), `Time-Line: cuộn ngang xem các ngày khác trong kỳ (${vis[0]} → ${vis[vis.length - 1]})`);
+await page.locator('[data-tl-today]').click();
+await page.waitForTimeout(700);
+vis = await inView();
+ok(vis[0] === '2026-12-14' && (await page.locator('[data-tl-detail]').getAttribute('data-tl-detail')) === '2026-12-14', 'Time-Line: nút Về hôm nay → quay lại hôm nay và chọn hôm nay');
 // Máy tính: bảng "Chi tiết từng danh mục" luôn mở, gọn (6 cột), không phải cuộn ngang/dọc
 for (const [w, h] of [[390, 844], [360, 740], [1440, 900], [1280, 720], [1024, 768]]) {
   await page.setViewportSize({ width: w, height: h });

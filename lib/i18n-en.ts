@@ -598,4 +598,11 @@ export const EN: Record<string, string> = {
   'Quỹ cộng dồn': 'Rolling fund',
   'Nhóm danh mục': 'Category group',
   'Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.': 'Bar = spent this period before today vs the period budget (red = over). Special occasions use a rolling fund: the Period budget column shows the fund left at the start of the period.',
+  'Time-Line': 'Timeline',
+  'Chạm một ngày để xem chi tiết. Cuộn ngang để xem các ngày khác trong kỳ ({a} – {b}). Chấm xanh = có lịch chi, chấm cam = có nhắc việc.': 'Tap a day for details. Scroll sideways to see other days in the period ({a} – {b}). Blue dot = planned spending, orange dot = reminder.',
+  'Các ngày trong kỳ, cuộn ngang': 'Days in this period, scroll sideways',
+  '{wd}, {date}: {s} lịch chi, {e} nhắc việc': '{wd}, {date}: {s} planned spending, {e} reminders',
+  'Ngày có lịch chi': 'Planned spending day',
+  'Ngày có nhắc việc': 'Reminder day',
+  'Không có lịch chi hoặc nhắc việc ngày này.': 'No planned spending or reminders on this day.',
 };
