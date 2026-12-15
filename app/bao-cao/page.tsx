@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRightLeft, CalendarRange, ChartBar, CircleDollarSign, Landmark, LayoutGrid, PiggyBank, TableProperties, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowRightLeft, ChartBar, CircleDollarSign, TableProperties } from 'lucide-react';
 import { FundDonut } from '@/components/charts/FundDonut';
 import { InOutCard } from '@/components/InOutCard';
 import { ParetoDaily, type Kind, type Range } from '@/components/charts/ParetoDaily';
@@ -9,22 +9,19 @@ import { Waterfall } from '@/components/charts/Waterfall';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
-import { Card, Fold, Money, PageTitle, PeriodNav, Pill, Stat, Swap, type IconType } from '@/components/ui';
+import { Card, Fold, Money, PageTitle, PeriodNav, Pill, Swap } from '@/components/ui';
 import { SPEND_ORDERS } from '@/lib/domain/categories';
 import { scaleBg } from '@/lib/domain/colorScale';
 import type { Tone } from '@/lib/domain/tone';
-import { fmtDate, fmtDM, WEEKDAY_LABEL } from '@/lib/domain/dates';
+import { fmtDM, WEEKDAY_LABEL } from '@/lib/domain/dates';
 import { addPeriods, periodLabel, periodOf } from '@/lib/domain/period';
-import { buildReport, type DayRow, type EventRow } from '@/lib/domain/report';
+import { buildReport, type DayRow } from '@/lib/domain/report';
 import { fmt, fmtK, fmtPct } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
 import { t } from '@/lib/i18n';
 
 const rankTone = (s: string) => (s === 'Vượt ngân sách' ? 'bad' : s === 'Sắp hết' ? 'warn' : undefined);
 const shortCat = (n: string) => n.split(' & ')[0];
-const KPI_ICON: Record<string, IconType> = { income: TrendingUp, spend: TrendingDown, repay: Landmark, saving: PiggyBank, close: Wallet };
-/** Xanh: thu nhập, tiết kiệm. Đỏ: chi tiêu, trả nợ. Số dư: trung tính. */
-const KPI_TONE: Record<string, Tone | 'signed' | undefined> = { income: 'in', spend: 'out', repay: 'out', saving: 'signed' };
 
 export default function ReportPage() {
   const { model, today } = useApp();
@@ -63,12 +60,6 @@ export default function ReportPage() {
     { key: 'ft', header: t('Linh động'), num: true, render: (d) => <b><Money v={d.flexTotal} tone="out" /></b> },
     { key: 'fp', header: t('% LĐ luỹ kế'), num: true, render: (d) => (d.flexCumPct === null ? '' : fmtPct(d.flexCumPct)) },
     { key: 'xp', header: t('% CĐ luỹ kế'), num: true, render: (d) => (d.fixedCumPct === null ? '' : fmtPct(d.fixedCumPct)) },
-  ];
-
-  const evCols: Col<EventRow>[] = [
-    { key: 'd', header: t('Ngày'), sticky: true, render: (e) => fmtDate(e.date) },
-    { key: 'e', header: t('Sự kiện'), render: (e) => e.event },
-    { key: 's', header: t('Trạng thái'), render: (e) => <Pill tone={e.soon ? 'warn' : undefined}>{t(e.status)}</Pill> },
   ];
 
   const ranking = r.ranking.filter((x) => x.status !== 'Không phát sinh');
@@ -112,20 +103,7 @@ export default function ReportPage() {
         </div>
 
         <div className="space-y-3">
-          <Fold title={t('Các con số chính')} icon={LayoutGrid}>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-              {r.kpis.map((k, i) => (
-                <Stat
-                  key={k.key} icon={KPI_ICON[k.key] ?? Wallet} label={t(k.title)} value={<Money v={k.main} tone={KPI_TONE[k.key]} />}
-                  money={KPI_TONE[k.key] === 'out' ? 'out' : KPI_TONE[k.key] ? 'in' : undefined}
-                  className={i === r.kpis.length - 1 && r.kpis.length % 2 === 1 ? 'col-span-2 md:col-span-1' : ''}
-                  sub={k.key === 'close' ? (k.subAmount !== undefined ? t('Thực tế: {x}', { x: fmt(k.subAmount) }) : t('Chưa chốt')) : t('KH: {x}', { x: fmt(k.subAmount) })}
-                />
-              ))}
-            </div>
-          </Fold>
-
-          <Fold title={t('Dòng tiền: thực tế và kế hoạch')} icon={ArrowRightLeft} summary={<Money v={r.actual.result} tone="signed" />}>
+          <Fold defaultOpen title={t('Dòng tiền: thực tế và kế hoạch')} icon={ArrowRightLeft} summary={<Money v={r.actual.result} tone="signed" />}>
             <div className="grid gap-4 lg:grid-cols-2">
               {phone ? (
                 <RowList
@@ -151,7 +129,7 @@ export default function ReportPage() {
           </Fold>
 
           <Fold
-            title={t('Quỹ đã dùng')} icon={CircleDollarSign}
+            defaultOpen title={t('Quỹ đã dùng')} icon={CircleDollarSign}
             hint={t('Tô màu = đã dùng · đỏ = vượt · nét đứt = còn lại. Dịp đặc biệt tính theo quỹ cộng dồn. Số ở giữa = % đã chi so với ngân sách.')}
           >
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
@@ -159,7 +137,7 @@ export default function ReportPage() {
             </div>
           </Fold>
 
-          <Fold title={t('Số liệu theo ngày')} icon={TableProperties}>
+          <Fold defaultOpen title={t('Số liệu theo ngày')} icon={TableProperties}>
             {phone ? (
               <RowList
                 flat rows={r.daily} rowKey={(d) => d.date}
@@ -181,15 +159,6 @@ export default function ReportPage() {
                 rowClass={(d) => (d.isToday ? 'is-today' : d.weekday === 0 || d.weekday === 6 ? 'is-weekend' : undefined)}
               />
             )}
-          </Fold>
-
-          <Fold
-            title={t('Sự kiện trong kỳ')} icon={CalendarRange}
-            summary={r.events.length > 0 ? <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-600/12 px-2 text-[12.5px] font-bold text-brand-800">{r.events.length}</span> : undefined}
-          >
-            {r.events.length ? (phone ? (
-              <RowList flat rows={r.events} rowKey={(e) => e.date + e.event} title={(e) => e.event} sub={(e) => fmtDate(e.date)} value={(e) => <Pill tone={e.soon ? 'warn' : undefined}>{t(e.status)}</Pill>} />
-            ) : <DataTable cols={evCols} rows={r.events} rowKey={(e) => e.date + e.event} />) : <p className="py-2 text-[14px] text-faint">{t('Không có sự kiện nào trong kỳ.')}</p>}
           </Fold>
         </div>
       </Swap>

@@ -295,8 +295,12 @@ const hrowSum = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.r
 ok(hdayN > 0 && hrowSum === io.spend, `Lịch sử: ${hdayN} ngày, tổng các ngày = tổng kỳ (${hrowSum})`);
 const hdays = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-hist-day')));
 ok(hdays.every((d, i) => i === 0 || hdays[i - 1] > d), 'Lịch sử: ngày mới nhất ở trên');
+const hbox1 = await hdlg.boundingBox();
 await hdlg.locator('[data-hist-tab="income"]').click();
 ok(await hnm(hdlg.locator('[data-k="hist-total"]')) === io.income && await hdlg.locator('[data-hist-tab="income"]').getAttribute('aria-checked') === 'true', 'Lịch sử: đổi sang Thu nhập → tổng = thu nhập');
+const sizes = [];
+for (const k of ['repay', 'saving', 'spend', 'income']) { await hdlg.locator(`[data-hist-tab="${k}"]`).click(); await page.waitForTimeout(120); const b = await hdlg.boundingBox(); sizes.push(`${Math.round(b.width)}x${Math.round(b.height)}`); }
+ok(new Set([...sizes, `${Math.round(hbox1.width)}x${Math.round(hbox1.height)}`]).size === 1, `Lịch sử: kích thước cửa sổ cố định khi đổi nhóm (${sizes.join(', ')})`);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 ok(await hdlg.count() === 0 || !(await hdlg.isVisible()), 'Lịch sử: Esc đóng cửa sổ');
@@ -317,10 +321,10 @@ await page.waitForTimeout(400);
 ok(await scrollBox.count() === 0 && await ticks() > 7, `Báo cáo: bấm “Cả kỳ” → cả kỳ, không cuộn (${await ticks()} nhãn)`);
 await page.getByRole('radio', { name: '7 ngày' }).click();
 ok(await page.getByRole('heading', { name: 'Chi theo danh mục' }).isVisible(), 'Báo cáo: chi theo danh mục / ngân sách hiện ngay dưới');
-const kpi = page.getByRole('button', { name: 'Các con số chính' });
-ok(await kpi.getAttribute('aria-expanded') === 'false', 'Báo cáo: các phần khác thu gọn');
-await kpi.click();
-ok(await kpi.getAttribute('aria-expanded') === 'true', 'Báo cáo: chạm để mở phần thu gọn');
+const bodyTxt = await page.locator('main').innerText();
+ok(!bodyTxt.includes('Các con số chính') && !bodyTxt.includes('Sự kiện trong kỳ'), 'Báo cáo: đã bỏ “Các con số chính” và “Sự kiện trong kỳ”');
+const foldStates = await page.locator('main h2 > button[aria-expanded]').evaluateAll((es) => es.filter((e) => e.textContent.trim()).map((e) => [e.textContent.trim(), e.getAttribute('aria-expanded')]));
+ok(foldStates.length === 3 && foldStates.every(([, v]) => v === 'true'), `Báo cáo: ${foldStates.length} phần còn lại đều tự mở (${foldStates.map(([n]) => n).join(' · ')})`);
 
 // 7e. Điều hướng: Hôm nay · Báo cáo · Thông báo · Ngân sách · Thêm, nút ＋ tách riêng bên phải; Nhật ký = nút kính lúp trong Hôm nay
 await page.goto(`${BASE}/?today=2026-12-14`);

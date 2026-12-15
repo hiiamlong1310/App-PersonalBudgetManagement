@@ -62,7 +62,7 @@ export function InOutHistory({ open, onClose, model, from, to, today }: {
   const signed = (v: number) => `${v < 0 ? '−' : ''}${fmt(Math.abs(v), '0')}`;
 
   return (
-    <Modal open={!!open} onClose={onClose} wide title={t('Lịch sử theo ngày')}>
+    <Modal open={!!open} onClose={onClose} wide fixedHeight title={t('Lịch sử theo ngày')}>
       <div className="sticky top-0 z-10 -mx-5 bg-white/90 px-5 pb-2 pt-1 backdrop-blur-md">
       <div role="radiogroup" aria-label={t('Nhóm')} className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
         {GROUPS.map((x) => {
