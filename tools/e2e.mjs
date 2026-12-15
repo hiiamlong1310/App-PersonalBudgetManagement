@@ -613,6 +613,17 @@ const hrowSum = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.r
 ok(hdayN > 0 && hrowSum === flexTotal, `Lịch sử: ${hdayN} ngày, tổng các ngày = tổng kỳ (${hrowSum})`);
 const hdays = await hdlg.locator('[data-hist-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-hist-day')));
 ok(hdays.every((d, i) => i === 0 || hdays[i - 1] > d), 'Lịch sử: ngày mới nhất ở trên');
+// Tiêu đề dài xuống dòng (màn hẹp 260px): nút đóng vẫn nằm bên phải, cùng hàng tiêu đề
+await page.setViewportSize({ width: 260, height: 640 });
+await page.waitForTimeout(300);
+{
+  const db = await hdlg.boundingBox();
+  const cb = await hdlg.getByRole('button', { name: 'Đóng' }).boundingBox();
+  const tb = await hdlg.locator('h2').boundingBox();
+  ok(tb.height > 28 && cb.x + cb.width >= db.x + db.width - 24 && cb.y < tb.y + tb.height, `Cửa sổ pop-up: tiêu đề dài xuống dòng (${Math.round(tb.height)}px) mà nút đóng vẫn ở góc phải, không rơi xuống hàng riêng`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 ok(await hdlg.count() === 0 || !(await hdlg.isVisible()), 'Lịch sử: Esc đóng cửa sổ');
@@ -952,15 +963,140 @@ await page.keyboard.press('Escape');
 await page.waitForTimeout(500);
 ok(await why.count() === 0 || !(await why.isVisible()), 'Đóng chi tiết cảnh báo bằng Esc');
 ok(await panel.count() === 1, 'Đóng chi tiết cảnh báo → quay lại cửa sổ Thông báo (không bị ẩn theo)');
-// Nút đánh dấu: đã đọc ⇄ chưa đọc, đánh dấu tất cả
-const rb = adv.nth(1).locator('[data-read-btn]');
-await rb.click();
-ok(await adv.nth(1).getAttribute('data-read') === 'true' && await rb.getAttribute('aria-pressed') === 'true' && await badgeOf() === badge0 - 2, `Thông báo: bấm nút đánh dấu → đã đọc (số trên chuông ${await badgeOf()})`);
-await rb.click();
-ok(await adv.nth(1).getAttribute('data-read') === 'false' && await badgeOf() === badge0 - 1, 'Thông báo: bấm lần nữa → trở lại chưa đọc');
-await panel.locator('[data-mark-all]').click();
-await page.waitForTimeout(300);
-ok(await badgeOf() === 0 && await advUl.locator('[data-read="false"]').count() === 0 && /Đã đọc hết/.test(await panel.innerText()), 'Thông báo: “Đánh dấu tất cả đã đọc” → hết số trên chuông');
+// Không còn nút đánh dấu đã đọc / chưa đọc; sự kiện & lịch chi sắp tới không có đánh dấu đọc
+ok(await panel.locator('[data-read-btn], [data-mark-all]').count() === 0, 'Thông báo: không còn nút đánh dấu đã đọc / chưa đọc, cũng không còn “đánh dấu tất cả”');
+ok(await panel.locator('[data-plan-day], [data-event-day]').count() > 0 && await panel.locator('[data-plan-day][data-read], [data-event-day][data-read]').count() === 0 && await panel.locator('[data-plan-day], [data-event-day]').evaluateAll((els) => els.every((e) => getComputedStyle(e).filter === 'none')), 'Thông báo: sự kiện và lịch chi sắp tới không có đánh dấu đọc, không bị mờ');
+// Đã đọc thì mờ hẳn so với chưa đọc
+await page.waitForTimeout(350);
+// (Làm mờ bằng filter: hiệu ứng xuất hiện .stagger giữ opacity = 1 nên opacity không dùng được)
+const fOf = (l) => l.evaluate((e) => getComputedStyle(e).filter);
+const fRead = await fOf(adv.first()), fUnread = await fOf(adv.nth(1));
+const fAlpha = Number(/opacity\(([\d.]+)\)/.exec(fRead)?.[1] ?? 1);
+ok(fUnread === 'none' && fAlpha <= 0.5, `Thông báo: cảnh báo đã đọc mờ hẳn (${fRead}) so với chưa đọc (${fUnread})`);
+
+// Vuốt để đóng cửa sổ (điện thoại, cảm ứng thật qua CDP): vuốt xuống từ thanh nắm, hoặc từ trái sang phải
+const touchBegin = async (x, y) => {
+  const c = await ctx.newCDPSession(page);
+  await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  const P = (a, b) => ({ x: a, y: b, id: 1 });
+  let cx = x, cy = y;
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [P(x, y)] });
+  return {
+    to: async (nx, ny, n = 6) => {
+      for (let i = 1; i <= n; i++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [P(cx + ((nx - cx) * i) / n, cy + ((ny - cy) * i) / n)] });
+      cx = nx; cy = ny;
+    },
+    end: async () => {
+      await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await c.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+      await c.detach();
+      await page.waitForTimeout(550);
+    },
+  };
+};
+const touchSwipe = async (x0, y0, x1, y1) => { const t = await touchBegin(x0, y0); await t.to(x1, y1); await t.end(); };
+const openWhy = async (i) => { await adv.nth(i).locator('button').first().click(); await why.waitFor(); await page.waitForTimeout(500); };
+const gone = async (loc) => (await loc.count()) === 0 || !(await loc.isVisible());
+const lastAdv = nAdv - 1;
+// Cửa sổ chi tiết cảnh báo: vuốt xuống từ thanh nắm → đóng, quay lại cửa sổ Thông báo
+await openWhy(lastAdv);
+const grabBox = await why.locator('[data-grab]').first().boundingBox();
+ok(grabBox && grabBox.width > 300 && grabBox.height >= 12, `Cửa sổ pop-up: thanh nắm trải hết chiều ngang (${grabBox && Math.round(grabBox.width)}×${grabBox && Math.round(grabBox.height)}px)`);
+{
+  const g0 = await why.boundingBox();
+  const t = await touchBegin(grabBox.x + grabBox.width / 2, grabBox.y + 7);
+  await t.to(grabBox.x + grabBox.width / 2, grabBox.y + 40);
+  const mid = await why.boundingBox();
+  ok(mid.y > g0.y + 25, `Cửa sổ pop-up: vuốt xuống từ thanh nắm → cửa sổ chạy theo ngón tay (${Math.round(mid.y - g0.y)}px)`);
+  await t.to(grabBox.x + grabBox.width / 2, grabBox.y + 130);
+  await t.end();
+  ok(await gone(why) && await panel.count() === 1, 'Cửa sổ pop-up: vuốt xuống từ thanh nắm → đóng, trả về cửa sổ Thông báo trước đó');
+}
+// Vuốt xuống ngắn (chưa đủ) → bật về chỗ cũ, không đóng
+await openWhy(lastAdv);
+{
+  const g0 = await why.boundingBox();
+  const gb = await why.locator('[data-grab]').first().boundingBox();
+  await touchSwipe(gb.x + gb.width / 2, gb.y + 7, gb.x + gb.width / 2, gb.y + 7 + 22);
+  const g1 = await why.boundingBox();
+  ok(!(await gone(why)) && Math.abs(g1.y - g0.y) < 1, 'Cửa sổ pop-up: vuốt xuống chưa đủ xa → bật về chỗ cũ, không đóng');
+  // Vuốt dọc giữa thân cửa sổ (cuộn) hoặc vuốt xuống từ giữa trang không đóng
+  await touchSwipe(g0.x + g0.width / 2, g0.y + g0.height * 0.55, g0.x + g0.width / 2, g0.y + g0.height * 0.55 + 160);
+  ok(!(await gone(why)), 'Cửa sổ pop-up: vuốt xuống từ giữa thân cửa sổ (không phải thanh nắm) thì không đóng');
+  // Vuốt xuống từ dòng tiêu đề (không phải nút) → đóng
+  const hb = await why.locator('header').first().boundingBox();
+  await touchSwipe(hb.x + 60, hb.y + hb.height / 2, hb.x + 60, hb.y + hb.height / 2 + 150);
+  ok(await gone(why) && await panel.count() === 1, 'Cửa sổ pop-up: vuốt xuống từ dòng tiêu đề cũng đóng');
+}
+// Vuốt từ trái sang phải trong cửa sổ → đóng
+await openWhy(lastAdv);
+{
+  const row = why.locator('[data-adv-tx]').first();
+  await row.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  const rb = await row.boundingBox();
+  const y = rb.y + rb.height / 2;
+  await touchSwipe(rb.x + 24, y, rb.x + 24 + 24, y + 2);
+  ok(!(await gone(why)), 'Cửa sổ pop-up: vuốt sang phải chưa đủ xa → không đóng');
+  await touchSwipe(rb.x + 24, y, rb.x + 24 + 220, y + 6);
+  ok(await gone(why) && await panel.count() === 1, 'Cửa sổ pop-up: vuốt từ trái sang phải → đóng, trả về cửa sổ Thông báo');
+  // Nút đóng luôn nằm bên phải, cùng hàng tiêu đề, kể cả khi tiêu đề dài xuống dòng
+  await openWhy(lastAdv);
+  const d = await why.boundingBox();
+  const cb = await why.getByRole('button', { name: 'Đóng' }).first().boundingBox();
+  ok(cb.x + cb.width >= d.x + d.width - 24, 'Cửa sổ pop-up: nút đóng nằm sát bên phải');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+}
+// Cửa sổ Thông báo: vuốt từ trái sang phải → ẩn; chưa đủ xa thì bật về
+{
+  const hb0 = await panel.getByRole('heading', { name: 'Cảnh báo hôm nay' }).boundingBox();
+  const p0 = await panel.boundingBox();
+  const t = await touchBegin(hb0.x + 8, hb0.y + hb0.height / 2);
+  await t.to(hb0.x + 8 + 34, hb0.y + hb0.height / 2 + 1);
+  const mid = await panel.boundingBox();
+  ok(mid.x > p0.x + 20, `Thông báo: vuốt sang phải → cửa sổ chạy theo ngón tay (${Math.round(mid.x - p0.x)}px)`);
+  await t.to(hb0.x + 8 + 20, hb0.y + hb0.height / 2 + 1);
+  await t.end();
+  const p1 = await panel.boundingBox();
+  ok(p1 && Math.abs(p1.x - p0.x) < 1, 'Thông báo: vuốt sang phải chưa đủ xa → bật về chỗ cũ, vẫn mở');
+  await touchSwipe(hb0.x + 8, hb0.y + hb0.height / 2, hb0.x + 8 + 230, hb0.y + hb0.height / 2 + 5);
+  ok(await panel.count() === 0 && await bellBtn.getAttribute('aria-expanded') === 'false' && await page.locator('h1:has-text("Hôm nay")').count() === 1, 'Thông báo: vuốt từ trái sang phải → ẩn cửa sổ, quay lại màn hình đang xem');
+  await bellBtn.click();
+  await panel.waitFor();
+  await page.waitForTimeout(450);
+  ok(await panel.evaluate((e) => !e.style.translate && !e.style.visibility) && await panel.boundingBox().then((b) => Math.abs(b.x - p0.x) < 1), 'Thông báo: mở lại sau khi vuốt đóng → cửa sổ về đúng chỗ, không bị lệch');
+  // Vuốt xuống từ dòng tiêu đề của cửa sổ → ẩn
+  const th = await panel.locator('header').first().locator('h2').boundingBox();
+  await touchSwipe(th.x + 10, th.y + th.height / 2, th.x + 10, th.y + th.height / 2 + 140);
+  ok(await panel.count() === 0, 'Thông báo: vuốt xuống từ dòng tiêu đề → ẩn cửa sổ');
+  // Cuộn dọc trong cửa sổ không làm ẩn
+  await bellBtn.click();
+  await panel.waitFor();
+  await page.waitForTimeout(450);
+  const p2 = await panel.boundingBox();
+  await touchSwipe(p2.x + 60, p2.y + p2.height * 0.6, p2.x + 60, p2.y + p2.height * 0.6 - 120);
+  ok(await panel.count() === 1, 'Thông báo: vuốt dọc để cuộn trong cửa sổ thì không ẩn');
+  // Cửa sổ Giao diện & ngôn ngữ cũng vuốt sang phải để ẩn
+  await page.locator('[data-look-btn]').click();
+  await page.locator('[data-look-panel]').waitFor();
+  await page.waitForTimeout(450);
+  const lb = await page.locator('[data-look-panel] header').first().locator('h2').boundingBox();
+  await touchSwipe(lb.x + 8, lb.y + lb.height / 2, lb.x + 8 + 230, lb.y + lb.height / 2 + 4);
+  ok(await page.locator('[data-look-panel]').count() === 0, 'Giao diện & ngôn ngữ: vuốt từ trái sang phải → ẩn cửa sổ');
+  await bellBtn.click();
+  await panel.waitFor();
+  await page.waitForTimeout(450);
+}
+
+// Xem chi tiết từng cảnh báo = đã đọc; hết thì số trên chuông về 0
+for (let i = 0; i < nAdv; i++) {
+  if (await adv.nth(i).getAttribute('data-read') === 'true') continue;
+  await openWhy(i);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(450);
+}
+ok(await badgeOf() === 0 && await advUl.locator('[data-read="false"]').count() === 0 && /Đã đọc hết/.test(await panel.innerText()), 'Thông báo: xem hết các cảnh báo → hết số trên chuông, “Đã đọc hết”');
 // Trạng thái đã đọc nhớ trên thiết bị: tải lại vẫn giữ
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
@@ -1066,18 +1202,31 @@ const SWL = [270, 330, 90, 334], SWR = [90, 330, 270, 334];
 const routeBefore = new URL(page.url()).pathname;
 const seq = [];
 seq.push(await where());                       // out
-await sw(...SWR); seq.push(await where());     // ở đầu: không đổi → out
 await sw(...SWL); seq.push(await where());     // in
 await sw(...SWL); seq.push(await where());     // cal
 await sw(...SWL); seq.push(await where());     // ở cuối: không đổi → cal
 await sw(...SWR); seq.push(await where());     // in
 await sw(...SWR); seq.push(await where());     // out
-ok(seq.join('>') === 'out>out>in>cal>cal>in>out' && new URL(page.url()).pathname === routeBefore, `Nhập nhanh: lướt trái Tiền chi → Tiền thu → Lịch chi, lướt phải đi ngược lại, hai đầu không đổi (${seq.join(' > ')}), không đổi tab trang`);
+ok(seq.join('>') === 'out>in>cal>cal>in>out' && new URL(page.url()).pathname === routeBefore, `Nhập nhanh: lướt trái Tiền chi → Tiền thu → Lịch chi, lướt phải đi ngược lại, cuối dãy không đổi (${seq.join(' > ')}), không đổi tab trang`);
 const amtIn = await calDlg.getByLabel('Số tiền', { exact: true }).boundingBox();
 await sw(amtIn.x + amtIn.width - 20, amtIn.y + amtIn.height / 2, amtIn.x + 20, amtIn.y + amtIn.height / 2 + 4);
 const vOnly = [await where()];
 await sw(150, 300, 200, 470); vOnly.push(await where());
 ok(vOnly.join() === 'out,out', 'Nhập nhanh: lướt bắt đầu trên ô nhập hoặc lướt chéo/dọc thì không đổi mục');
+// Ở bước đầu (Tiền chi) lướt từ trái sang phải không còn bước trước → đóng cửa sổ; vuốt xuống từ thanh nắm cũng đóng
+const reopenQuick = async () => { await page.locator('nav button[aria-label="Nhập nhanh"]').click(); await calDlg.waitFor(); await page.waitForTimeout(600); };
+await sw(...SWR);
+await page.waitForTimeout(200);
+ok(!(await calDlg.isVisible()), 'Nhập nhanh: ở bước đầu lướt từ trái sang phải → đóng cửa sổ');
+await reopenQuick();
+ok(await where() === 'out' && await calDlg.evaluate((e) => !e.style.translate), 'Nhập nhanh: mở lại sau khi vuốt đóng → cửa sổ về đúng chỗ');
+{
+  const gb = await calDlg.locator('[data-grab]').first().boundingBox();
+  await sw(gb.x + gb.width / 2, gb.y + 7, gb.x + gb.width / 2 + 3, gb.y + 7 + 130);
+  await page.waitForTimeout(200);
+  ok(!(await calDlg.isVisible()), 'Nhập nhanh: vuốt xuống từ thanh nắm → đóng cửa sổ');
+  await reopenQuick();
+}
 await cdpQ.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 await cdpQ.detach();
 

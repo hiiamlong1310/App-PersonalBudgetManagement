@@ -247,11 +247,12 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
     if (current && current.flow !== f) setCat('');
   };
   // Lướt ngang trong cửa sổ: Tiền chi → Tiền thu → Lịch chi (và ngược lại). Đang sửa giao dịch thì không lướt, tránh đổi nhầm loại.
-  const swipeStep = (step: 1 | -1) => {
+  const swipeStep = (step: 1 | -1): boolean | void => {
     if (editing || !onTab) return;
     const at = onCal ? 2 : flow === 'in' ? 1 : 0;
     const to = at + step;
-    if (to < 0 || to > 2) return;
+    if (to < 0) return false; // đang ở bước đầu mà vuốt sang phải → cửa sổ tự đóng
+    if (to > 2) return;
     if (to === 2) { onTab('cal'); return; }
     if (onCal) onTab('tx');
     switchFlow(to === 1 ? 'in' : 'out');

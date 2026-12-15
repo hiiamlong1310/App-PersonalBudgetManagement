@@ -641,9 +641,6 @@ export const EN: Record<string, string> = {
   'Rút tiết kiệm': 'Savings withdrawal',
   'Gửi tiết kiệm': 'Savings deposit',
   // ── Thông báo dạng cửa sổ nổi, đã đọc / chưa đọc ──
-  'Đánh dấu đã đọc': 'Mark as read',
-  'Đánh dấu chưa đọc': 'Mark as unread',
-  'Đánh dấu tất cả đã đọc': 'Mark all as read',
   'Ẩn thông báo': 'Hide notifications',
   '{n} chưa đọc': '{n} unread',
   'Đã đọc hết': 'All read',

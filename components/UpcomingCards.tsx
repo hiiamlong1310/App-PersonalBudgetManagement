@@ -4,8 +4,7 @@ import { CalendarClock, CalendarDays, CalendarHeart } from 'lucide-react';
 import { useQuick } from '@/components/Shell';
 import { Card, IconAction } from '@/components/ui';
 import { diffDays, fmtDM, WEEKDAY_LABEL, weekday, type ISODate } from '@/lib/domain/dates';
-import { eventReadKey, planReadKey, upcomingEvents, upcomingPlan } from '@/lib/domain/notice';
-import { ReadBtn } from '@/components/ReadBtn';
+import { upcomingEvents, upcomingPlan } from '@/lib/domain/notice';
 import type { TodayReport } from '@/lib/domain/today';
 import { fmtK } from '@/lib/format';
 import { cn, pick, t } from '@/lib/i18n';
@@ -35,7 +34,7 @@ function useLeft(today: ISODate) {
 }
 
 /** Lịch chi sắp tới: các ngày đã đánh dấu ở Lịch từ hôm nay đến hết kỳ + mức được chi mỗi lần. Dùng ở Hôm nay và Thông báo. */
-export function UpcomingPlan({ d, today, isRead, onToggleRead }: { d: TodayReport; today: ISODate; isRead?: (key: string) => boolean; onToggleRead?: (key: string) => void }) {
+export function UpcomingPlan({ d, today }: { d: TodayReport; today: ISODate }) {
   const { model } = useApp();
   const { openCalendar } = useQuick();
   const plan = useMemo(() => upcomingPlan(model, d), [model, d]);
@@ -53,7 +52,7 @@ export function UpcomingPlan({ d, today, isRead, onToggleRead }: { d: TodayRepor
       ) : (
         <ul className="stagger space-y-1.5" aria-label={t('Lịch chi sắp tới')}>
           {plan.map((p) => (
-            <li key={p.date} data-read={isRead?.(planReadKey(p.date)) ?? false} data-plan-day={p.date} className={`flex items-center gap-2.5 rounded-2xl bg-white/60 px-2.5 py-1.5 ring-1 sm:gap-3 sm:px-3 sm:py-2 ring-slate-900/[.05] transition-opacity duration-200 ${isRead?.(planReadKey(p.date)) ? 'opacity-60' : ''}`}>
+            <li key={p.date} data-plan-day={p.date} className="flex items-center gap-2.5 rounded-2xl bg-white/60 px-2.5 py-1.5 ring-1 ring-slate-900/[.05] sm:gap-3 sm:px-3 sm:py-2">
               <DateChip date={p.date} today={p.date === today} />
               <div className="min-w-0 flex-1">
                 <div className={`text-[12px] font-semibold ${p.date === today ? 'text-brand-700' : 'text-faint'}`}>{t(WEEKDAY_LABEL[weekday(p.date)])} · {left(p.date)}</div>
@@ -69,7 +68,6 @@ export function UpcomingPlan({ d, today, isRead, onToggleRead }: { d: TodayRepor
                   </div>
                 ))}
               </div>
-              {onToggleRead && <ReadBtn read={isRead?.(planReadKey(p.date)) ?? false} onToggle={() => onToggleRead(planReadKey(p.date))} />}
             </li>
           ))}
         </ul>
@@ -79,7 +77,7 @@ export function UpcomingPlan({ d, today, isRead, onToggleRead }: { d: TodayRepor
 }
 
 /** Nhắc việc 14 ngày tới. */
-export function UpcomingEvents({ today, isRead, onToggleRead }: { today: ISODate; isRead?: (key: string) => boolean; onToggleRead?: (key: string) => void }) {
+export function UpcomingEvents({ today }: { today: ISODate }) {
   const { model } = useApp();
   const events = useMemo(() => upcomingEvents(model, today), [model, today]);
   const left = useLeft(today);
@@ -88,13 +86,12 @@ export function UpcomingEvents({ today, isRead, onToggleRead }: { today: ISODate
       {events.length === 0 ? <p className="py-1 text-[14px] text-faint">{t('Không có sự kiện nào.')}</p> : (
         <ul className="stagger space-y-1.5" aria-label={t('Nhắc việc 14 ngày tới')}>
           {events.map((r) => (
-            <li key={r.date + r.event} data-read={isRead?.(eventReadKey(r.date, r.event)) ?? false} data-event-day={r.date} className={`flex items-center gap-2.5 rounded-2xl bg-white/60 px-2.5 py-1.5 ring-1 sm:gap-3 sm:px-3 sm:py-2 ring-slate-900/[.05] transition-opacity duration-200 ${isRead?.(eventReadKey(r.date, r.event)) ? 'opacity-60' : ''}`}>
+            <li key={r.date + r.event} data-event-day={r.date} className="flex items-center gap-2.5 rounded-2xl bg-white/60 px-2.5 py-1.5 ring-1 ring-slate-900/[.05] sm:gap-3 sm:px-3 sm:py-2">
               <DateChip date={r.date} today={r.date === today} />
               <div className="min-w-0 flex-1">
                 <div className={`text-[12px] font-semibold ${r.date === today ? 'text-brand-700' : 'text-faint'}`}>{t(WEEKDAY_LABEL[weekday(r.date)])} · {left(r.date)}</div>
                 <div className="text-pretty text-[14px] font-medium leading-snug text-ink">{r.event}</div>
               </div>
-              {onToggleRead && <ReadBtn read={isRead?.(eventReadKey(r.date, r.event)) ?? false} onToggle={() => onToggleRead(eventReadKey(r.date, r.event))} />}
             </li>
           ))}
         </ul>

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
 import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
-import { useSheetSwipe } from '@/components/useTabSwipe';
+import { useSheetSwipe, useSwipeDismiss } from '@/components/useTabSwipe';
 import { toneClass, type Tone } from '@/lib/domain/tone';
 import { fmt } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -267,8 +267,8 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
   tabs?: ReactNode; wide?: boolean | 'xl'; keepMounted?: boolean;
   /** Giữ khung cao cố định (không co giãn theo nội dung); phần thân tự cuộn. */
   fixedHeight?: boolean;
-  /** Lướt ngang trong cửa sổ trên màn hình cảm ứng: sang trái = 1 (mục kế tiếp), sang phải = -1. Thiếu = không bắt lướt. */
-  onSwipe?: (step: 1 | -1) => void;
+  /** Lướt ngang trong cửa sổ trên màn hình cảm ứng: sang trái = 1 (mục kế tiếp), sang phải = -1. Thiếu = không bắt lướt. Trả về `false` khi sang phải mà không còn mục trước → cửa sổ đóng. */
+  onSwipe?: (step: 1 | -1) => void | boolean;
   /** Thu gọn: ẩn thanh nắm, tiêu đề/thẻ và chân cửa sổ (đang nhập ghi chú trên điện thoại, nhường chỗ cho bàn phím). */
   compact?: boolean;
 }) {
@@ -286,7 +286,10 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
     return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; markModal(-1); };
   }, [open, onClose]);
   const hidden = !mounted;
-  useSheetSwipe(panel, !!onSwipe && !hidden && !closing, (n) => onSwipe?.(n));
+  // Điện thoại: vuốt xuống từ thanh nắm / tiêu đề, hoặc vuốt từ trái sang phải để đóng. Cửa sổ đã dùng lướt ngang
+  // (Nhập nhanh) thì vuốt phải chỉ đóng khi không còn mục trước đó để lùi.
+  const dismiss = useSwipeDismiss(panel, { enabled: !hidden && !closing, onDismiss: onClose, right: !onSwipe });
+  useSheetSwipe(panel, !!onSwipe && !hidden && !closing, (n) => { if (onSwipe?.(n) === false && n === -1) dismiss('x'); });
   if (hidden && !(keepMounted && warm)) return null;
   return (
     <div
@@ -298,12 +301,15 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
         ref={panel} role="dialog" aria-modal="true" aria-labelledby={id}
         className={`sheet-panel relative flex ${fixedHeight ? 'h-[calc(100dvh-12px)] sm:h-[min(720px,calc(100dvh-48px))] short:h-[calc(100dvh-16px)]' : 'max-h-[92dvh]'} w-full flex-col short:max-h-[calc(100dvh-16px)] rounded-t-[28px] sm:rounded-[28px] ${wide === 'xl' ? 'sm:max-w-2xl md:max-w-3xl' : wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} ${hidden ? 'translate-y-full sm:translate-y-0' : closing ? 'sheet-out' : 'sheet-in'}`}
       >
-        <div className={`mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-900/15 sm:hidden ${compact ? '!hidden' : ''}`} aria-hidden="true" />
+        {/* Thanh nắm: vùng chạm cao 14px (như cũ) nhưng rộng hết chiều ngang; vuốt xuống từ đây (hoặc từ tiêu đề) để đóng */}
+        <div data-grab="" className={`relative h-3.5 w-full shrink-0 touch-none sm:hidden ${compact ? '!hidden' : ''}`} aria-hidden="true">
+          <span className="absolute left-1/2 top-2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-slate-900/15" />
+        </div>
         {/* Có hàng thẻ: điện thoại bỏ dòng tiêu đề (vẫn đọc được cho trình đọc màn hình), thẻ nằm cùng hàng nút đóng */}
-        <header className={`${compact ? 'hidden' : 'flex'} shrink-0 flex-wrap items-center justify-between gap-x-2 px-4 sm:px-5 sm:pt-4 ${tabs ? 'gap-y-2 pb-2 pt-2' : 'pb-2 pt-3'}`}>
-          <h2 id={id} className={`font-display text-[19px] font-bold tracking-[-0.01em] text-ink ${tabs ? 'max-sm:sr-only sm:flex-1' : ''}`}>{title}</h2>
+        <header data-grab="" className={`${compact ? 'hidden' : 'flex'} shrink-0 touch-none flex-wrap items-center justify-between gap-x-2 px-4 sm:px-5 sm:pt-4 ${tabs ? 'gap-y-2 pb-2 pt-2' : 'pb-2 pt-3'}`}>
+          <h2 id={id} className={`font-display text-[19px] font-bold tracking-[-0.01em] text-ink ${tabs ? 'max-sm:sr-only sm:flex-1' : 'min-w-0 flex-1'}`}>{title}</h2>
           {tabs && <div className="min-w-0 flex-1 sm:order-last sm:basis-full">{tabs}</div>}
-          <button aria-label={t('Đóng')} onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-slate-900/[.06] active:scale-90">
+          <button aria-label={t('Đóng')} onClick={onClose} className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-slate-900/[.06] active:scale-90">
             <X size={20} />
           </button>
         </header>

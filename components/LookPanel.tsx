@@ -32,7 +32,7 @@ export function LookPanel({ onClose }: { onClose: () => void }) {
   const catLang = useCatLang();
   return (
     <PopPanel label="Giao diện & ngôn ngữ" onClose={onClose} className="desk:w-[25rem]!" data-look-panel="">
-      <header className="flex items-center gap-2 px-4 pb-2 pt-3">
+      <header data-grab="" className="flex touch-none items-center gap-2 px-4 pb-2 pt-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600/10 text-brand-700"><Palette size={17} strokeWidth={2.2} aria-hidden="true" /></span>
         <h2 className="min-w-0 flex-1 font-display text-[16px] font-bold leading-tight text-ink">{t('Giao diện & ngôn ngữ')}</h2>
         <IconAction label={t('Đóng')} kind="ghost" onClick={onClose} data-look-close=""><X size={20} aria-hidden="true" /></IconAction>

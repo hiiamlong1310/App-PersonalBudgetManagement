@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { ChevronUp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { adviceKey, type Advice } from '@/lib/domain/advice';
-import { ReadBtn } from '@/components/ReadBtn';
 import { fmtK } from '@/lib/format';
 import { cn, t } from '@/lib/i18n';
 
@@ -34,10 +33,10 @@ export { adviceKey };
  * Nút bên phải dòng đầu: "+n" để xổ hết, bấm lại (˄) để thu gọn.
  * Chạm vào một cảnh báo → `onOpen` (xem vì sao).
  */
-export function AdviceList({ items, max = 1, onOpen, isRead, onToggleRead }: {
+export function AdviceList({ items, max = 1, onOpen, isRead }: {
   items: Advice[]; max?: number; onOpen?: (a: Advice) => void;
-  /** Đã đọc: dòng mờ đi + nút đánh dấu. */
-  isRead?: (a: Advice) => boolean; onToggleRead?: (a: Advice) => void;
+  /** Đã đọc: cả dòng mờ đi hẳn so với cảnh báo chưa đọc. */
+  isRead?: (a: Advice) => boolean;
 }) {
   const [all, setAll] = useState(false);
   if (items.length === 0) return null;
@@ -53,7 +52,7 @@ export function AdviceList({ items, max = 1, onOpen, isRead, onToggleRead }: {
         return (
           <li
             key={adviceKey(a)} data-read={read} data-advice=""
-            className={`flex items-center rounded-2xl ring-inset transition-[box-shadow,opacity] duration-200 ${read ? 'opacity-60' : ''} ${bad ? 'bg-red-50/90 text-red-900 ring-red-200/80' : 'bg-amber-50/90 text-amber-950 ring-amber-200/80'} ring-1`}
+            className={`flex items-center rounded-2xl ring-inset transition-[box-shadow,filter] duration-200 ${read ? '[filter:opacity(.42)_saturate(.55)]' : ''} ${bad ? 'bg-red-50/90 text-red-900 ring-red-200/80' : 'bg-amber-50/90 text-amber-950 ring-amber-200/80'} ring-1`}
           >
             <button
               type="button" onClick={() => onOpen?.(a)} title={t('Chạm để xem vì sao')}
@@ -65,7 +64,6 @@ export function AdviceList({ items, max = 1, onOpen, isRead, onToggleRead }: {
                 {adviceText(a)}
               </span>
             </button>
-            {onToggleRead && <ReadBtn read={read} onToggle={() => onToggleRead(a)} className="mr-1.5" />}
             {i === 0 && more && (
               <button
                 type="button" onClick={() => setAll((v) => !v)} aria-expanded={all}

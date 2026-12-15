@@ -1,6 +1,6 @@
 'use client';
 import { useMemo } from 'react';
-import { Bell, CheckCheck, CircleCheck, TriangleAlert, X } from 'lucide-react';
+import { Bell, CircleCheck, TriangleAlert, X } from 'lucide-react';
 import { AdviceList } from '@/components/AdviceList';
 import { PopPanel } from '@/components/PopPanel';
 import { PushSettings } from '@/components/PushSettings';
@@ -8,27 +8,26 @@ import { UpcomingEvents, UpcomingPlan } from '@/components/UpcomingCards';
 import { Card, IconAction } from '@/components/ui';
 import { buildAdvice, type Advice } from '@/lib/domain/advice';
 import { fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
-import { adviceReadKey, eventReadKey, noticeKeys, planReadKey, upcomingEvents, upcomingPlan } from '@/lib/domain/notice';
+import { adviceReadKey, noticeKeys } from '@/lib/domain/notice';
 import { buildToday, type TodayReport } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
-import { markRead, useRead } from '@/lib/prefs';
+import { useRead } from '@/lib/prefs';
 import { useApp } from '@/lib/storage/store';
 
 const Count = ({ n }: { n: number }) => (
   <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-600/12 px-2 text-[12.5px] font-bold text-brand-800">{n}</span>
 );
 
-/** Số thông báo chưa đọc (đếm trên chuông). Dùng chung cho Shell và cửa sổ thông báo. */
+/** Số cảnh báo chưa đọc (đếm trên chuông). Dùng chung cho Shell và cửa sổ thông báo. */
 export function useUnread(d: TodayReport): { keys: string[]; unread: number } {
-  const { model } = useApp();
   const read = useRead();
-  const keys = useMemo(() => noticeKeys(model, d), [model, d]);
+  const keys = useMemo(() => noticeKeys(d), [d]);
   return { keys, unread: keys.filter((k) => !read.has(k)).length };
 }
 
 /**
  * Cửa sổ Thông báo: bật/tắt bằng nút chuông, nổi trên trang đang xem (không chuyển tab).
- * Chạm vào cảnh báo để xem chi tiết = đã đọc; mỗi thông báo có nút đánh dấu đã đọc / chưa đọc.
+ * Chạm vào cảnh báo để xem chi tiết = đã đọc (dòng mờ đi hẳn so với cảnh báo chưa đọc). Sự kiện và lịch chi sắp tới không có đánh dấu đọc.
  */
 export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => void; onOpenWhy: (a: Advice) => void; escape: boolean }) {
   const { model, today } = useApp();
@@ -36,20 +35,10 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
   const advice = useMemo(() => buildAdvice(d), [d]);
   const read = useRead();
   const { unread } = useUnread(d);
-  const isRead = (k: string) => read.has(k);
-  const toggle = (k: string) => markRead([k], !read.has(k));
-
-  const markAll = () => {
-    markRead([
-      ...advice.map((a) => adviceReadKey(today, a)),
-      ...upcomingPlan(model, d).map((p) => planReadKey(p.date)),
-      ...upcomingEvents(model, today).map((e) => eventReadKey(e.date, e.event)),
-    ]);
-  };
 
   return (
     <PopPanel label="Thông báo" onClose={onClose} escape={escape} data-notice-panel="">
-        <header className="flex items-center gap-2 px-3 pb-2 pt-2.5 sm:px-4 sm:pt-3">
+        <header data-grab="" className="flex touch-none items-center gap-2 px-3 pb-2 pt-2.5 sm:px-4 sm:pt-3">
           <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600/10 text-brand-700 sm:flex"><Bell size={17} strokeWidth={2.2} aria-hidden="true" /></span>
           <div className="min-w-0 flex-1 leading-tight">
             <h2 className="font-display text-[16px] font-bold text-ink">{t('Thông báo')}</h2>
@@ -57,7 +46,6 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
               {t('{wd}, {date}', { wd: t(WEEKDAY_LABEL[weekday(today)]), date: fmtDM(today) })} · {unread > 0 ? t('{n} chưa đọc', { n: unread }) : t('Đã đọc hết')}
             </p>
           </div>
-          <IconAction label={t('Đánh dấu tất cả đã đọc')} kind="tint" onClick={markAll} data-mark-all=""><CheckCheck size={19} aria-hidden="true" /></IconAction>
           <IconAction label={t('Ẩn thông báo')} kind="ghost" onClick={onClose} data-notice-close=""><X size={20} aria-hidden="true" /></IconAction>
         </header>
 
@@ -65,10 +53,7 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
           <Card title={t('Cảnh báo hôm nay')} icon={TriangleAlert} right={advice.length > 0 ? <Count n={advice.length} /> : undefined}>
             {advice.length > 0 ? (
               <>
-                <AdviceList
-                  items={advice} max={advice.length} onOpen={onOpenWhy}
-                  isRead={(a) => isRead(adviceReadKey(today, a))} onToggleRead={(a) => toggle(adviceReadKey(today, a))}
-                />
+                <AdviceList items={advice} max={advice.length} onOpen={onOpenWhy} isRead={(a) => read.has(adviceReadKey(today, a))} />
                 <p className="mt-2 text-[12px] text-faint sm:text-[12.5px]">{t('Chạm vào một cảnh báo để xem vì sao.')} {t('Xem chi tiết là đã đọc.')}</p>
               </>
             ) : (
@@ -77,8 +62,8 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
               </p>
             )}
           </Card>
-          <UpcomingPlan d={d} today={today} isRead={isRead} onToggleRead={toggle} />
-          <UpcomingEvents today={today} isRead={isRead} onToggleRead={toggle} />
+          <UpcomingPlan d={d} today={today} />
+          <UpcomingEvents today={today} />
           <PushSettings />
         </div>
     </PopPanel>

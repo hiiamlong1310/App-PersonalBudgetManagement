@@ -47,8 +47,8 @@ describe('Tab Thông báo', () => {
     expect(upcomingEvents(m, D, 30)).toHaveLength(4);
   });
 
-  it('số trên biểu tượng = số cảnh báo + số sự kiện hôm nay', () => {
-    expect(noticeCount(m, d)).toBe(buildAdvice(d).length + 1);
+  it('số trên biểu tượng = số cảnh báo hôm nay (sự kiện không đánh dấu đọc nên không đếm)', () => {
+    expect(noticeCount(d)).toBe(buildAdvice(d).length);
   });
 });
 
