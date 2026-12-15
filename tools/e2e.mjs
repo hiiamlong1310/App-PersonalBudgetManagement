@@ -252,6 +252,13 @@ ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).count() =
 const tlY = await page.getByRole('heading', { name: 'Time-Line' }).boundingBox();
 const tbY = await page.getByRole('heading', { name: 'Chi tiết từng danh mục' }).boundingBox();
 ok(tlY && tbY && tlY.y < tbY.y, `Hôm nay: Time-Line nằm trên Chi tiết từng danh mục (${tlY && Math.round(tlY.y)} < ${tbY && Math.round(tbY.y)})`);
+// Điện thoại (thuận tay phải): nút nằm sát lề phải thẻ, chú thích số dưới tên đã bỏ
+if (await page.evaluate(() => window.innerWidth < 768)) {
+  const edge = async (sel) => page.locator(sel).first().evaluate((el) => { const c = el.closest('section').getBoundingClientRect(), r = el.getBoundingClientRect(); return Math.round(c.right - r.right); });
+  const gTl = await edge('[data-tl-today]'), gSeg = await edge('[role=radiogroup][aria-label="Nhóm danh mục"]'), gCat = await edge('[role=radiogroup][aria-label="Hạng mục hiển thị"]');
+  ok(gTl <= 24 && gSeg <= 24 && gCat <= 24, `Điện thoại: nút Về hôm nay / bộ lọc nằm sát lề phải (${gTl}, ${gSeg}, ${gCat}px)`);
+  ok(!(await page.locator('main').innerText()).includes('Số dưới tên'), 'Điện thoại: đã bỏ chú thích “Số dưới tên…” ở Theo danh mục');
+}
 const strip = page.locator('[data-tl-scroll]');
 const inView = () => strip.evaluate((el) => {
   const r = el.getBoundingClientRect();
@@ -273,7 +280,7 @@ await page.waitForTimeout(700);
 vis = await inView();
 ok(vis[0] === '2026-12-14' && (await page.locator('[data-tl-detail]').getAttribute('data-tl-detail')) === '2026-12-14', 'Time-Line: nút Về hôm nay → quay lại hôm nay và chọn hôm nay');
 // Máy tính: bảng "Chi tiết từng danh mục" luôn mở, gọn (6 cột), không phải cuộn ngang/dọc
-for (const [w, h] of [[390, 844], [360, 740], [1440, 900], [1280, 720], [1024, 768]]) {
+for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680], [1440, 900], [1280, 720], [1024, 768]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(500);
   const card = page.locator('main section:has(h2:has-text("Chi tiết từng danh mục"))');
@@ -283,6 +290,8 @@ for (const [w, h] of [[390, 844], [360, 740], [1440, 900], [1280, 720], [1024, 7
   const used = await card.locator('[data-used]').count();
   ok(foldBtn === 0 && heads.length === 3 && !heads.some((x) => /Còn lại đầu ngày|Mức mỗi ngày|Trạng thái|Hôm nay được chi|Đã chi hôm nay|Còn được chi|Lần chi tới/.test(x)), `Hôm nay (${w}px): bảng luôn mở, chỉ 3 cột (${heads.join(' | ')})`);
   ok(scr.sw <= scr.cw + 1 && scr.sh <= scr.ch + 1, `Hôm nay (${w}px): bảng không phải cuộn (${scr.sw}/${scr.cw} × ${scr.sh}/${scr.ch})`);
+  const segOut = await card.locator('[role=radiogroup]').evaluate((e) => { const c = e.closest('section').getBoundingClientRect(), r = e.getBoundingClientRect(); return Math.round(Math.max(0, r.right - c.right, c.left - r.left)); });
+  ok(segOut === 0, `Hôm nay (${w}px): bộ lọc nhóm không tràn khỏi thẻ (${segOut}px)`);
   ok(used >= 6, `Hôm nay (${w}px): mỗi danh mục có thanh đã dùng (${used})`);
   const budgets = await card.locator('tbody tr:not(.total) td:nth-child(2)').allInnerTexts();
   const bn = budgets.map((x) => Number(x.replace(/[^\d]/g, '')));
@@ -524,7 +533,8 @@ await page.waitForSelector('h1:has-text("Hôm nay")');
 await page.locator('main section:has(h2:has-text("Theo danh mục"))').getByRole('radio', { name: 'Tất cả' }).click();
 await page.waitForTimeout(500);
 const anyBox = page.locator('main section:has(h2:has-text("Theo danh mục"))');
-ok((await anyBox.innerText()).includes('tính cả kỳ'), 'Hôm nay: Ăn uống đổi sang "bất cứ lúc nào" → vẽ trong biểu đồ, chú thích "tính cả kỳ"');
+const onPhone = await page.evaluate(() => window.innerWidth < 768);
+ok((await anyBox.innerText()).includes('tính cả kỳ') === !onPhone, `Hôm nay: Ăn uống đổi sang "bất cứ lúc nào" → vẽ trong biểu đồ, chú thích "tính cả kỳ" ${onPhone ? 'đã bỏ trên điện thoại' : 'hiện trên máy tính'}`);
 await page.goto(`${BASE}/huong-dan/?today=2026-12-14`);
 await page.waitForSelector('h1');
 await page.locator('li:has(select[aria-label="Lần chi tới Ăn uống"]) button[aria-expanded]').click();

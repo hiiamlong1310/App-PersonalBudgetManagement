@@ -19,10 +19,10 @@ import { useApp } from '@/lib/storage/store';
 function UsedCell({ spent, budget, color }: { spent: number; budget: number; color: string }) {
   const pct = budget > 0 ? spent / budget : null;
   return (
-    <div className="min-w-[4.6rem] text-left" data-used={pct === null ? '' : Math.round(pct * 100)}>
+    <div className="min-w-[4rem] text-left" data-used={pct === null ? '' : Math.round(pct * 100)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 leading-none">
         <span className={`amt font-semibold ${spent > budget ? 'text-[var(--money-out)]' : 'text-ink'}`}>{fmt(spent, '0')}</span>
-        <span className="text-[12px] font-semibold text-muted">{pct === null ? '–' : fmtPct(pct)}</span>
+        <span className="text-[11px] font-semibold text-muted md:text-[12px]">{pct === null ? '–' : fmtPct(pct)}</span>
       </div>
       <UsageBar spent={spent} budget={budget} color={color} />
     </div>
@@ -60,11 +60,11 @@ export default function TodayPage() {
   const sumDt = byBudget.reduce((x, r) => x + r.Dt, 0);
   const cols: Col<DetailRow>[] = [
     {
-      key: 'n', header: <span className="whitespace-nowrap">{t('Danh mục')}</span>, sticky: true, width: '1%', className: () => 'whitespace-nowrap!',
+      key: 'n', header: <span className="whitespace-nowrap">{t('Danh mục')}</span>, sticky: true, width: phone ? '35%' : '1%', className: () => 'md:whitespace-nowrap!',
       render: (r) => (
-        <div className="leading-tight">
-          <span className="inline-flex items-center gap-2 font-semibold"><i className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} />{r.name}</span>
-          <div className="pl-[18px] text-[12px] text-muted">{t(r.how)}</div>
+        <div className="leading-tight max-md:whitespace-normal">
+          <span className="inline-flex items-start gap-1.5 font-semibold md:gap-2"><i className="mt-[0.3em] h-2 w-2 shrink-0 rounded-full md:mt-[0.4em] md:h-2.5 md:w-2.5" style={{ background: r.color }} />{r.name}</span>
+          <div className="pl-3.5 text-[10.5px] text-muted md:pl-[18px] md:text-[12px]">{t(r.how)}</div>
         </div>
       ),
       style: (r) => ({ background: mixWhite(r.color, 0.86) }),
@@ -138,7 +138,7 @@ export default function TodayPage() {
           title={t('Theo danh mục')} className="lg:h-full"
           right={<Seg label={t('Hạng mục hiển thị')} value={show} onChange={setShow} options={[{ id: 'can', label: t('Có thể chi') }, { id: 'all', label: t('Tất cả') }]} />}
         >
-          {barRows.length > 0 ? <TodayBars rows={barRows} /> : <p className="py-10 text-center text-[14px] text-faint">{t('Hôm nay chưa có khoản nào có thể chi.')}</p>}
+          {barRows.length > 0 ? <TodayBars rows={barRows} slim={phone} /> : <p className="py-10 text-center text-[14px] text-faint">{t('Hôm nay chưa có khoản nào có thể chi.')}</p>}
         </Card>
       </div>
 

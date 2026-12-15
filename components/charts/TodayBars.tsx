@@ -11,7 +11,7 @@ const clip = (s: string, n = 9) => (s.length > n ? `${s.slice(0, n - 1)}…` : s
  * Hôm nay theo danh mục: khung nét đứt = được chi, cột màu = đã chi (số ở đáy cột).
  * Dưới tên danh mục là số còn được chi (đỏ khi đã vượt, "—" khi hôm nay không có lịch).
  */
-export function TodayBars({ rows }: { rows: TodayRow[] }) {
+export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) {
   // Khoản chi bất cứ lúc nào: khung = ngân sách còn lại của cả kỳ (đầu ngày), số dưới tên = còn trong kỳ
   const data = rows.map((r) => {
     const any = r.kind === 'anytime';
@@ -50,7 +50,7 @@ export function TodayBars({ rows }: { rows: TodayRow[] }) {
           </Bar>
         </BarChart>
       </ChartBox>
-      <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi', color: 'var(--color-brand-500)' }, { label: 'Số dưới tên: còn được chi' }, ...(hasAny ? [{ label: 'Sinh hoạt, Khác…: tính cả kỳ' }] : [])]} />
+      <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi', color: 'var(--color-brand-500)' }, ...(slim ? [] : [{ label: 'Số dưới tên: còn được chi' }, ...(hasAny ? [{ label: 'Sinh hoạt, Khác…: tính cả kỳ' }] : [])])]} />
     </>
   );
 }

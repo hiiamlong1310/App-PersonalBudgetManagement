@@ -3,13 +3,13 @@ import { chromium } from 'playwright-core';
 
 const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
 const TODAY = process.env.TODAY ?? '2026-12-14';
-const sizes = { mobile: { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
+const sizes = { narrow: { width: 330, height: 700 }, mobile: { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
 const which = (process.argv[2] ?? 'mobile,desktop').split(',');
 const pages = (process.argv[3] ?? '/,/nhat-ky/,/bao-cao/,/ngan-sach/,/tong-hop/,/huong-dan/,/cai-dat/').split(',');
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 for (const name of which) {
-  const ctx = await browser.newContext({ viewport: sizes[name], deviceScaleFactor: name === 'mobile' ? 2 : 1, reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport: sizes[name], deviceScaleFactor: name === 'desktop' ? 1 : 2, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });

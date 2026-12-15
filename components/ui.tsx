@@ -28,7 +28,7 @@ export function Card({ title, right, children, className = '', flush, icon: Icon
             <span className="min-w-0">{title}</span>
             {hint && <InfoBtn open={open} onClick={() => setOpen((o) => !o)} controls={id} />}
           </h2>
-          {right}
+          {right && <div className="ml-auto max-w-full">{right}</div>}
         </header>
       )}
       {hint && <Collapse open={open} id={id}><HintText className="mx-4 mb-2 sm:mx-5">{hint}</HintText></Collapse>}
@@ -135,13 +135,13 @@ export function Seg<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 rounded-full bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full rounded-full bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
       {options.map((o) => {
         const on = o.id === value;
         return (
           <button
             key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
-            className={`h-9 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
+            className={`min-h-9 min-w-0 flex-auto rounded-full px-2 text-[12.5px] font-semibold leading-tight sm:whitespace-nowrap sm:px-3 sm:text-[13px] transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
           >
             {o.label}
           </button>
