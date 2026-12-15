@@ -288,8 +288,11 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
     >
       {onCal && <CalendarPane open={open} />}
       <div hidden={onCal} className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-x-5">
-        {/* Loại · ngày · số tiền */}
-        <div className="space-y-3 md:col-start-1 md:row-start-1">
+        {/* Loại · ngày · số tiền: ghim ở đầu khung, cuộn danh mục/ghi chú phía dưới vẫn luôn thấy để khỏi nhầm */}
+        <div
+          data-quick-pin=""
+          className="sticky -top-1 z-10 -mx-5 -mt-1 space-y-3 bg-white px-5 pb-1 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-white after:to-transparent md:col-start-1 md:row-start-1"
+        >
           <FlowSwitch flow={flow} onChange={switchFlow} />
 
           <div className="rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06]">
@@ -342,20 +345,22 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
                 </p>
               )}
             </Row>
-            <div className="grid grid-cols-5 gap-1.5 px-3 pb-3 pt-0.5">
-              {NOTES.map((n) => <NoteChip key={n.v} n={n} count={counts.get(n.v) ?? 0} onClick={() => addNote(n)} />)}
-              <button
-                type="button" onClick={undo} disabled={!taps.length} aria-label={t('Hoàn tác lần cộng gần nhất')} title={t('Hoàn tác')}
-                className="flex h-11 items-center justify-center rounded-xl bg-white text-ink-2 ring-1 ring-inset ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.93] disabled:opacity-40"
-              >
-                <Undo2 size={18} />
-              </button>
-            </div>
           </div>
         </div>
 
+        {/* Mệnh giá: bấm nhiều lần = cộng dồn vào ô số tiền đang ghim phía trên */}
+        <div className="grid grid-cols-5 gap-1.5 rounded-2xl bg-white/80 p-3 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] md:col-start-1 md:row-start-2">
+          {NOTES.map((n) => <NoteChip key={n.v} n={n} count={counts.get(n.v) ?? 0} onClick={() => addNote(n)} />)}
+          <button
+            type="button" onClick={undo} disabled={!taps.length} aria-label={t('Hoàn tác lần cộng gần nhất')} title={t('Hoàn tác')}
+            className="flex h-11 items-center justify-center rounded-xl bg-white text-ink-2 ring-1 ring-inset ring-slate-900/10 transition hover:bg-slate-50 active:scale-[.93] disabled:opacity-40"
+          >
+            <Undo2 size={18} />
+          </button>
+        </div>
+
         {/* Danh mục */}
-        <section ref={catBox} aria-labelledby={catsId} className="md:col-start-2 md:row-span-2 md:row-start-1">
+        <section ref={catBox} aria-labelledby={catsId} className="md:col-start-2 md:row-span-3 md:row-start-1">
           <h3 id={catsId} className="mb-2 px-0.5 text-[13.5px] font-semibold text-ink-2">{t('Danh mục')}</h3>
           {/* Dựng sẵn cả hai lưới (chi / thu), đổi tab chỉ ẩn/hiện → không phải dựng lại; hiệu ứng lần lượt vẫn chạy lại khi hiện. */}
           {(['out', 'in'] as const).map((f) => (
@@ -373,7 +378,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
         </section>
 
         {/* Ghi chú */}
-        <div className="rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] transition-shadow focus-within:ring-2 focus-within:ring-brand-600/45 md:col-start-1 md:row-start-2">
+        <div className="rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] transition-shadow focus-within:ring-2 focus-within:ring-brand-600/45 md:col-start-1 md:row-start-3">
           <Row label={<label htmlFor={noteId}>{t('Ghi chú')}</label>}>
             <div className="flex items-center">
               <input
@@ -406,7 +411,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
 
 function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2.5 px-3 py-2.5">
+    <div className="flex items-start gap-2.5 px-3 py-2">
       <div className="flex min-h-11 w-[60px] shrink-0 items-center text-[13.5px] font-semibold text-ink-2">{label}</div>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

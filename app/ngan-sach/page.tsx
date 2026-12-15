@@ -207,7 +207,8 @@ export default function BudgetPage() {
           <table className="tbl">
             <thead>
               <tr>
-                <th className="sticky-col text-left">{t('Khoản mục')}</th>
+                {/* Điện thoại: cột Khoản mục chỉ rộng vừa đủ (tên dài tự xuống dòng) để nhường chỗ cho số tiền */}
+                <th className="sticky-col text-left" style={phone ? { width: '1%', minWidth: '6.8rem' } : undefined} data-col-name="">{t('Khoản mục')}</th>
                 <th className="whitespace-normal md:whitespace-nowrap">{t('Kế hoạch')}</th>
                 {!phone && prior.map((q) => {
                   const live = hasActual(q, first, today) && !isCountedPeriod(q, first, today);
@@ -241,10 +242,10 @@ export default function BudgetPage() {
                 return (
                   <Fragment key={key}>
                     <tr className={strong ? 'total' : ''} data-row={key}>
-                      <td className="sticky-col" style={nameBg}>
+                      {/* Điện thoại: màu danh mục = dải màu sát mép trái ô (không chiếm chỗ như chấm tròn) */}
+                      <td className="sticky-col" style={phone && r.k === 'cat' ? { ...nameBg, boxShadow: `inset 4px 0 0 ${r.color}, inset -1px 0 0 rgb(15 23 42 / .07)` } : nameBg}>
                         {phone ? (
-                          <button type="button" onClick={() => toggle(key)} aria-expanded={isOpen} className="flex min-h-9 w-full items-center gap-1.5 text-left leading-tight">
-                            {r.k === 'cat' && <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden="true" />}
+                          <button type="button" onClick={() => toggle(key)} aria-expanded={isOpen} className={`flex min-h-9 w-full items-center gap-1 text-left leading-tight ${r.k === 'cat' ? 'pl-1.5' : ''}`}>
                             <span className={`min-w-0 flex-1 ${strong ? 'font-bold' : 'font-semibold'}`}>{label}</span>
                             <ChevronDown size={14} className={`shrink-0 text-faint transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                           </button>

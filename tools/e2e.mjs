@@ -315,6 +315,15 @@ const iconOnly = async (sel) => { const l = page.locator(sel).first(); return (a
 ok(await iconOnly('[data-plan-picker] button[aria-label="Kỳ này"]'), 'Ngân sách: nút “Kỳ này” chỉ có biểu tượng');
 await page.locator('[data-plan-picker]').getByRole('button', { name: 'Kỳ này' }).click();
 ok(await planSel.inputValue() === '2026-11', 'Ngân sách: nút “Kỳ này” về kỳ hiện tại');
+// Điện thoại hẹp 330px: cột Khoản mục chỉ rộng vừa đủ (không chiếm nửa màn hình), tên dài tự xuống dòng, không tràn ngang
+await page.setViewportSize({ width: 330, height: 700 });
+await page.waitForTimeout(500);
+const pw = await page.locator('[data-plan-table]').evaluate((b) => ({ box: b.clientWidth, scroll: b.scrollWidth, name: b.querySelector('[data-col-name]').getBoundingClientRect().width }));
+ok(pw.name <= pw.box * 0.4 && pw.scroll <= pw.box + 1, `Ngân sách (330px): cột Khoản mục rộng ${Math.round(pw.name)}px trên ${pw.box}px (${Math.round((pw.name / pw.box) * 100)}%), bảng không cuộn ngang`);
+const longRow = await page.locator('[data-plan-table] tbody tr[data-row] td.sticky-col').filter({ hasText: 'Sinh hoạt' }).first().evaluate((td) => td.getBoundingClientRect().height);
+ok(longRow <= 64, `Ngân sách (330px): tên dài như “Sinh hoạt & cá nhân” gói gọn trong 2 dòng (cao ${Math.round(longRow)}px)`);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
 ok(await page.locator('[data-take-avg]').isDisabled(), 'Ngân sách: chưa có kỳ nào kết thúc trong dữ liệu → Take Average bị khoá');
 ok(await iconOnly('[data-take-avg]'), 'Ngân sách: nút Take Average chỉ có biểu tượng (có tên đọc và gợi ý khi rê chuột)');
 
@@ -782,6 +791,23 @@ await page.locator('nav button[aria-label="Nhập nhanh"]').click();
 await calDlg.waitFor();
 ok(await calDlg.locator('[data-sheet-tab="tx"][aria-selected="true"]').count() === 1 && await calDlg.getByLabel('Số tiền').count() > 0, 'Nút Nhập nhanh mở thẻ Nhập giao dịch (có ô số tiền)');
 const hTx = (await calDlg.boundingBox()).height;
+// Phần Tiền chi | Tiền thu · Ngày · Số tiền được ghim: cuộn xuống danh mục/ghi chú vẫn luôn thấy
+const txBody = calDlg.locator('.scroll-thin.overflow-y-auto').first();
+const txSc = await txBody.evaluate((e) => ({ ch: e.clientHeight, sh: e.scrollHeight }));
+await txBody.evaluate((e) => { e.scrollTop = e.scrollHeight; });
+await page.waitForTimeout(400);
+const txB = await txBody.boundingBox();
+const flowB = await calDlg.locator('[role=group][aria-label="Loại giao dịch"]').boundingBox();
+const dayB = await calDlg.getByLabel('Ngày', { exact: true }).first().boundingBox();
+const amtB = await calDlg.getByLabel('Số tiền', { exact: true }).boundingBox();
+const inBody = (b) => b && b.y >= txB.y - 1 && b.y + b.height <= txB.y + txB.height + 1;
+ok(txSc.sh > txSc.ch + 100 && inBody(flowB) && inBody(dayB) && inBody(amtB), `Nhập giao dịch: cuộn xuống cuối (${txSc.sh}/${txSc.ch}px) mà Tiền chi | Tiền thu, Ngày, Số tiền vẫn luôn hiện ở đầu khung`);
+await calDlg.getByRole('button', { name: 'Tiền thu' }).click();
+await page.waitForTimeout(200);
+ok(await calDlg.getByRole('button', { name: 'Tiền thu' }).getAttribute('aria-pressed') === 'true' && inBody(await calDlg.getByRole('button', { name: 'Tiền thu' }).boundingBox()), 'Nhập giao dịch: đổi Tiền chi → Tiền thu ngay khi đang cuộn xuống danh mục');
+await calDlg.getByRole('button', { name: 'Tiền chi' }).click();
+await txBody.evaluate((e) => { e.scrollTop = 0; });
+await page.waitForTimeout(200);
 await calDlg.locator('[data-sheet-tab="cal"]').click();
 await page.waitForTimeout(700);
 const hCal = (await calDlg.boundingBox()).height;
@@ -790,6 +816,30 @@ const todayRow = calDlg.locator('[data-cal-today]');
 const trBox = await todayRow.boundingBox();
 const dlgBox = await calDlg.boundingBox();
 ok(trBox && dlgBox && trBox.y > dlgBox.y && trBox.y + trBox.height < dlgBox.y + dlgBox.height, `Cửa sổ lịch tự cuộn tới hôm nay (hàng hôm nay y=${trBox && Math.round(trBox.y)}, cửa sổ ${dlgBox && Math.round(dlgBox.y)}–${dlgBox && Math.round(dlgBox.y + dlgBox.height)})`);
+// Kỳ + ngân sách đi kèm luôn hiện (kể cả khi cuộn); tiêu đề cột cùng một hàng; Thứ 7/CN chữ đỏ; ô nhắc việc để trống
+const calBody = calDlg.locator('.scroll-thin.overflow-y-auto').first();
+const calHead = calDlg.locator('[data-cal-head]');
+const colHead = calDlg.locator('[data-cal-colhead]');
+const [hb, cbx, chb] = [await calHead.boundingBox(), await calBody.boundingBox(), await colHead.boundingBox()];
+ok(hb && cbx && chb && Math.abs(hb.y - cbx.y) <= 3 && chb.y >= hb.y + hb.height - 6 && trBox.y >= chb.y + chb.height - 2, `Lịch chi: hàng Kỳ + tiêu đề cột dính ở đầu, hàng hôm nay nằm ngay dưới và không bị che (Kỳ ${Math.round(hb?.y ?? 0)}, cột ${Math.round(chb?.y ?? 0)}, hôm nay ${Math.round(trBox.y)})`);
+await calBody.evaluate((e) => { e.scrollTop = e.scrollHeight; });
+await page.waitForTimeout(400);
+const hb2 = await calHead.boundingBox();
+const headTxt = await calHead.innerText();
+ok(hb2 && Math.abs(hb2.y - cbx.y) <= 3 && /Kỳ 11\/2026/.test(headTxt) && /\d+ lần · .+\/lần/.test(headTxt) && await calDlg.locator('[data-cal-colhead]').isVisible(), `Lịch chi: cuộn xuống cuối vẫn thấy Kỳ và ngân sách đi kèm (${headTxt.replace(/\n/g, ' · ').slice(0, 80)})`);
+const ys = await colHead.locator(':scope > span').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); }));
+ok(ys.length >= 3 && Math.max(...ys) - Math.min(...ys) <= 1, `Lịch chi: tiêu đề Ngày · danh mục · Nhắc việc cùng nằm trên một hàng (${ys.join(',')})`);
+// Trình duyệt trả màu dạng lab()/oklch() nên đổi về RGB bằng canvas rồi mới so sánh
+const rgbOf = async (sel) => page.evaluate((q) => {
+  const el = document.querySelector(q); const x = document.createElement('canvas').getContext('2d');
+  x.fillStyle = getComputedStyle(el).color; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3);
+}, sel);
+const isRed = ([r, g, b]) => r >= 180 && g <= 90 && b <= 90;
+const dayCol = [await rgbOf('[data-cal-day="2026-12-19"] b'), await rgbOf('[data-cal-day="2026-12-20"] b'), await rgbOf('[data-cal-day="2026-12-21"] b'), await rgbOf('[data-cal-day="2026-12-19"] > span:first-child > span'), await rgbOf('[data-cal-day="2026-12-20"] > span:first-child > span'), await rgbOf('[data-cal-day="2026-12-21"] > span:first-child > span')];
+ok(isRed(dayCol[0]) && isRed(dayCol[1]) && !isRed(dayCol[2]) && isRed(dayCol[3]) && isRed(dayCol[4]) && !isRed(dayCol[5]), `Lịch chi: ngày và thứ của Thứ 7, Chủ nhật chữ đỏ (${dayCol[0]} / ${dayCol[1]}), ngày thường không đỏ (${dayCol[2]})`);
+ok(!(await calDlg.locator('input[aria-label^="Sự kiện"]').first().getAttribute('placeholder')), 'Lịch chi: ô nhắc việc để trống, không còn chữ “Nhắc việc…”');
+await calBody.evaluate((e) => { e.scrollTop = 0; });
+await page.waitForTimeout(300);
 const friendBox = page.getByLabel('Bạn bè & hiếu hỉ 20/12', { exact: true });
 await friendBox.click();
 await page.waitForTimeout(500);

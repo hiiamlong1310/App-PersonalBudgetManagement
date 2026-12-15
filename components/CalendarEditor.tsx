@@ -28,14 +28,14 @@ export function calendarPlan(m: Model, p: PeriodKey) {
 }
 
 /** Chip tóm tắt: "Hẹn hò 10 lần · 400k/lần". */
-export function CalendarChips({ period, className = '' }: { period: PeriodKey; className?: string }) {
+export function CalendarChips({ period, className = '', dense = false }: { period: PeriodKey; className?: string; dense?: boolean }) {
   const { model } = useApp();
   const plan = calendarPlan(model, period);
   if (plan.length === 0) return null;
   return (
-    <div className={`flex flex-wrap gap-1.5 text-[12.5px] ${className}`}>
+    <div className={`flex flex-wrap ${dense ? 'gap-1 text-[12px]' : 'gap-1.5 text-[12.5px]'} ${className}`} data-cal-chips="">
       {plan.map((x) => (
-        <span key={x.k} className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 font-semibold text-ink-2 ring-1 ring-slate-900/[.06]">
+        <span key={x.k} className={`inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 font-semibold text-ink-2 ring-1 ring-slate-900/[.06] ${dense ? 'py-0.5' : 'py-1'}`}>
           <i className="h-2 w-2 rounded-full" style={{ background: model.color(x.order) }} aria-hidden="true" />
           {shortCat(model.name(x.order))}
           <span className="tabular font-medium text-muted">
@@ -53,7 +53,7 @@ function EventInput({ day, className = '' }: { day: CalendarDay; className?: str
   useEffect(() => setV(day.event), [day.event]);
   return (
     <input
-      value={v} onChange={(e) => setV(e.target.value)} placeholder={t('Nhắc việc…')} aria-label={t('Sự kiện {d}', { d: day.date })}
+      value={v} onChange={(e) => setV(e.target.value)} aria-label={t('Sự kiện {d}', { d: day.date })}
       onBlur={() => v !== day.event && setCalendar({ ...day, event: v.trim() })}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       className={`rounded-lg border border-transparent bg-transparent px-2 py-1 outline-none transition placeholder:text-slate-400 hover:border-slate-900/10 hover:bg-white/60 focus:border-brand-600/50 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${className}`}
@@ -77,12 +77,14 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
       checked={d[k]} onChange={(e) => setCalendar({ ...d, [k]: e.target.checked })} aria-label={`${model.name(o)} ${fmtDM(d.date)}`}
     />
   );
+  /** Thứ 7 và Chủ nhật: chữ ở cột ngày chuyển sang đỏ */
+  const weekend = (d: CalendarDay) => [0, 6].includes(weekday(d.date));
   const rowClass = (d: CalendarDay) => (d.date === today ? 'is-today' : [0, 6].includes(weekday(d.date)) ? 'is-weekend' : undefined);
 
   if (desktop) {
     const cols: Col<CalendarDay>[] = [
-      { key: 'd', header: t('Ngày'), sticky: true, render: (d) => <b>{fmtDM(d.date)}</b> },
-      { key: 'w', header: t('Thứ'), render: (d) => <span className="text-muted">{t(WEEKDAY_LABEL[weekday(d.date)])}</span> },
+      { key: 'd', header: t('Ngày'), sticky: true, render: (d) => <b className={weekend(d) ? 'text-red-600' : ''}>{fmtDM(d.date)}</b> },
+      { key: 'w', header: t('Thứ'), render: (d) => <span className={weekend(d) ? 'font-semibold text-red-600' : 'text-muted'}>{t(WEEKDAY_LABEL[weekday(d.date)])}</span> },
       ...kinds.map(({ k, order }): Col<CalendarDay> => ({
         key: k, header: <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: color(order) }} />{model.name(order)}</span>,
         render: (d) => <label className="flex h-8 w-full cursor-pointer items-center justify-center">{box(d, k, order)}</label>,
@@ -92,13 +94,14 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
     return <DataTable cols={cols} rows={days} rowKey={(d) => d.date} maxHeight={inSheet ? '52vh' : '70vh'} rowClass={rowClass} />;
   }
 
-  const grid = { gridTemplateColumns: `52px ${'46px '.repeat(kinds.length)}minmax(0,1fr)` };
+  const grid = { gridTemplateColumns: `48px ${'50px '.repeat(kinds.length)}minmax(0,1fr)` };
   return (
     <div className="overflow-clip rounded-[18px] bg-white/50 ring-1 ring-slate-900/[.05]">
-      <div className={`sticky ${inSheet ? 'top-0' : 'top-[var(--app-top)]'} z-[2] grid items-center border-b border-slate-900/[.07] bg-[var(--th-bg)] px-2 py-2 text-[11.5px] font-semibold text-muted`} style={grid}>
+      {/* Tiêu đề cột: Ngày · danh mục · Nhắc việc cùng nằm trên một hàng (chấm màu đứng ngay trước tên) */}
+      <div data-cal-colhead="" className={`sticky ${inSheet ? 'top-[calc(var(--cal-head,0px)-4px)]' : 'top-[var(--app-top)]'} z-[2] grid h-10 items-center border-b border-slate-900/[.07] bg-[var(--th-bg)] px-2 text-[11.5px] font-semibold leading-none text-muted`} style={grid}>
         <span className="pl-1">{t('Ngày')}</span>
         {kinds.map(({ k, order }) => (
-          <span key={k} className="flex flex-col items-center gap-0.5 text-center leading-tight"><i className="h-2 w-2 rounded-full" style={{ background: color(order) }} />{shortCat(model.name(order))}</span>
+          <span key={k} className="inline-flex items-center justify-center gap-1 whitespace-nowrap"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: color(order) }} aria-hidden="true" />{shortCat(model.name(order))}</span>
         ))}
         <span className="pl-2">{t('Nhắc việc')}</span>
       </div>
@@ -106,12 +109,12 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
         const rc = rowClass(d);
         return (
           <div
-            key={d.date} style={grid} data-cal-today={d.date === today ? '' : undefined}
+            key={d.date} style={grid} data-cal-day={d.date} data-cal-today={d.date === today ? '' : undefined}
             className={`grid items-center border-b border-slate-900/[.05] px-2 py-1.5 last:border-b-0 ${rc === 'is-today' ? 'bg-[var(--row-today)] shadow-[inset_3px_0_0_#f59e0b]' : rc === 'is-weekend' ? 'bg-[var(--row-weekend)]/80' : ''}`}
           >
             <span className="pl-1 leading-tight">
-              <b className="block text-[14px] tabular">{fmtDM(d.date)}</b>
-              <span className="text-[11px] text-faint">{t(WEEKDAY_LABEL[weekday(d.date)])}</span>
+              <b className={`block text-[14px] tabular ${weekend(d) ? 'text-red-600' : ''}`}>{fmtDM(d.date)}</b>
+              <span className={`text-[11px] ${weekend(d) ? 'font-semibold text-red-500' : 'text-faint'}`}>{t(WEEKDAY_LABEL[weekday(d.date)])}</span>
             </span>
             {kinds.map(({ k, order }) => (
               <label key={k} className="flex h-11 cursor-pointer items-center justify-center">{box(d, k, order)}</label>
