@@ -267,6 +267,20 @@ for (const [w, h] of [[1440, 900], [1280, 720], [1024, 768]]) {
   const budgets = await card.locator('tbody tr:not(.total) td:nth-child(2)').allInnerTexts();
   const bn = budgets.map((x) => Number(x.replace(/[^\d]/g, '')));
   ok(bn.length >= 6 && bn.every((v, i) => i === 0 || bn[i - 1] >= v), `Hôm nay (${w}px): xếp theo ngân sách kỳ từ lớn đến nhỏ (${bn.join(' ≥ ')})`);
+  const names = await card.locator('tbody tr:not(.total) td:first-child').allInnerTexts();
+  ok(names.some((x) => x.includes('Dịp đặc biệt')), `Hôm nay (${w}px): bảng Linh động có “Dịp đặc biệt” (${names.length} dòng)`);
+  if (w === 1440) {
+    const pick = async (label) => { await card.getByRole('radio', { name: label, exact: true }).click(); await page.waitForTimeout(250); return card.locator('tbody tr:not(.total) td:first-child').allInnerTexts(); };
+    const fixed = await pick('Cố định');
+    ok(fixed.length === 2 && fixed.some((x) => x.includes('Nhà & điện nước')), `Hôm nay: nút Cố định → ${fixed.length} dòng`);
+    const repay = await pick('Trả nợ');
+    ok(repay.length === 1 && repay[0].includes('Trả nợ'), `Hôm nay: nút Trả nợ → ${repay.length} dòng`);
+    const all = await pick('Tất cả');
+    ok(all.length === 10, `Hôm nay: nút Tất cả → ${all.length} dòng`);
+    const sc2 = await card.locator('.tbl-wrap').evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1);
+    ok(sc2, 'Hôm nay: Tất cả vẫn không phải cuộn trong bảng');
+    await pick('Linh động');
+  }
 }
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);

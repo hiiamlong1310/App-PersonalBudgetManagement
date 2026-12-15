@@ -11,7 +11,7 @@ import { RowList, TotalRow } from '@/components/table/RowList';
 import { usePhone } from '@/lib/useMedia';
 import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
-import { buildToday, type TodayRow, type TodayStatus } from '@/lib/domain/today';
+import { buildToday, todayDetail, type DetailGroup, type DetailRow, type TodayRow, type TodayStatus } from '@/lib/domain/today';
 import { fmt, fmtPct } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
@@ -59,8 +59,12 @@ export default function TodayPage() {
   const barRows = show === 'can' ? canRows : d.rows;
 
   // Bảng máy tính gọn: chỉ danh mục, ngân sách kỳ và thanh đã dùng; xếp theo ngân sách kỳ từ lớn đến nhỏ
-  const byBudget = useMemo(() => [...d.rows].sort((a, b) => b.C - a.C), [d.rows]);
-  const cols: Col<TodayRow>[] = [
+  const [grp, setGrp] = useState<'all' | DetailGroup>('flex');
+  const detail = useMemo(() => todayDetail(model, d), [model, d]);
+  const byBudget = useMemo(() => detail.filter((r) => grp === 'all' || r.group === grp).sort((a, b) => b.C - a.C), [detail, grp]);
+  const sumC = byBudget.reduce((x, r) => x + r.C, 0);
+  const sumDt = byBudget.reduce((x, r) => x + r.Dt, 0);
+  const cols: Col<DetailRow>[] = [
     {
       key: 'n', header: t('Danh mục'), sticky: true,
       render: (r) => (
@@ -147,13 +151,14 @@ export default function TodayPage() {
       {!phone && (
         <Card
           className="mb-3" title={t('Chi tiết từng danh mục')} icon={Target}
-          hint={t('Thanh = đã chi trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).')}
+          right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={setGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
+          hint={t('Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
         >
             <DataTable compact cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">
                 <td className="sticky-col">{t('Tổng')}</td>
-                <td className="num">{fmt(d.total.C)}</td>
-                <td><UsedCell spent={d.total.Dt} budget={d.total.C} color="#64748b" /></td>
+                <td className="num">{fmt(sumC)}</td>
+                <td><UsedCell spent={sumDt} budget={sumC} color="#64748b" /></td>
               </tr>
             } />
         </Card>

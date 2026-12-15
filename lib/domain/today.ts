@@ -1,5 +1,5 @@
 import { addDays, diffDays, type ISODate } from './dates';
-import { CAL_KIND, FIXED_ORDERS, ROLE, TODAY_ORDERS, type CalKind, type ScheduleKind } from './categories';
+import { CAL_KIND, FIXED_ORDERS, FLEX_ORDERS, ROLE, TODAY_ORDERS, type CalKind, type ScheduleKind } from './categories';
 import type { Model } from './model';
 import { nextPeriod as periodNext, periodEnd, periodOf, periodStart, type PeriodKey } from './period';
 import { planOf } from './plan';
@@ -111,3 +111,23 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
     planSaving, overPlan, projectedSaving: planSaving - overPlan, specialFund, schedule, reminders,
   };
 }
+
+export type DetailGroup = 'fixed' | 'flex' | 'repay';
+export interface DetailRow { order: number; name: string; color: string; group: DetailGroup; how: string; C: number; Dt: number }
+
+/**
+ * Bảng "Chi tiết từng danh mục" (máy tính): mọi danh mục chi theo nhóm Cố định / Linh động / Trả nợ.
+ * C = ngân sách kỳ (Dịp đặc biệt: quỹ cộng dồn còn đầu kỳ), Dt = đã chi trong kỳ trước ngày xem.
+ */
+export function todayDetail(m: Model, d: TodayReport): DetailRow[] {
+  const dayBefore = addDays(d.date, -1);
+  const spent = (o: number) => (d.date > d.start ? m.sum(o, d.start, dayBefore) : 0);
+  const row = (o: number, group: DetailGroup, how: string): DetailRow => ({ order: o, name: m.name(o), color: m.color(o), group, how, C: m.effBudget(d.period, o), Dt: spent(o) });
+  const todayRow = (o: number) => d.rows.find((r) => r.order === o);
+  return [
+    ...FIXED_ORDERS.map((o) => row(o, 'fixed', 'Cố định')),
+    ...FLEX_ORDERS.map((o) => row(o, 'flex', o === ROLE.special ? 'Quỹ cộng dồn' : HOW_OF(todayRow(o)?.kind))),
+    row(ROLE.repay, 'repay', 'Trả nợ'),
+  ];
+}
+const HOW_OF = (k: ScheduleKind | undefined): string => (k ? HOW[k] : 'Khi còn quỹ');

@@ -595,4 +595,7 @@ export const EN: Record<string, string> = {
   'còn {n} ngày': '{n} days left',
   'còn {n} lần': '{n} times left',
   'Thanh = đã chi trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt không nằm trong bảng này (quỹ cộng dồn, chi khi có dịp).': 'Bar = spent before today vs the period budget (red = over). Special occasions are not in this table (rolling fund, spent when the occasion comes).',
+  'Quỹ cộng dồn': 'Rolling fund',
+  'Nhóm danh mục': 'Category group',
+  'Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.': 'Bar = spent this period before today vs the period budget (red = over). Special occasions use a rolling fund: the Period budget column shows the fund left at the start of the period.',
 };
