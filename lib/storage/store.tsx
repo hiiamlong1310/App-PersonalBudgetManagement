@@ -39,6 +39,8 @@ interface AppCtx {
   setBudget(period: string, item: string, amount: number): void;
   setBudgetNote(item: string, note: string): void;
   copyBudget(from: string, to: string): void;
+  /** Đặt nhiều khoản ngân sách của một kỳ trong một lần lưu. */
+  applyBudget(period: string, items: { item: string; amount: number }[]): void;
   setCalendar(d: CalendarDay): void;
   setClosing(period: string, actual: number | null): void;
   setCash(account: string, amount: number): void;
@@ -232,6 +234,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const items = data.budgets.filter((b) => b.period === from);
       engine?.enqueue(items.map((b) => ops.budgetSet(to, b.item, b.amount)));
     },
+    applyBudget: (period, items) => { if (items.length) engine?.enqueue(items.map((x) => ops.budgetSet(period, x.item, x.amount))); },
     setCalendar: act.setCalendar, setClosing: act.setClosing, setCash: act.setCash,
     updateCategory: act.updateCategory,
     renameCategory: async (order, to) => {

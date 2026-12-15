@@ -1,25 +1,20 @@
 'use client';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { Copy, Target } from 'lucide-react';
-import { calendarPlan } from '@/components/CalendarEditor';
-import { PlanCumulative, PlanStack } from '@/components/charts/YearCharts';
-import { GroupHead, Reveal, RowList } from '@/components/table/RowList';
-import { Btn, Card, Hint, Money, PageTitle, PeriodNav, Swap } from '@/components/ui';
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, Sigma, Undo2, WalletCards } from 'lucide-react';
+import { Btn, Card, Hint, Modal, PageTitle } from '@/components/ui';
+import { AVG_N, AVG_ORDERS, averageSpend, hasActual, isCountedPeriod, priorPeriods, roundStep } from '@/lib/domain/average';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
-import { buildBudget, type BudgetColumn } from '@/lib/domain/budget';
-import { groupRowBg, groupRowText } from '@/lib/domain/colorScale';
-import { periodLabel, periodOf, prevPeriod } from '@/lib/domain/period';
-import { GOAL_ITEM } from '@/lib/domain/types';
+import { groupRowBg, groupRowText, mixWhite } from '@/lib/domain/colorScale';
+import { fmtDM } from '@/lib/domain/dates';
+import { addPeriods, listPeriods, periodEnd, periodLabel, periodOf, periodShort, periodStart, prevPeriod } from '@/lib/domain/period';
+import { planOf, type Plan } from '@/lib/domain/plan';
 import { toneClass, toneOf, type Tone } from '@/lib/domain/tone';
-import { fmt, fmtK, fmtPct, parseAmount } from '@/lib/format';
+import { fmt, fmtPct, parseAmount } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
-import { usePlanYear } from '@/lib/usePlanYear';
 import { t } from '@/lib/i18n';
 
-const LABEL_CELL = 'sticky-col min-w-[10.5rem] max-w-[10.5rem] whitespace-normal! leading-snug md:min-w-[16rem] md:max-w-none md:whitespace-nowrap!';
-
-function NumCell({ value, onCommit, allowEmpty, tone, label }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone; label?: string }) {
+function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone; label?: string; compact?: boolean }) {
   const [v, setV] = useState<string | null>(null);
   const commit = () => {
     if (v === null) return;
@@ -35,7 +30,7 @@ function NumCell({ value, onCommit, allowEmpty, tone, label }: { value: number |
       inputMode="numeric" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
       onFocus={(e) => { setV(value === undefined ? '' : String(value)); e.currentTarget.select(); }}
       onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      className={`input-cell amt w-[6.8rem] rounded-lg border border-amber-300/50 px-2 py-0.5 text-right text-[13.5px] font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${toneClass(value, tone)}`}
+      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-9 w-[5.4rem] px-1.5 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
     />
   );
 }
@@ -49,240 +44,282 @@ function NoteCell({ item, full }: { item: string; full?: boolean }) {
       rows={1} value={v ?? cur} placeholder="…"
       onFocus={() => setV(cur)} onChange={(e) => setV(e.target.value)}
       onBlur={() => { if (v !== null && v !== cur) setBudgetNote(item, v.trim()); setV(null); }}
-      className={`resize-y rounded-lg border px-2 py-1 text-[13px] leading-tight text-muted outline-none transition-[height,background-color,border-color] duration-200 focus:h-24 focus:border-brand-600/50 focus:bg-white focus:text-ink ${full ? 'mt-1 block h-10 w-full border-slate-900/10 bg-white/70 text-[14px]' : 'h-8 w-[22rem] border-transparent bg-transparent hover:border-slate-900/10'}`}
+      className={`resize-y rounded-lg border px-2 py-1 text-[13px] leading-tight text-muted outline-none transition-[height,background-color,border-color] duration-200 focus:h-24 focus:border-brand-600/50 focus:bg-white focus:text-ink ${full ? 'mt-1 block h-10 w-full border-slate-900/10 bg-white/70 text-[14px]' : 'h-8 w-full min-w-[12rem] border-transparent bg-transparent hover:border-slate-900/10'}`}
       aria-label={`${t('Ghi chú')} ${t(item)}`}
     />
   );
 }
 
-type Spec =
-  | { t: 'group'; label: string; color: string }
-  | { t: 'input'; label: string; order: number | null; item: string; tone?: Tone }
-  | { t: 'calc'; label: string; get: (c: BudgetColumn) => ReactNode; total?: ReactNode; strong?: boolean; item?: string; tone?: Tone }
-  | { t: 'closing'; label: string };
-type RowSpec = Exclude<Spec, { t: 'group' }>;
+/** Một dòng của bảng. `actual` = kết quả thực tế của một kỳ; `avg: false` = không lấy trung bình. */
+type Row =
+  | { k: 'group'; label: string; color: string }
+  | { k: 'cat'; order: number; name: string; color: string; tone?: Tone }
+  | { k: 'calc'; label: string; plan: (c: Plan) => number; actual: (q: string) => number; pct?: boolean; strong?: boolean; tone?: Tone; item?: string; avg?: boolean; short?: string }
+  | { k: 'closing'; label: string; short?: string };
 
 export default function BudgetPage() {
-  const { model, data, today, setBudget, setClosing, patchSettings, copyBudget } = useApp();
+  const { model, data, today, setBudget, setClosing, copyBudget, applyBudget } = useApp();
   const first = data.settings.first_period;
   const phone = usePhone();
-  const py = usePlanYear(first, today);
-  const { year, start } = py;
-  const sheet = useMemo(() => buildBudget(model, start), [model, start]);
-  const T = sheet.total;
   const curP = periodOf(today);
-  const name = (o: number) => model.name(o);
-  const incomeRow = (o: number): Spec => ({ t: 'input', label: name(o), order: o, item: name(o), tone: toneOf(data.categories.find((x) => x.order === o)) });
+  const [p, setP] = useState(curP); // mặc định: kỳ của ngày hiện tại
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [confirm, setConfirm] = useState(false);
+  const [undo, setUndo] = useState<{ p: string; items: { item: string; amount: number }[] } | null>(null);
 
-  const specs: Spec[] = [
-    { t: 'group', label: 'NGUỒN TIỀN', color: COLORS.income },
-    { t: 'calc', label: 'Số dư chuyển sang', get: (c) => <Money v={c.carry} />, total: <Money v={T.carry} />, item: 'Số dư chuyển sang' },
-    ...INCOME_ORDERS.map(incomeRow),
-    { t: 'calc', label: 'Tổng nguồn tiền', tone: 'in', get: (c) => fmt(c.source), total: fmt(T.source), strong: true },
-    { t: 'group', label: 'A. CHI PHÍ CỐ ĐỊNH · bắt buộc hằng tháng', color: COLORS.fixed },
-    ...FIXED_ORDERS.map(incomeRow),
-    { t: 'calc', label: 'Tổng chi cố định', tone: 'out', get: (c) => fmt(c.fixed), total: fmt(T.fixed), strong: true },
-    { t: 'group', label: 'B. CHI PHÍ LINH ĐỘNG · điều chỉnh được', color: COLORS.flex },
-    ...FLEX_ORDERS.map(incomeRow),
-    { t: 'calc', label: 'Tổng chi linh động', tone: 'out', get: (c) => fmt(c.flex), total: fmt(T.flex), strong: true },
-    { t: 'group', label: 'C. TRẢ NỢ · tiền gốc phải trả, không phải chi tiêu mới', color: COLORS.debt },
-    incomeRow(ROLE.repay),
-    { t: 'calc', label: 'TỔNG CHI & TRẢ NỢ (A + B + C)', tone: 'out', get: (c) => fmt(c.outTotal), total: fmt(T.outTotal), strong: true, item: 'TỔNG CHI & TRẢ NỢ (A + B + C)' },
-    { t: 'group', label: 'KẾT QUẢ', color: COLORS.saving },
-    { t: 'calc', label: 'Tiết kiệm kế hoạch (nguồn tiền − chi − trả nợ)', get: (c) => <Money v={c.saving} tone="signed" />, total: <Money v={T.saving} tone="signed" />, strong: true },
-    { t: 'input', label: GOAL_ITEM, order: null, item: GOAL_ITEM, tone: 'in' },
-    { t: 'calc', label: 'Chênh lệch so với mục tiêu', get: (c) => <Money v={c.gap} tone="signed" />, total: <Money v={T.gap} tone="signed" /> },
-    { t: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', get: (c) => fmtPct(c.savingRate, 1), total: fmtPct(T.savingRate, 1) },
-    { t: 'calc', label: 'Tỷ lệ trả nợ / thu nhập (nên ≤ 30%)', get: (c) => fmtPct(c.repayRate, 1), total: fmtPct(T.repayRate, 1) },
-    { t: 'calc', label: 'Tiết kiệm kế hoạch cộng dồn', tone: 'in', get: (c) => fmt(c.cumSaving) },
-    { t: 'calc', label: 'Lộ trình mục tiêu năm (cộng dồn)', tone: 'in', get: (c) => fmt(c.pathGoal) },
-    { t: 'group', label: 'CHỐT KỲ · nhập vào ngày 24 (cuối kỳ)', color: COLORS.balance },
-    { t: 'closing', label: 'Số dư thực tế khi chốt (tài khoản + ví)' },
+  // Kỳ để chọn: từ kỳ đầu tiên của dữ liệu đến 12 kỳ sau kỳ hiện tại
+  const choices = useMemo(() => {
+    let n = 1;
+    while (addPeriods(first, n) <= addPeriods(curP, 12)) n++;
+    return listPeriods(first, n);
+  }, [first, curP]);
+  const idx = choices.indexOf(p);
+
+  const prior = useMemo(() => priorPeriods(p), [p]);
+  const counted = prior.filter((q) => isCountedPeriod(q, first, today));
+  const plan = useMemo(() => planOf(model, p), [model, p]);
+  const flowsOf = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof model.flows>>();
+    return (q: string) => { let f = m.get(q); if (!f) { f = model.flows(q); m.set(q, f); } return f; };
+  }, [model]);
+
+  const cat = (o: number): Row => {
+    const c = data.categories.find((x) => x.order === o);
+    return { k: 'cat', order: o, name: model.name(o), color: c?.color ?? '#999999', tone: toneOf(c) };
+  };
+  const srcActual = (q: string) => model.carry(q) + flowsOf(q).income;
+  const outActual = (q: string) => { const f = flowsOf(q); return f.fixed + f.flex + f.repay; };
+  const rows: Row[] = [
+    { k: 'group', label: 'NGUỒN TIỀN', color: COLORS.income },
+    { k: 'calc', label: 'Số dư chuyển sang', plan: (c) => c.carry, actual: (q) => model.carry(q), item: 'Số dư chuyển sang', avg: false },
+    ...INCOME_ORDERS.map(cat),
+    { k: 'calc', label: 'Tổng nguồn tiền', tone: 'in', plan: (c) => c.source, actual: srcActual, strong: true },
+    { k: 'group', label: 'A. CHI PHÍ CỐ ĐỊNH · bắt buộc hằng tháng', color: COLORS.fixed },
+    ...FIXED_ORDERS.map(cat),
+    { k: 'calc', label: 'Tổng chi cố định', tone: 'out', plan: (c) => c.fixed, actual: (q) => flowsOf(q).fixed, strong: true },
+    { k: 'group', label: 'B. CHI PHÍ LINH ĐỘNG · điều chỉnh được', color: COLORS.flex },
+    ...FLEX_ORDERS.map(cat),
+    { k: 'calc', label: 'Tổng chi linh động', tone: 'out', plan: (c) => c.flex, actual: (q) => flowsOf(q).flex, strong: true },
+    { k: 'group', label: 'C. TRẢ NỢ · tiền gốc phải trả, không phải chi tiêu mới', color: COLORS.debt },
+    cat(ROLE.repay),
+    { k: 'calc', label: 'TỔNG CHI & TRẢ NỢ (A + B + C)', tone: 'out', plan: (c) => c.outTotal, actual: outActual, strong: true, item: 'TỔNG CHI & TRẢ NỢ (A + B + C)', short: 'Tổng chi & trả nợ' },
+    { k: 'group', label: 'KẾT QUẢ', color: COLORS.saving },
+    { k: 'calc', label: 'Tiết kiệm kế hoạch (nguồn tiền − chi − trả nợ)', plan: (c) => c.saving, actual: (q) => srcActual(q) - outActual(q), strong: true, tone: 'in', short: 'Tiết kiệm kế hoạch' },
+    { k: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', short: 'Tỷ lệ tiết kiệm', pct: true, plan: (c) => c.savingRate, actual: (q) => (srcActual(q) ? (srcActual(q) - outActual(q)) / srcActual(q) : 0) },
+    { k: 'calc', label: 'Tỷ lệ trả nợ / thu nhập (nên ≤ 30%)', short: 'Tỷ lệ trả nợ (≤ 30%)', pct: true, plan: (c) => c.repayRate, actual: (q) => (flowsOf(q).income ? flowsOf(q).repay / flowsOf(q).income : 0) },
+    { k: 'group', label: 'CHỐT KỲ · nhập vào ngày 24 (cuối kỳ)', color: COLORS.balance },
+    { k: 'closing', label: 'Số dư thực tế khi chốt (tài khoản + ví)', short: 'Số dư thực tế khi chốt' },
   ];
 
-  const debtTone = (c: BudgetColumn) => (c.repayRate > 0.3 ? 'alert' : c.repayRate > 0.2 ? 'warn' : '');
-  const goalYear = data.settings.yearly_goal;
-  const lastP = sheet.periods[sheet.periods.length - 1];
+  const actualOf = (r: Row, q: string): number | undefined => {
+    if (!hasActual(q, first, today)) return undefined;
+    if (r.k === 'cat') return model.sum(r.order, periodStart(q), periodEnd(q));
+    if (r.k === 'calc') return r.actual(q);
+    if (r.k === 'closing') return model.closing(q);
+    return undefined;
+  };
+  const avgOf = (r: Row): number | undefined => {
+    if (!counted.length || (r.k === 'calc' && r.avg === false) || r.k === 'closing' || r.k === 'group') return undefined;
+    const vals = counted.map((q) => actualOf(r, q) ?? 0);
+    return vals.reduce((s, x) => s + x, 0) / vals.length;
+  };
+  const show = (r: Row, v: number | undefined): ReactNode => (v === undefined ? <span className="text-faint">–</span> : r.k === 'calc' && r.pct ? fmtPct(v, 1) : fmt(v, '–'));
+  const debtTone = (v: number) => (v > 0.3 ? 'alert' : v > 0.2 ? 'warn' : '');
 
-  // Điện thoại: xem từng kỳ, mỗi nhóm là một danh sách gọn.
-  const sections: { head: Extract<Spec, { t: 'group' }>; rows: RowSpec[] }[] = [];
-  for (const s of specs) {
-    if (s.t === 'group') sections.push({ head: s, rows: [] });
-    else sections[sections.length - 1].rows.push(s);
-  }
-  const p = py.period;
-  const col = sheet.columns[py.idx];
   const canCopy = !model.hasBudget(p) && p > first && model.hasBudget(prevPeriod(p));
-  const rowLabel = (s: RowSpec) => (s.t === 'input' && s.order !== null ? s.label : t(s.label));
-  // Khoản theo lịch: số lần đã đánh dấu trong kỳ + ngân sách mỗi lần, hiện ngay dưới tên
-  const calOf = new Map(calendarPlan(model, p).map((x) => [x.order, x]));
-  const phoneSub = (s: RowSpec): ReactNode => {
-    const c = s.t === 'input' && s.order !== null ? calOf.get(s.order) : undefined;
-    if (!c) return undefined;
-    return c.n > 0 ? t('{n} lần · {x}/lần', { n: c.n, x: fmtK(c.per) }) : <span className="font-medium text-amber-800">{t('chưa lên lịch')}</span>;
+
+  // Take Average: trung bình chi 4 kỳ gần nhất của từng danh mục chi, làm tròn 10,000đ
+  const proposal = useMemo(() => AVG_ORDERS.map((o) => {
+    const avg = averageSpend(model, o, prior, first, today);
+    const now = model.budget(p, o);
+    const next = avg === undefined ? now : roundStep(avg);
+    return { order: o, name: model.name(o), color: data.categories.find((c) => c.order === o)?.color ?? '#999', now, next };
+  }), [model, prior, first, today, p, data.categories]);
+  const changes = proposal.filter((x) => x.next !== x.now);
+  const apply = () => {
+    setUndo({ p, items: changes.map((x) => ({ item: x.name, amount: x.now })) });
+    applyBudget(p, changes.map((x) => ({ item: x.name, amount: x.next })));
+    setConfirm(false);
   };
-  const phoneValue = (s: RowSpec): ReactNode => {
-    if (s.t === 'input') {
-      return <NumCell label={rowLabel(s)} value={s.order === null ? model.goal(p) : model.budget(p, s.order)} onCommit={(n) => setBudget(p, s.item, n ?? 0)} tone={s.tone} />;
+
+  const cols = phone ? 3 : 4 + AVG_N;
+  const noteOf = (r: Row) => (r.k === 'cat' ? r.name : r.k === 'calc' ? r.item : r.k === 'closing' ? r.label : undefined);
+  const toggle = (key: string) => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const rowKey = (r: Row) => (r.k === 'cat' ? `c${r.order}` : r.label);
+
+  const planCell = (r: Row): ReactNode => {
+    if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${r.name}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
+    if (r.k === 'closing') return <NumCell compact={phone} allowEmpty label={t(r.label)} value={model.closing(p)} onCommit={(n) => setClosing(p, n)} />;
+    if (r.k === 'calc') {
+      const v = r.plan(plan);
+      return <span className={`${r.tone ? `amt-${r.tone}` : ''} ${r.label.startsWith('Tỷ lệ trả nợ') ? debtTone(v) : ''}`}>{r.pct ? fmtPct(v, 1) : fmt(v, '–')}</span>;
     }
-    if (s.t === 'closing') return <NumCell label={t(s.label)} allowEmpty value={model.closing(p)} onCommit={(n) => setClosing(p, n)} />;
-    return <span className={s.tone ? `amt-${s.tone}` : ''}>{s.get(col)}</span>;
+    return null;
   };
-  const phoneDetails = (s: RowSpec): ReactNode => {
-    const total = s.t === 'input' ? <Money v={s.order === null ? T.goal : T.byOrder[s.order]} tone={s.tone} /> : s.t === 'calc' ? s.total : undefined;
-    const item = s.t === 'closing' ? 'Số dư thực tế khi chốt (tài khoản + ví)' : s.item;
-    if (total === undefined && !item) return null;
-    return (
-      <div className="space-y-2.5 rounded-2xl bg-white/65 p-3 ring-1 ring-slate-900/[.05]">
-        {total !== undefined && (
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[12.5px] text-muted">{t('Tổng 12 kỳ')}</span>
-            <span className={`amt text-[14px] font-semibold text-ink ${s.t !== 'closing' && s.tone ? `amt-${s.tone}` : ''}`}>{total}</span>
-          </div>
-        )}
-        {item && <div><span className="text-[12.5px] text-muted">{t('Ghi chú kế hoạch')}</span><NoteCell item={item} full /></div>}
-      </div>
-    );
-  };
+
+  const periodPicker = (
+    <div className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto" data-plan-picker="">
+      <button type="button" onClick={() => idx > 0 && setP(choices[idx - 1])} disabled={idx <= 0} aria-label={t('Kỳ trước')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ChevronLeft size={19} /></button>
+      <label className="relative min-w-0 flex-1 desk:min-w-[13rem]">
+        <span className="sr-only">{t('Chọn kỳ kế hoạch')}</span>
+        <select
+          value={p} onChange={(e) => setP(e.target.value)} data-plan-select=""
+          className="h-11 w-full cursor-pointer appearance-none rounded-full bg-transparent pl-3 pr-8 text-center font-display text-[15px] font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+        >
+          {choices.map((q) => <option key={q} value={q}>{t(periodLabel(q))}{q === curP ? ` · ${t('Kỳ này')}` : ''}</option>)}
+        </select>
+        <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
+      </label>
+      <button type="button" onClick={() => idx < choices.length - 1 && setP(choices[idx + 1])} disabled={idx >= choices.length - 1} aria-label={t('Kỳ sau')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ChevronRight size={19} /></button>
+      {p !== curP && (
+        <button type="button" onClick={() => setP(curP)} className="ml-0.5 h-10 shrink-0 rounded-full bg-brand-600/10 px-3.5 text-[13px] font-semibold text-brand-800 transition hover:bg-brand-600/15 active:scale-95">{t('Kỳ này')}</button>
+      )}
+    </div>
+  );
 
   return (
     <>
       <PageTitle
         title={t('Kế hoạch ngân sách theo kỳ lương')}
-        hint={<>{t(periodLabel(start))} – {t(periodLabel(lastP))} · {t('đơn vị: đồng')} · <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> {t('là ô bạn có thể sửa')}</>}
-        right={phone
-          ? <PeriodNav label={t(periodLabel(p))} sub={t('Kỳ {i}/12 của năm kế hoạch', { i: py.idx + 1 })} onPrev={py.prev} onNext={py.next} onToday={p !== curP ? py.toToday : undefined} />
-          : <PeriodNav label={t('Năm kế hoạch')} sub={`${t(periodLabel(start))} – ${t(periodLabel(lastP))}`} onPrev={() => py.setYear(year - 1)} onNext={() => py.setYear(year + 1)} />}
+        hint={<>{t('đơn vị: đồng')} · <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> {t('là ô bạn có thể sửa')}</>}
+        right={periodPicker}
       />
 
-      {phone && (
-        <Swap k={p} className="mb-4">
-          {canCopy && (
-            <Btn small kind="primary" className="mb-3" onClick={() => copyBudget(prevPeriod(p), p)}>
-              <Copy size={14} />{t('Sao chép kỳ trước')}
-            </Btn>
-          )}
-          {sections.map((sec) => (
-            <Fragment key={sec.head.label}>
-              <section>
-                <GroupHead bg={groupRowBg(sec.head.color)} color={groupRowText(sec.head.color)}>{t(sec.head.label)}</GroupHead>
-                <RowList
-                  flat interactiveValue rows={sec.rows} rowKey={(s) => s.label}
-                  rowClass={(s) => (s.t === 'calc' && s.label.startsWith('Tỷ lệ trả nợ') ? debtTone(col) : s.t === 'calc' && s.strong ? 'bg-[var(--total-bg)]' : undefined)}
-                  title={rowLabel} sub={phoneSub} value={phoneValue} details={phoneDetails}
-                />
-              </section>
-            </Fragment>
-          ))}
-        </Swap>
+      {undo && (
+        <div role="status" data-avg-undo="" className="fade-in mb-3 flex items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-[13.5px] font-semibold text-emerald-900 ring-1 ring-emerald-200">
+          <span className="min-w-0">{t('Đã áp dụng trung bình {n} kỳ cho {p}.', { n: counted.length, p: t(periodLabel(undo.p)) })}</span>
+          <button type="button" onClick={() => { applyBudget(undo.p, undo.items); setUndo(null); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-emerald-800 ring-1 ring-emerald-300 transition active:scale-95"><Undo2 size={15} aria-hidden="true" />{t('Hoàn tác')}</button>
+        </div>
       )}
 
-      <Swap k={start}>
-        {!phone && (
-        <Card flush className="mb-4">
-          <div className="tbl-wrap scroll-thin max-h-[78vh] overflow-auto overscroll-x-contain">
-            <table className="tbl" style={{ minWidth: 1400 }}>
-              <thead>
-                <tr>
-                  <th className={`${LABEL_CELL} text-left`}>{t('Khoản mục')}</th>
-                  {sheet.periods.map((p) => (
-                    <th key={p} className={`min-w-[7.8rem] ${p === curP ? '!bg-brand-50 !text-brand-900' : ''}`}>
-                      <div>{t(periodLabel(p))}</div>
-                      {!model.hasBudget(p) && p > first && model.hasBudget(prevPeriod(p)) && (
-                        <button className="mt-1 inline-flex items-center gap-1 rounded-md bg-brand-600/10 px-2 py-0.5 text-[11px] font-semibold text-brand-800 transition hover:bg-brand-600/20 active:scale-95" onClick={() => copyBudget(prevPeriod(p), p)}>
-                          <Copy size={11} />{t('Sao chép kỳ trước')}
-                        </button>
-                      )}
-                    </th>
-                  ))}
-                  <th className="min-w-[8rem]">{t('Tổng 12 kỳ')}</th>
-                  <th className="min-w-[22rem] text-left">{t('Ghi chú kế hoạch')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {specs.map((s, ri) => {
-                  if (s.t === 'group') {
-                    return (
-                      <tr key={ri} className="group">
-                        <td colSpan={sheet.periods.length + 3} style={{ background: groupRowBg(s.color), color: groupRowText(s.color) }}>
-                          <span className="sticky left-3 inline-block">{t(s.label)}</span>
-                        </td>
-                      </tr>
-                    );
-                  }
-                  if (s.t === 'input') {
-                    const total = s.order === null ? T.goal : T.byOrder[s.order];
-                    return (
-                      <tr key={ri}>
-                        <td className={LABEL_CELL}>{s.order === null ? t(s.label) : s.label}</td>
-                        {sheet.periods.map((p) => (
-                          <td key={p} className="num !px-1 !py-1"><NumCell value={s.order === null ? model.goal(p) : model.budget(p, s.order)} onCommit={(n) => setBudget(p, s.item, n ?? 0)} tone={s.tone} /></td>
-                        ))}
-                        <td className="num font-semibold"><Money v={total} tone={s.tone} /></td>
-                        <td><NoteCell item={s.item} /></td>
-                      </tr>
-                    );
-                  }
-                  if (s.t === 'calc') {
-                    const rate = s.label.startsWith('Tỷ lệ trả nợ');
-                    return (
-                      <tr key={ri} className={s.strong ? 'total' : ''}>
-                        <td className={LABEL_CELL}>{t(s.label)}</td>
-                        {sheet.columns.map((c) => <td key={c.period} className={`num ${s.tone ? `amt-${s.tone}` : ''} ${rate ? debtTone(c) : ''}`}>{s.get(c)}</td>)}
-                        <td className={`num font-semibold ${s.tone ? `amt-${s.tone}` : ''}`}>{s.total ?? ''}</td>
-                        <td>{s.item ? <NoteCell item={s.item} /> : null}</td>
-                      </tr>
-                    );
-                  }
+      <Card
+        flush className="mb-4" icon={WalletCards}
+        title={<>{t(periodLabel(p))} <span className="font-normal text-muted">· {fmtDM(periodStart(p))} – {fmtDM(periodEnd(p))}</span></>}
+        hint={t('Kết quả chi = số đã chi thực tế của từng kỳ. Trung bình tính trên các kỳ đã kết thúc trong {n} kỳ liền trước. Take Average đặt kế hoạch chi của kỳ đang chọn bằng trung bình đó, làm tròn 10,000đ.', { n: AVG_N })}
+        right={(
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canCopy && <Btn small onClick={() => copyBudget(prevPeriod(p), p)}><Copy size={14} />{t('Sao chép kỳ trước')}</Btn>}
+            <Btn small kind="primary" onClick={() => setConfirm(true)} disabled={counted.length === 0} data-take-avg="" className="h-10!"><Sigma size={15} aria-hidden="true" />{t('Take Average')}</Btn>
+          </div>
+        )}
+      >
+        <div className={`tbl-wrap tbl-compact scroll-thin overflow-auto overscroll-x-contain ${phone ? '' : 'max-h-[78vh]'}`} data-plan-table="">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th className="sticky-col text-left">{t('Khoản mục')}</th>
+                <th className="whitespace-normal md:whitespace-nowrap">{t('Kế hoạch')}</th>
+                {!phone && prior.map((q) => {
+                  const live = hasActual(q, first, today) && !isCountedPeriod(q, first, today);
                   return (
-                    <tr key={ri}>
-                      <td className={LABEL_CELL}>{t(s.label)}</td>
-                      {sheet.periods.map((p) => (
-                        <td key={p} className="num !px-1 !py-1"><NumCell allowEmpty value={model.closing(p)} onCommit={(n) => setClosing(p, n)} /></td>
-                      ))}
-                      <td />
-                      <td><NoteCell item="Số dư thực tế khi chốt (tài khoản + ví)" /></td>
-                    </tr>
+                    <th key={q} data-prior={q} className="whitespace-nowrap">
+                      <div>{periodShort(q)}</div>
+                      {live && <div className="text-[10.5px] font-medium text-amber-700">{t('đang chạy')}</div>}
+                    </th>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-        )}
-
-        <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,440px)_1fr]">
-          <Card title={t('Mục tiêu năm')} icon={Target}>
-            <dl className="space-y-0.5 text-[13.5px]">
-              <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5"><dt className="text-muted">{t('Mục tiêu tiết kiệm mỗi năm')}</dt><dd><NumCell value={goalYear} onCommit={(n) => patchSettings({ yearly_goal: n ?? 0 })} /></dd></div>
-              <Line k={t('Tiết kiệm kế hoạch 12 kỳ ({a} – {b})', { a: t(periodLabel(start)), b: t(periodLabel(lastP)) })} v={<Money v={sheet.yearly.plan12} tone="in" />} />
-              <Line k={t('Còn thiếu, cần bù bằng tăng ca / thưởng')} v={fmt(sheet.yearly.missing)} />
-              <Line k={t('Bình quân cần thêm mỗi kỳ')} v={fmt(sheet.yearly.avgNeeded)} />
-              <Line k={t('Tiết kiệm/năm khi đã gần hết nợ (12 × {p})', { p: t(periodLabel(lastP)) })} v={<Money v={sheet.yearly.last12} tone="in" />} />
-              <Line k={t('Tăng ca / thưởng cần thêm mỗi năm khi đã hết nợ')} v={fmt(sheet.yearly.extraNeeded)} />
-            </dl>
-          </Card>
-          {!phone && <Card><PlanCumulative cols={sheet.columns} /></Card>}
+                <th className="whitespace-normal md:whitespace-nowrap" data-avg-head="">{phone ? t('TB {n} kỳ', { n: AVG_N }) : t('Trung bình {n} kỳ', { n: AVG_N })}</th>
+                {!phone && <th className="min-w-[14rem] text-left">{t('Ghi chú kế hoạch')}</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                if (r.k === 'group') {
+                  return (
+                    <tr key={r.label} className="group">
+                      <td colSpan={cols + (phone ? 0 : 1)} style={{ background: groupRowBg(r.color), color: groupRowText(r.color) }}><span className="sticky left-3 inline-block">{t(r.label)}</span></td>
+                    </tr>
+                  );
+                }
+                const key = rowKey(r);
+                const isOpen = open.has(key);
+                const noteItem = noteOf(r);
+                const avg = avgOf(r);
+                const label = r.k === 'cat' ? r.name : t(phone && r.short ? r.short : r.label);
+                const nameBg = r.k === 'cat' ? { background: mixWhite(r.color, 0.86) } : undefined;
+                const strong = r.k === 'calc' && r.strong;
+                return (
+                  <Fragment key={key}>
+                    <tr className={strong ? 'total' : ''} data-row={key}>
+                      <td className="sticky-col" style={nameBg}>
+                        {phone ? (
+                          <button type="button" onClick={() => toggle(key)} aria-expanded={isOpen} className="flex min-h-9 w-full items-center gap-1.5 text-left leading-tight">
+                            {r.k === 'cat' && <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden="true" />}
+                            <span className={`min-w-0 flex-1 ${strong ? 'font-bold' : 'font-semibold'}`}>{label}</span>
+                            <ChevronDown size={14} className={`shrink-0 text-faint transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <span className={`inline-flex items-center gap-2 ${strong ? 'font-bold' : 'font-semibold'}`}>
+                            {r.k === 'cat' && <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden="true" />}{label}
+                          </span>
+                        )}
+                      </td>
+                      <td className="num !px-1 !py-1">{planCell(r)}</td>
+                      {!phone && prior.map((q) => {
+                        const v = actualOf(r, q);
+                        const tone = r.k === 'calc' && r.tone ? `amt-${r.tone}` : '';
+                        return <td key={q} className={`num ${tone} ${hasActual(q, first, today) && !isCountedPeriod(q, first, today) ? 'text-muted' : ''}`}>{show(r, v)}</td>;
+                      })}
+                      <td className={`num font-semibold ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>
+                      {!phone && <td>{noteItem ? <NoteCell item={noteItem} /> : null}</td>}
+                    </tr>
+                    {phone && isOpen && (
+                      <tr className="fade-in" data-detail={key}>
+                        <td colSpan={3} className="!whitespace-normal bg-white/70">
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 py-1 text-[12.5px]">
+                            {prior.map((q) => (
+                              <div key={q} className="flex items-baseline justify-between gap-2">
+                                <span className="text-muted">{t('Kỳ')} {periodShort(q)}{hasActual(q, first, today) && !isCountedPeriod(q, first, today) ? ` (${t('đang chạy')})` : ''}</span>
+                                <span className="amt font-semibold text-ink">{show(r, actualOf(r, q))}</span>
+                              </div>
+                            ))}
+                          </div>
+                          {noteItem && <div className="mt-1"><span className="text-[12px] text-muted">{t('Ghi chú kế hoạch')}</span><NoteCell item={noteItem} full /></div>}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-        {phone ? (
-          <div className="mb-4">
-            <Reveal phone label={t('biểu đồ cả năm')}>
-              <div className="grid gap-4">
-                <Card><PlanCumulative cols={sheet.columns} /></Card>
-                <Card><PlanStack cols={sheet.columns} /></Card>
-              </div>
-            </Reveal>
-          </div>
-        ) : <Card className="mb-4"><PlanStack cols={sheet.columns} /></Card>}
-      </Swap>
+      </Card>
+
       <Hint>
         {t('Số dư chuyển sang tự lấy số cuối kỳ trước (số thực tế nếu đã chốt, chưa chốt thì lấy sổ sách) và bằng 0 khi kỳ trước chưa kết thúc.')}{' '}
         {t('Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.')}
       </Hint>
+
+      <Modal
+        open={confirm} onClose={() => setConfirm(false)} wide title={t('Take Average')}
+        footer={(
+          <>
+            <Btn className="flex-1" onClick={() => setConfirm(false)}>{t('Huỷ')}</Btn>
+            <Btn kind="primary" className="flex-[2]" onClick={apply} disabled={changes.length === 0} data-avg-apply="">{t('Áp dụng cho {p}', { p: t(periodLabel(p)) })}</Btn>
+          </>
+        )}
+      >
+        <p className="mb-3 text-[14px] leading-relaxed text-ink-2">
+          {t('Lấy trung bình chi {n} kỳ gần nhất ({a}) làm kế hoạch chi của {p}, làm tròn 10,000đ. Nguồn tiền và Chốt kỳ giữ nguyên.', { n: counted.length, a: counted.map(periodShort).join(', '), p: t(periodLabel(p)) })}
+        </p>
+        <ul className="divide-y divide-slate-900/[.06] overflow-hidden rounded-2xl bg-white/75 ring-1 ring-slate-900/[.06]" data-avg-preview="">
+          {proposal.map((x) => (
+            <li key={x.order} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-2 text-[13.5px]">
+              <span className="flex min-w-[9rem] flex-1 items-center gap-2.5">
+                <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden="true" />
+                <span className="font-medium leading-tight text-ink">{x.name}</span>
+              </span>
+              <span className="ml-auto flex items-center gap-2 pl-5">
+                <span className="amt text-muted">{fmt(x.now, '0')}</span>
+                <span aria-hidden="true" className="text-faint">→</span>
+                <span className={`amt min-w-[5.6rem] text-right font-semibold ${x.next === x.now ? 'text-faint' : 'text-ink'}`}>{fmt(x.next, '0')}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {changes.length === 0 && <p className="mt-3 text-center text-[13.5px] text-faint">{t('Kế hoạch đã đúng bằng trung bình, không có gì để đổi.')}</p>}
+      </Modal>
     </>
   );
-}
-
-function Line({ k, v }: { k: string; v: ReactNode }) {
-  return <div className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-white/60"><dt className="min-w-0 text-muted">{k}</dt><dd className="amt shrink-0 font-semibold text-ink">{v}</dd></div>;
 }
