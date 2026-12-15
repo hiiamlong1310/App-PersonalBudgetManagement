@@ -16,7 +16,7 @@ import type { Tone } from '@/lib/domain/tone';
 import { fmt } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 
 const shortCat = (n: string) => n.split(' & ')[0];
 
@@ -82,7 +82,7 @@ export default function ReportPage() {
     { key: 'd', header: t('Ngày'), sticky: true, render: (d) => <b>{fmtDM(d.date)}</b> },
     { key: 'w', header: t('Thứ'), render: (d) => <span className="text-muted">{t(WEEKDAY_LABEL[d.weekday])}</span> },
     ...SPEND_ORDERS.map((o): Col<DayRow> => ({
-      key: `c${o}`, header: shortCat(model.name(o)), num: true,
+      key: `c${o}`, header: shortCat(model.label(o)), num: true,
       render: (d) => fmt(d.flex[o] ?? d.fixed[o] ?? 0),
       style: (d) => {
         const v = d.flex[o] ?? d.fixed[o] ?? 0;
@@ -141,7 +141,7 @@ export default function ReportPage() {
               details={(d) => SPEND_ORDERS
                 .map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const)
                 .filter(([, v]) => v > 0)
-                .map(([o, v]): [string, ReactNode] => [model.name(o), <Money key={o} v={v} tone="out" />])}
+                .map(([o, v]): [string, ReactNode] => [model.label(o), <Money key={o} v={v} tone="out" />])}
             />
           ) : (
             <DataTable

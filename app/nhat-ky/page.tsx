@@ -12,7 +12,7 @@ import { addPeriods, periodEnd, periodLabel, periodOf, periodStart } from '@/lib
 import { reconcileCash } from '@/lib/domain/cash';
 import type { Group, Tx } from '@/lib/domain/types';
 import { fmt, fmtK, parseAmount } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
 
@@ -82,7 +82,7 @@ export default function JournalPage() {
       || (cat.startsWith('c:') ? x.category === cat.slice(2) : catByName.get(x.category)?.group === cat.slice(2));
     return model.txs
       .filter((x) => (day ? x.date === day : x.date >= S && x.date <= E) && okCat(x)
-        && (!ql || x.note.toLowerCase().includes(ql) || x.category.toLowerCase().includes(ql)))
+        && (!ql || x.note.toLowerCase().includes(ql) || x.category.toLowerCase().includes(ql) || cn(x.category).toLowerCase().includes(ql)))
       .reverse();
   }, [model.txs, S, E, day, cat, q, catByName]);
   const isIn = (x: Tx) => catByName.get(x.category)?.flow === 'in';
@@ -95,7 +95,7 @@ export default function JournalPage() {
 
   const cols: Col<Tx>[] = [
     { key: 'd', header: t('Ngày'), sticky: true, render: (x) => <>{fmtDate(x.date).slice(0, 5)} <span className="text-[11px] text-faint">{t(WEEKDAY_LABEL[weekday(x.date)])}</span></> },
-    { key: 'c', header: t('Danh mục'), render: (x) => <b>{x.category}</b>, style: (x) => ({ background: categoryCellBg(color(x)) }) },
+    { key: 'c', header: t('Danh mục'), render: (x) => <b>{cn(x.category)}</b>, style: (x) => ({ background: categoryCellBg(color(x)) }) },
     { key: 'a', header: t('Số tiền (đ)'), num: true, render: amount },
     { key: 'n', header: t('Nội dung'), render: (x) => <span className="inline-block max-w-[18rem] truncate align-bottom md:max-w-[32rem]">{x.note}</span> },
   ];
@@ -141,7 +141,7 @@ export default function JournalPage() {
             {groups.map(([g, names]) => (
               <optgroup key={g} label={t(g)}>
                 <option value={`g:${g}`}>{t('Cả nhóm {g}', { g: t(g) })}</option>
-                {names.map((n) => <option key={n} value={`c:${n}`}>{n}</option>)}
+                {names.map((n) => <option key={n} value={`c:${n}`}>{cn(n)}</option>)}
               </optgroup>
             ))}
           </select>
@@ -239,7 +239,7 @@ function TxList({ rows, onPick, isIn, catBg, dot, amount }: {
             >
               <span className="h-8 w-1.5 shrink-0 rounded-full sm:h-9" style={{ background: dot(x) }} aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="inline-block rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-ink" style={{ background: catBg(x) }}>{x.category}</span>
+                <span className="inline-block rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-ink" style={{ background: catBg(x) }}>{cn(x.category)}</span>
                 {x.note && <span className="mt-0.5 block truncate text-[13px] text-muted">{x.note}</span>}
               </span>
               <span className="shrink-0 pl-1 font-display text-[15.5px] text-ink">{amount(x)}</span>

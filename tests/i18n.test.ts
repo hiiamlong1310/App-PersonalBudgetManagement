@@ -3,7 +3,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EN } from '@/lib/i18n-en';
-import { setCurrentLang, t, tr } from '@/lib/i18n';
+import { KO } from '@/lib/i18n-ko';
+import { ZH } from '@/lib/i18n-zh';
+import { CAT_NAMES } from '@/lib/i18n-cat';
+import { DEFAULT_CATEGORIES } from '@/lib/domain/categories';
+import { cn, localeOf, pick, setCurrentCatLang, setCurrentLang, t, tr } from '@/lib/i18n';
 import { fmtK } from '@/lib/format';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -20,7 +24,7 @@ const ALLOW = new Set([
   'Tiếng Việt', // tên ngôn ngữ
   'Tỷ lệ trả nợ', // so sánh nội bộ (startsWith)
   'AppProvider thiếu', // lỗi lập trình, không bao giờ hiện cho người dùng
-  'Gửi tiết kiệm', 'Rút tiết kiệm', // tên danh mục (dữ liệu người dùng) nhắc trong Hướng dẫn
+  // Tên danh mục mặc định (dữ liệu người dùng) có bản dịch riêng trong lib/i18n-cat.ts (cn), nên không cần khoá EN.
 ]);
 
 function walk(dir: string): string[] {
@@ -100,24 +104,37 @@ describe('i18n EN coverage', () => {
   });
 
   it('mọi chuỗi tiếng Việt khác trên giao diện đều có bản tiếng Anh', () => {
-    const missing = [...literals].filter(([k]) => !ALLOW.has(k) && !(k in EN) && tr(k) === k).map(([k, f]) => `${f}: ${k}`);
+    const missing = [...literals].filter(([k]) => !ALLOW.has(k) && !(k in CAT_NAMES) && !(k in EN) && tr(k) === k).map(([k, f]) => `${f}: ${k}`);
     expect(missing).toEqual([]);
   });
 
-  it('bản dịch giữ đúng các chỗ {tham số}', () => {
-    const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
-    const bad = Object.entries(EN).filter(([vi, en]) => ph(vi) !== ph(en)).map(([vi]) => vi);
-    expect(bad).toEqual([]);
+  const DICTS = { EN, KO, ZH } as const;
+  for (const [name, dict] of Object.entries(DICTS)) {
+    it(`${name}: bản dịch giữ đúng các chỗ {tham số}`, () => {
+      const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+      const bad = Object.entries(dict).filter(([vi, out]) => ph(vi) !== ph(out)).map(([vi]) => vi);
+      expect(bad).toEqual([]);
+    });
+
+    it(`${name}: bản dịch không còn chữ tiếng Việt`, () => {
+      const bad = Object.entries(dict).filter(([, out]) => VI.test(out)).map(([vi]) => vi);
+      expect(bad).toEqual([]);
+    });
+  }
+
+  it('tiếng Hàn và tiếng Trung có đúng các khoá như tiếng Anh', () => {
+    const en = Object.keys(EN).sort();
+    expect(Object.keys(KO).sort()).toEqual(en);
+    expect(Object.keys(ZH).sort()).toEqual(en);
   });
 
-  it('bản dịch không còn chữ tiếng Việt', () => {
-    const bad = Object.entries(EN).filter(([, en]) => VI.test(en)).map(([vi]) => vi);
-    expect(bad).toEqual([]);
+  it('không bản dịch nào để trống', () => {
+    for (const dict of [EN, KO, ZH]) expect(Object.entries(dict).filter(([, v]) => v.trim() === '').map(([k]) => k)).toEqual([]);
   });
 });
 
 describe('t()', () => {
-  afterEach(() => setCurrentLang('vi'));
+  afterEach(() => { setCurrentLang('vi'); setCurrentCatLang('auto'); });
 
   it('mặc định tiếng Việt, giữ nguyên câu gốc', () => {
     expect(t('Hôm nay')).toBe('Hôm nay');
@@ -141,5 +158,103 @@ describe('t()', () => {
     setCurrentLang('en');
     expect(fmtK(1_500_000)).toBe('1.5M');
     expect(fmtK(35_000)).toBe('35k');
+  });
+});
+
+describe('tiếng Hàn / tiếng Trung', () => {
+  afterEach(() => { setCurrentLang('vi'); setCurrentCatLang('auto'); });
+
+  it('tra từ điển, thay tham số, chuỗi động từ lib/', () => {
+    setCurrentLang('ko');
+    expect(t('Hôm nay')).toBe('오늘');
+    expect(t('Đã nhập {n} khoản · vừa rồi {x}', { n: 2, x: '35,000 đ' })).toBe('2건 입력됨 · 방금 35,000 đ');
+    expect(t('Kỳ 11/2026')).toBe('기간 11/2026');
+    expect(t('Còn 5 ngày')).toBe('5일 남음');
+    expect(t('Cố định: 80% đã dùng')).toBe('고정: 80% 사용');
+    setCurrentLang('zh');
+    expect(t('Hôm nay')).toBe('今天');
+    expect(t('Kỳ 11/2026')).toBe('周期 11/2026');
+    expect(t('Còn 5 ngày')).toBe('剩 5 天');
+    expect(t('Cố định: 80% đã dùng')).toBe('固定:已用 80%');
+  });
+
+  it('chuỗi chưa có bản dịch Hàn/Trung rơi về tiếng Anh, rồi tiếng Việt', () => {
+    setCurrentLang('ko');
+    expect(t('Tên lạ không có')).toBe('Tên lạ không có');
+    expect(tr('Hôm nay', 'ko')).toBe('오늘');
+  });
+
+  it('fmtK dùng "M" cho mọi ngôn ngữ trừ tiếng Việt', () => {
+    for (const l of ['en', 'ko', 'zh'] as const) {
+      setCurrentLang(l);
+      expect(fmtK(1_500_000)).toBe('1.5M');
+    }
+  });
+
+  it('pick chọn đúng ngôn ngữ, Hàn/Trung thiếu thì dùng tiếng Anh', () => {
+    expect(pick('a', 'b', 'c', 'd')).toBe('a');
+    setCurrentLang('ko');
+    expect(pick('a', 'b', 'c', 'd')).toBe('c');
+    expect(pick('a', 'b')).toBe('b');
+    setCurrentLang('zh');
+    expect(pick('a', 'b', 'c', 'd')).toBe('d');
+  });
+
+  it('locale theo ngôn ngữ', () => {
+    expect([localeOf('vi'), localeOf('en'), localeOf('ko'), localeOf('zh')]).toEqual(['vi-VN', 'en-GB', 'ko-KR', 'zh-CN']);
+  });
+});
+
+describe('tên danh mục (cn)', () => {
+  afterEach(() => { setCurrentLang('vi'); setCurrentCatLang('auto'); });
+
+  it('có bản dịch cho đủ danh mục mặc định, đủ 3 ngôn ngữ, không còn chữ Việt', () => {
+    for (const c of DEFAULT_CATEGORIES) {
+      const m = CAT_NAMES[c.name];
+      expect(m, c.name).toBeTruthy();
+      for (const l of ['en', 'ko', 'zh'] as const) {
+        expect(m[l].trim(), c.name + ' ' + l).not.toBe('');
+        expect(VI.test(m[l]), c.name + ' ' + l).toBe(false);
+      }
+    }
+  });
+
+  it('mặc định theo ngôn ngữ app; tiếng Việt giữ nguyên', () => {
+    expect(cn('Ăn uống')).toBe('Ăn uống');
+    setCurrentLang('en');
+    expect(cn('Ăn uống')).toBe('Food & drink');
+    setCurrentLang('ko');
+    expect(cn('Ăn uống')).toBe('식비');
+    setCurrentLang('zh');
+    expect(cn('Ăn uống')).toBe('餐饮');
+  });
+
+  it('chọn riêng ngôn ngữ cho tên danh mục, không phụ thuộc ngôn ngữ app', () => {
+    setCurrentCatLang('en');
+    expect(cn('Hẹn hò')).toBe('Dating'); // app vẫn tiếng Việt
+    expect(t('Hôm nay')).toBe('Hôm nay');
+    setCurrentLang('en');
+    setCurrentCatLang('ko');
+    expect(cn('Hẹn hò')).toBe('데이트');
+    expect(t('Hôm nay')).toBe('Today');
+    setCurrentCatLang('vi');
+    expect(cn('Hẹn hò')).toBe('Hẹn hò');
+  });
+
+  it('danh mục tự thêm / đổi tên: giữ nguyên', () => {
+    setCurrentLang('en');
+    expect(cn('Cà phê sáng')).toBe('Cà phê sáng');
+  });
+
+  it('chuỗi động có tên danh mục theo ngôn ngữ danh mục (kể cả khi app là tiếng Việt)', () => {
+    setCurrentCatLang('en');
+    expect(t('Ăn uống: 80% đã dùng')).toBe('Food & drink: 80% đã dùng');
+    expect(t('Ăn uống: chi ngoài ngân sách')).toBe('Food & drink: chi ngoài ngân sách');
+    expect(t('Kỳ 11/2026')).toBe('Kỳ 11/2026');
+    setCurrentLang('ko');
+    expect(t('Ăn uống: 80% đã dùng')).toBe('Food & drink: 80% 사용');
+    setCurrentCatLang('auto');
+    expect(t('Ăn uống: 80% đã dùng')).toBe('식비: 80% 사용');
+    expect(t('Trả nợ · 1.5tr')).toBe('부채 상환 · 1.5M');
   });
 });

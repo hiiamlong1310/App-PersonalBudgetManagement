@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, Tooltip, XAxis } from 'r
 import type { TodayRow } from '@/lib/domain/today';
 import { fmt, fmtK } from '@/lib/format';
 import { A, bottomLabel, ChartBox, DASH, GRID, Legend, shortCat, TIP } from './common';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 
 const clip = (s: string, n = 9) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -16,7 +16,7 @@ export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) 
   const data = rows.map((r) => {
     const any = r.kind === 'anytime';
     return {
-      name: shortCat(r.name), allowed: any ? Math.max(0, Math.round(r.Er)) : Math.round(r.H), spent: r.I, color: r.color,
+      name: shortCat(cn(r.name)), allowed: any ? Math.max(0, Math.round(r.Er)) : Math.round(r.H), spent: r.I, color: r.color,
       left: any ? Math.round(r.Er - r.I) : Math.round(r.J), idle: any ? r.C === 0 : r.H === 0 && r.I === 0,
     };
   });

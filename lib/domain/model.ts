@@ -1,3 +1,4 @@
+import { cn } from '../i18n';
 import { addDays, type ISODate } from './dates';
 import { FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE, spendOf } from './categories';
 import { addPeriods, listPeriods, periodEnd, periodStart, prevPeriod, type PeriodKey } from './period';
@@ -29,6 +30,8 @@ export class Model {
   periods(n = 12): PeriodKey[] { return listPeriods(this.firstPeriod, n); }
 
   name(order: number): string { return this.byOrder.get(order)?.name ?? `#${order}`; }
+  /** Tên hiển thị (theo cài đặt “Tên danh mục”). Dùng `name` để so khớp dữ liệu, `label` để hiện lên giao diện. */
+  label(order: number): string { return cn(this.name(order)); }
   names(orders: readonly number[]): string[] { return orders.map((o) => this.name(o)); }
   color(order: number): string { return this.byOrder.get(order)?.color ?? '#999999'; }
   /** "Lần chi tới" của danh mục: hằng ngày / theo lịch / bất cứ lúc nào. */

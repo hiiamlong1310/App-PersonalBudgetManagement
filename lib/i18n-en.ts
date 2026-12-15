@@ -300,9 +300,7 @@ export const EN: Record<string, string> = {
 
   // ── Ngân sách ──
   'Kế hoạch ngân sách theo kỳ lương': 'Budget plan by pay period',
-  'đơn vị: đồng': 'unit: VND',
   'ô vàng': 'Yellow cells',
-  'là ô bạn có thể sửa': 'are editable',
   'Năm kế hoạch': 'Plan year',
   'Khoản mục': 'Item',
   'Sao chép kỳ trước': 'Copy previous',
@@ -375,20 +373,8 @@ export const EN: Record<string, string> = {
   'Sửa tên, màu, ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.':
     'Edit category names, colors and notes. Group and flow stay fixed so reports remain correct.',
   'Cách dùng nhanh': 'Quick start',
-  'Mỗi khoản thu/chi: bấm': 'For each income or expense: tap',
   '＋ Nhập': '＋ Add',
-  ', gõ số tiền (35k = 35,000), chọn danh mục, lưu.': ', type the amount (35k = 35,000), pick a category, save.',
-  'Kỳ lương chạy từ ngày': 'A pay period runs from day',
-  'đến ngày': 'to day',
-  'tháng sau. Ngày 25 sang kỳ mới.': 'of the next month. A new period starts on the 25th.',
-  'Cho người khác mượn tiền ghi vào': 'Money you lend goes into',
-  '; nhận lại ghi vào': '; money paid back goes into',
-  'Đánh dấu ngày định chi ở': 'Mark planned spending days in',
-  'cho Hẹn hò, Xe, Bạn bè — trang': 'for Dating, Transport and Friends — the',
-  'sẽ chia ngân sách theo lịch.': 'page then splits the budget by calendar.',
-  'Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô': 'At period end (the 24th): count your real money and enter it in',
   'Chốt kỳ': 'Period close',
-  'ở trang Ngân sách.': 'on the Budget page.',
   'Đổi tab nhanh: lướt ngang trên màn hình sang trái hoặc phải (Hôm nay → Báo cáo → Ngân sách → Cài đặt). Ở trang Hôm nay, lướt trên thẻ “Còn được chi hôm nay” là đổi ngày. Trong Nhập nhanh, lướt trái/phải để chuyển Tiền chi → Tiền thu → Lịch chi.': 'Switch tabs quickly: swipe left or right on the screen (Today → Reports → Budget → Settings). On the Today page, swiping on the "Left to spend today" card changes the day instead. In Quick add, swipe left/right to move Spending → Income → Spending calendar.',
   'Quy ước màu trạng thái': 'Status colors',
   'Chỉ dùng hai màu cảnh báo:': 'Only two warning colors are used:',
@@ -520,9 +506,6 @@ export const EN: Record<string, string> = {
   '{n} giao dịch': '{n} transactions',
   'Lần chi tới {x}': 'Next spend {x}',
   'Sửa tên, màu, lần chi tới và ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.': 'Edit category names, colours, next spend and notes. Groups and cash flow are fixed so reports stay correct.',
-  'Khoản "Theo lịch": đánh dấu ngày định chi ở': '"By calendar" items: mark planned spending days in the',
-  'trong trang': 'on the',
-  '— trang': '— the',
   'Lần chi tới — Hằng ngày: chia đều cho số ngày còn lại của kỳ. Theo lịch: chia cho số ngày đánh dấu ở Lịch (trang Ngân sách). Bất cứ lúc nào: chi khi cần, miễn còn quỹ kỳ này; chỉ cảnh báo khi hết quỹ.': 'Next spend — Daily: split evenly over the days left in the period. By calendar: split over the days marked in the Calendar (Budget page). Anytime: spend when needed while this period’s fund lasts; warns only when the fund runs out.',
   '{n} lần · {x}/lần': '{n} times · {x}/time',
   'chưa lên lịch': 'not scheduled',
@@ -667,4 +650,18 @@ export const EN: Record<string, string> = {
   'Xem chi tiết là đã đọc.': 'Opening the details marks it as read.',
   'Tắt thông báo': 'Turn off notifications',
   'Chạm vào cột để xem chi tiết từng ngày.': 'Tap a column to see that day\'s details.',
+
+  // ── Ngôn ngữ tên danh mục ──
+  'Tên danh mục': 'Category names',
+  'Theo ngôn ngữ app': 'Same as app language',
+  'Chỉ đổi cách hiển thị tên danh mục mặc định; dữ liệu trong sổ không đổi.': 'Only changes how the default category names are shown; your data stays the same.',
+  'Ví dụ': 'Example',
+
+  // ── Câu có chỗ chèn phần tử (Rich) ──
+  'Mỗi khoản thu/chi: bấm {btn}, gõ số tiền (35k = 35,000), chọn danh mục, lưu.': 'For each income or expense: tap {btn}, type the amount (35k = 35,000), pick a category, save.',
+  'Kỳ lương chạy từ ngày {a} đến ngày {b} tháng sau. Ngày {a} sang kỳ mới.': 'A pay period runs from day {a} to day {b} of the next month. A new period starts on day {a}.',
+  'Cho người khác mượn tiền ghi vào {out}; nhận lại ghi vào {in}.': 'Money you lend goes into {out}; money paid back goes into {in}.',
+  'Khoản "Theo lịch": đánh dấu ngày định chi ở {cal} trong trang {budget} — trang {today} sẽ chia ngân sách theo lịch.': '"By calendar" items: mark planned spending days in {cal} on the {budget} page — the {today} page then splits the budget by calendar.',
+  'Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô {close} ở trang Ngân sách.': 'At period end (the 24th): count your real money and enter it in {close} on the Budget page.',
+  'đơn vị: đồng · {cell} là ô bạn có thể sửa': 'unit: VND · {cell} are editable',
 };

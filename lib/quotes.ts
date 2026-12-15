@@ -153,8 +153,8 @@ export const QUOTES: readonly Quote[] = ROWS.map(([vi, en, by], id) => ({
   by: by === '' ? null : by.startsWith('#') ? SRC[by] : [by, by],
 }));
 
-export const quoteText = (q: Quote): string => (currentLang() === 'en' ? q.en : q.vi);
-export const quoteBy = (q: Quote): string => (q.by ? q.by[currentLang() === 'en' ? 1 : 0] : '');
+export const quoteText = (q: Quote): string => (currentLang() === 'vi' ? q.vi : q.en);
+export const quoteBy = (q: Quote): string => (q.by ? q.by[currentLang() === 'vi' ? 0 : 1] : '');
 
 /** Túi xáo trộn: hiện hết các câu rồi mới lặp lại, và không bao giờ hiện cùng một câu hai lần liền. */
 let bag: number[] = [];

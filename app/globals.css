@@ -130,6 +130,18 @@ html {
   background: var(--bg);
   -webkit-tap-highlight-color: transparent;
 }
+/* Hàn / Trung: phông hệ thống có chữ Hán–Hàn (Inter và Be Vietnam Pro chỉ có chữ Latin); Hàn ngắt dòng theo từ, không cắt giữa từ. */
+html:lang(ko) {
+  --font-sans: "Inter Variable", "Inter", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", Roboto, sans-serif;
+  --font-display: "Be Vietnam Pro", "Inter Variable", system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+html:lang(zh) {
+  --font-sans: "Inter Variable", "Inter", system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", Roboto, sans-serif;
+  --font-display: "Be Vietnam Pro", "Inter Variable", system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  line-break: strict;
+}
 body {
   font-family: var(--font-sans);
   color: var(--color-ink);

@@ -10,10 +10,10 @@ export function fmt(n: number | null | undefined, zero = '-'): string {
 export const fmtPct = (x: number | null | undefined, digits = 0): string =>
   x === null || x === undefined ? '-' : `${(x * 100).toFixed(digits)}%`;
 
-/** Trục biểu đồ: nghìn → "k", từ 1 triệu → "tr" (tiếng Anh: "M"). */
+/** Trục biểu đồ: nghìn → "k", từ 1 triệu → "tr" (ngôn ngữ khác: "M"). */
 export function fmtK(n: number): string {
   const a = Math.abs(n);
-  if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}${currentLang() === 'en' ? 'M' : 'tr'}`;
+  if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}${currentLang() === 'vi' ? 'tr' : 'M'}`;
   if (a >= 1000) return `${Math.round(n / 1000)}k`;
   return String(Math.round(n));
 }

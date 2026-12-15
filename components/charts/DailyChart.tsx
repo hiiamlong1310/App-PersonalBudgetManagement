@@ -114,7 +114,7 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
             labelFormatter={(l) => String(l).replace('|', ' ')}
             formatter={(v, n) => (n === 'cum' ? [`${(Number(v) * 100).toFixed(0)}%`, t('% luỹ kế')] : n === 'pace' ? [`${(Number(v) * 100).toFixed(0)}%`, t('Nhịp chi đều')] : n === 'total' ? [fmt(Number(v)), t('Tổng')] : [fmt(Number(v)), String(n)])}
           />
-          {orders.map((o) => <Bar key={o} yAxisId="l" dataKey={`c${o}`} name={model.name(o)} stackId="s" fill={model.color(o)} maxBarSize={44} {...BORDER} {...A} />)}
+          {orders.map((o) => <Bar key={o} yAxisId="l" dataKey={`c${o}`} name={model.label(o)} stackId="s" fill={model.color(o)} maxBarSize={44} {...BORDER} {...A} />)}
           {week && (
             <Line
               yAxisId="l" dataKey="total" name="total" stroke="none" dot={false} activeDot={false} legendType="none" {...A}
@@ -157,7 +157,7 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
       )}
       </div>
       <Legend items={[
-        ...used.map((o) => ({ label: shortCat(model.name(o)), color: model.color(o) })),
+        ...used.map((o) => ({ label: shortCat(model.label(o)), color: model.color(o) })),
         { label: '% luỹ kế', line: 'solid' as const, color: '#0f172a' },
         ...(hasPace ? [{ label: 'Nhịp chi đều', line: 'dotted' as const, color: '#94a3b8' }] : []),
         { label: 'Mốc 100%', line: 'dashed' as const, color: COLORS.red },

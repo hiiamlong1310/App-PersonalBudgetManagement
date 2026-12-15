@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ListOrdered, RotateCcw } from 'lucide-react';
 import { Card } from '@/components/ui';
 import type { Category } from '@/lib/domain/types';
 import { byQuickOrder, QUICK_ORDER_DEFAULT, setQuickOrder, useQuickOrder } from '@/lib/prefs';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
 /** Xếp hạng danh mục theo mức hay dùng: quyết định thứ tự các ô trong Nhập nhanh (riêng từng thiết bị). */
@@ -46,9 +46,9 @@ export function QuickOrderCard() {
                 <li key={c.order} data-qo={c.name} className="flex items-center gap-2.5 py-1 pl-3 pr-1.5">
                   <span className="w-5 shrink-0 text-center font-display text-[13px] font-bold tabular text-faint">{i + 1}</span>
                   <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{c.name}</span>
-                  <button type="button" onClick={() => move(l.key, i, -1)} disabled={i === 0} aria-label={t('Đưa {x} lên', { x: c.name })} className="flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ArrowUp size={18} aria-hidden="true" /></button>
-                  <button type="button" onClick={() => move(l.key, i, 1)} disabled={i === l.cats.length - 1} aria-label={t('Đưa {x} xuống', { x: c.name })} className="flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ArrowDown size={18} aria-hidden="true" /></button>
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{cn(c.name)}</span>
+                  <button type="button" onClick={() => move(l.key, i, -1)} disabled={i === 0} aria-label={t('Đưa {x} lên', { x: cn(c.name) })} className="flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ArrowUp size={18} aria-hidden="true" /></button>
+                  <button type="button" onClick={() => move(l.key, i, 1)} disabled={i === l.cats.length - 1} aria-label={t('Đưa {x} xuống', { x: cn(c.name) })} className="flex h-11 w-11 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30"><ArrowDown size={18} aria-hidden="true" /></button>
                 </li>
               ))}
             </ol>

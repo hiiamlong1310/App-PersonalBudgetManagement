@@ -59,7 +59,7 @@ export function ParetoDaily({ days, model, period, range, onRange, sel, onSel, o
         <option value="flex">{t('Linh động (tất cả)')}</option>
         <option value="fixed">{t('Cố định (tất cả)')}</option>
         <optgroup label={t('Danh mục')}>
-          {[...FLEX_ORDERS, ...FIXED_ORDERS].map((o) => <option key={o} value={`c${o}`}>{model.name(o)}</option>)}
+          {[...FLEX_ORDERS, ...FIXED_ORDERS].map((o) => <option key={o} value={`c${o}`}>{model.label(o)}</option>)}
         </optgroup>
       </select>
       <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />

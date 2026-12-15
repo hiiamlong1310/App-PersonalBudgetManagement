@@ -7,7 +7,7 @@ import type { Model } from '@/lib/domain/model';
 import { periodDays, type PeriodKey } from '@/lib/domain/period';
 import type { CalendarDay } from '@/lib/domain/types';
 import { fmtK } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
 import { shortCat } from './charts/common';
@@ -37,7 +37,7 @@ export function CalendarChips({ period, className = '', dense = false }: { perio
       {plan.map((x) => (
         <span key={x.k} className={`inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 font-semibold text-ink-2 ring-1 ring-slate-900/[.06] ${dense ? 'py-0.5' : 'py-1'}`}>
           <i className="h-2 w-2 rounded-full" style={{ background: model.color(x.order) }} aria-hidden="true" />
-          {shortCat(model.name(x.order))}
+          {shortCat(model.label(x.order))}
           <span className="tabular font-medium text-muted">
             {x.n > 0 ? t('{n} lần · {x}/lần', { n: x.n, x: fmtK(x.per) }) : t('chưa lên lịch')}
           </span>
@@ -74,7 +74,7 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
   const box = (d: CalendarDay, k: CalKind, o: number) => (
     <input
       type="checkbox" className="check" style={{ '--c': color(o) } as CSSProperties}
-      checked={d[k]} onChange={(e) => setCalendar({ ...d, [k]: e.target.checked })} aria-label={`${model.name(o)} ${fmtDM(d.date)}`}
+      checked={d[k]} onChange={(e) => setCalendar({ ...d, [k]: e.target.checked })} aria-label={`${model.label(o)} ${fmtDM(d.date)}`}
     />
   );
   /** Thứ 7 và Chủ nhật: chữ ở cột ngày chuyển sang đỏ */
@@ -86,7 +86,7 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
       { key: 'd', header: t('Ngày'), sticky: true, render: (d) => <b className={weekend(d) ? 'text-red-600' : ''}>{fmtDM(d.date)}</b> },
       { key: 'w', header: t('Thứ'), render: (d) => <span className={weekend(d) ? 'font-semibold text-red-600' : 'text-muted'}>{t(WEEKDAY_LABEL[weekday(d.date)])}</span> },
       ...kinds.map(({ k, order }): Col<CalendarDay> => ({
-        key: k, header: <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: color(order) }} />{model.name(order)}</span>,
+        key: k, header: <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: color(order) }} />{model.label(order)}</span>,
         render: (d) => <label className="flex h-8 w-full cursor-pointer items-center justify-center">{box(d, k, order)}</label>,
       })),
       { key: 'e', header: t('Sự kiện & nhắc việc'), render: (d) => <EventInput day={d} className="w-72 lg:w-96" /> },
@@ -101,7 +101,7 @@ export function CalendarEditor({ period, inSheet = false }: { period: PeriodKey;
       <div data-cal-colhead="" className={`sticky ${inSheet ? 'top-[calc(var(--cal-head,0px)-4px)]' : 'top-[var(--app-top)]'} z-[2] grid h-10 items-center border-b border-slate-900/[.07] bg-[var(--th-bg)] px-2 text-[11.5px] font-semibold leading-none text-muted`} style={grid}>
         <span className="pl-1">{t('Ngày')}</span>
         {kinds.map(({ k, order }) => (
-          <span key={k} className="inline-flex items-center justify-center gap-1 whitespace-nowrap"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: color(order) }} aria-hidden="true" />{shortCat(model.name(order))}</span>
+          <span key={k} className="inline-flex items-center justify-center gap-1 whitespace-nowrap"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: color(order) }} aria-hidden="true" />{shortCat(model.label(order))}</span>
         ))}
         <span className="pl-2">{t('Nhắc việc')}</span>
       </div>

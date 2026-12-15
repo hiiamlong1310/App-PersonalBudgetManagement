@@ -4,7 +4,7 @@ import { ChevronDown, FlaskConical, KeyRound, LoaderCircle, Lock, ShieldCheck } 
 import { Btn, Field, inputCls } from './ui';
 import { useApp } from '@/lib/storage/store';
 import { t } from '@/lib/i18n';
-import { setLang, useLang } from '@/lib/prefs';
+import { LANG_TAG, LANGS, setLang, useLang, type Lang } from '@/lib/prefs';
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { phase } = useApp();
@@ -12,7 +12,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => { if (phase === 'ready') window.scrollTo(0, 0); }, [phase]);
   if (phase === 'ready') return <>{children}</>;
   return (
-    <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+32px)] pt-[calc(env(safe-area-inset-top)+32px)]">
+    <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+32px)] pt-[calc(env(safe-area-inset-top)+68px)]">
       <LangSwitch />
       <div className="mb-7 text-center" style={{ animation: 'rise .7s var(--ease-out-quint) both' }}>
         <div className="relative mx-auto mb-4 h-[68px] w-[68px]">
@@ -33,16 +33,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
 }
 
+const LANG_NAME: Record<Lang, string> = { vi: 'Tiếng Việt', en: 'English', ko: '한국어', zh: '中文' };
+
 /** Đổi ngôn ngữ ngay ở màn hình khoá (trước khi vào app). */
 function LangSwitch() {
   const lang = useLang();
   return (
     <div role="radiogroup" aria-label={t('Ngôn ngữ')} className="glass absolute right-4 top-[calc(env(safe-area-inset-top)+14px)] flex rounded-full p-1 text-[12.5px] font-bold">
-      {(['vi', 'en'] as const).map((l) => (
+      {LANGS.map((l) => (
         <button
-          key={l} type="button" role="radio" aria-checked={lang === l} lang={l} onClick={() => setLang(l)}
-          aria-label={l === 'vi' ? 'Tiếng Việt' : 'English'}
-          className={`h-9 min-w-11 rounded-full px-3 transition-colors duration-300 ${lang === l ? 'bg-gradient-to-br from-brand-200 to-brand2-200 text-brand-900 shadow-sm' : 'text-muted hover:text-ink'}`}
+          key={l} type="button" role="radio" aria-checked={lang === l} lang={LANG_TAG[l]} onClick={() => setLang(l)}
+          aria-label={LANG_NAME[l]}
+          className={`h-9 min-w-10 rounded-full px-2.5 transition-colors duration-300 ${lang === l ? 'bg-gradient-to-br from-brand-200 to-brand2-200 text-brand-900 shadow-sm' : 'text-muted hover:text-ink'}`}
         >{l.toUpperCase()}</button>
       ))}
     </div>

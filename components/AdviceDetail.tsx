@@ -11,7 +11,7 @@ import { diffDays, fmtDM } from '@/lib/domain/dates';
 import { periodStart } from '@/lib/domain/period';
 import { isCal, type TodayReport } from '@/lib/domain/today';
 import { fmt, fmtK } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { adviceText } from './AdviceList';
 import { useQuick } from './Shell';
@@ -58,6 +58,7 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
   const Icon = bad ? OctagonAlert : TriangleAlert;
   const r = view.row;
   const name = a.order !== undefined ? model.name(a.order) : undefined;
+  const label = a.order !== undefined ? model.label(a.order) : undefined;
 
   const why = ((): string => {
     switch (a.kind) {
@@ -85,7 +86,7 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
   return (
     <Modal
       open={!!advice} onClose={onClose} wide="xl" fixedHeight
-      title={<span className="inline-flex items-center gap-2">{a.color && <i className="h-3 w-3 rounded-full" style={{ background: a.color }} aria-hidden="true" />}{name ?? t('Vì sao có cảnh báo này?')}</span>}
+      title={<span className="inline-flex items-center gap-2">{a.color && <i className="h-3 w-3 rounded-full" style={{ background: a.color }} aria-hidden="true" />}{label ?? t('Vì sao có cảnh báo này?')}</span>}
     >
       <div className={`flex items-start gap-2.5 rounded-2xl px-3 py-2.5 text-[14px] font-semibold leading-snug ring-1 ring-inset ${bad ? 'bg-red-50/90 text-red-900 ring-red-200/80' : 'bg-amber-50/90 text-amber-950 ring-amber-200/80'}`}>
         <Icon size={18} strokeWidth={2.2} aria-hidden="true" className={`mt-px shrink-0 ${bad ? 'text-red-600' : 'text-amber-600'}`} />
@@ -128,7 +129,7 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
                   <span className="w-11 shrink-0 font-display font-semibold tabular text-ink-2">{fmtDM(x.date)}</span>
                   <span className="min-w-0 flex-1 leading-snug">
                     {view.orders.length > 1 && (
-                      <span className="mr-1.5 inline-flex items-center gap-1 text-[12px] font-semibold text-muted"><i className="h-2 w-2 rounded-full" style={{ background: c?.color ?? '#999' }} aria-hidden="true" />{x.category}</span>
+                      <span className="mr-1.5 inline-flex items-center gap-1 text-[12px] font-semibold text-muted"><i className="h-2 w-2 rounded-full" style={{ background: c?.color ?? '#999' }} aria-hidden="true" />{cn(x.category)}</span>
                     )}
                     <span className="text-ink">{x.note || <span className="text-faint">—</span>}</span>
                   </span>

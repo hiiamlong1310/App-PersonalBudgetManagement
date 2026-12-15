@@ -10,7 +10,8 @@ import { mixWhite } from '@/lib/domain/colorScale';
 import type { Category, SpendMode } from '@/lib/domain/types';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
-import { t } from '@/lib/i18n';
+import { Rich } from '@/components/Rich';
+import { cn, t } from '@/lib/i18n';
 
 function NameCell({ c, full }: { c: Category; full?: boolean }) {
   const { renameCategory } = useApp();
@@ -86,11 +87,11 @@ export default function GuidePage() {
         <Card title={t('Cách dùng nhanh')} icon={Zap}>
           <ol className="space-y-2 text-[14px] leading-normal sm:space-y-2.5 sm:leading-relaxed">
             {[
-              <>{t('Mỗi khoản thu/chi: bấm')} <b>{t('＋ Nhập')}</b>{t(', gõ số tiền (35k = 35,000), chọn danh mục, lưu.')}</>,
-              <>{t('Kỳ lương chạy từ ngày')} <b>25</b> {t('đến ngày')} <b>24</b> {t('tháng sau. Ngày 25 sang kỳ mới.')}</>,
-              <>{t('Cho người khác mượn tiền ghi vào')} <b>Gửi tiết kiệm</b>{t('; nhận lại ghi vào')} <b>Rút tiết kiệm</b>.</>,
-              <>{t('Khoản "Theo lịch": đánh dấu ngày định chi ở')} <b>{t('Lịch')}</b> {t('trong trang')} <b>{t('Ngân sách')}</b> {t('— trang')} <b>{t('Hôm nay')}</b> {t('sẽ chia ngân sách theo lịch.')}</>,
-              <>{t('Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô')} <b>{t('Chốt kỳ')}</b> {t('ở trang Ngân sách.')}</>,
+              <Rich text={t('Mỗi khoản thu/chi: bấm {btn}, gõ số tiền (35k = 35,000), chọn danh mục, lưu.')} parts={{ btn: <b>{t('＋ Nhập')}</b> }} />,
+              <Rich text={t('Kỳ lương chạy từ ngày {a} đến ngày {b} tháng sau. Ngày {a} sang kỳ mới.')} parts={{ a: <b>25</b>, b: <b>24</b> }} />,
+              <Rich text={t('Cho người khác mượn tiền ghi vào {out}; nhận lại ghi vào {in}.')} parts={{ out: <b>{cn('Gửi tiết kiệm')}</b>, in: <b>{cn('Rút tiết kiệm')}</b> }} />,
+              <Rich text={t('Khoản "Theo lịch": đánh dấu ngày định chi ở {cal} trong trang {budget} — trang {today} sẽ chia ngân sách theo lịch.')} parts={{ cal: <b>{t('Lịch')}</b>, budget: <b>{t('Ngân sách')}</b>, today: <b>{t('Hôm nay')}</b> }} />,
+              <Rich text={t('Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô {close} ở trang Ngân sách.')} parts={{ close: <b>{t('Chốt kỳ')}</b> }} />,
               <>{t('Đổi tab nhanh: lướt ngang trên màn hình sang trái hoặc phải (Hôm nay → Báo cáo → Ngân sách → Cài đặt). Ở trang Hôm nay, lướt trên thẻ “Còn được chi hôm nay” là đổi ngày. Trong Nhập nhanh, lướt trái/phải để chuyển Tiền chi → Tiền thu → Lịch chi.')}</>,
             ].map((x, i) => (
               <li key={i} className="flex gap-2.5 sm:gap-3">
@@ -118,7 +119,7 @@ export default function GuidePage() {
           <RowList
             flat rows={data.categories} rowKey={(c) => String(c.order)}
             accent={(c) => c.color}
-            title={(c) => c.name}
+            title={(c) => cn(c.name)}
             sub={(c) => <>{t(c.group)} · <span className={c.flow === 'in' ? 'font-medium text-brand-700' : ''}>{flowLabel(c)}</span>{TODAY_ORDERS.includes(c.order as (typeof TODAY_ORDERS)[number]) && <> · {t(SPEND_LABEL[spendOf(c)])}</>}</>}
             details={(c) => (
               <div className="space-y-3 rounded-2xl bg-white/65 p-3 ring-1 ring-slate-900/[.05]">

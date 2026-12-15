@@ -12,7 +12,7 @@ import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
 import { buildToday, todayDetail, type DetailGroup, type DetailRow } from '@/lib/domain/today';
 import { fmt, fmtPct } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
 /** Ô "đã dùng": số đã chi trước hôm nay + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
@@ -63,7 +63,7 @@ export default function TodayPage() {
       key: 'n', header: <span className="whitespace-nowrap">{t('Danh mục')}</span>, sticky: true, width: phone ? '35%' : '1%', className: () => 'md:whitespace-nowrap!',
       render: (r) => (
         <div className="leading-tight max-md:whitespace-normal">
-          <span className="inline-flex items-start gap-1.5 font-semibold md:gap-2"><i className="mt-[0.3em] h-2 w-2 shrink-0 rounded-full md:mt-[0.4em] md:h-2.5 md:w-2.5" style={{ background: r.color }} />{r.name}</span>
+          <span className="inline-flex items-start gap-1.5 font-semibold md:gap-2"><i className="mt-[0.3em] h-2 w-2 shrink-0 rounded-full md:mt-[0.4em] md:h-2.5 md:w-2.5" style={{ background: r.color }} />{cn(r.name)}</span>
           <div className="pl-3.5 text-[10.5px] text-muted md:pl-[18px] md:text-[12px]">{t(r.how)}</div>
         </div>
       ),

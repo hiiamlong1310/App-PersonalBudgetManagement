@@ -10,7 +10,7 @@ import { addDays, diffDays, fmtDate, weekday } from '@/lib/domain/dates';
 import { buildNoteIndex, suggestNotes, type Suggestion } from '@/lib/domain/noteSuggest';
 import type { Category, Flow, Tx } from '@/lib/domain/types';
 import { parseAmount } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 import { byQuickOrder, useQuickOrder } from '@/lib/prefs';
 import { usePhone } from '@/lib/useMedia';
@@ -80,19 +80,25 @@ function pulse(el: HTMLElement | null, kind: 'bump' | 'shake') {
 }
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
 
-/** Hai thẻ của cửa sổ Nhập nhanh: nhập giao dịch / lịch chi & nhắc việc. */
+/**
+ * Hai thẻ của cửa sổ Nhập nhanh: nhập giao dịch / lịch chi & nhắc việc. Chỉ hiện biểu tượng, mỗi thẻ một màu
+ * (xanh lục / hổ phách): thẻ đang chọn đặc màu, thẻ còn lại nhạt. Tên đầy đủ nằm ở aria-label và title.
+ */
 function SheetTabs({ tab, onTab }: { tab: 'tx' | 'cal'; onTab: (t: 'tx' | 'cal') => void }) {
-  const items = [{ id: 'tx' as const, label: t('Nhập giao dịch'), icon: Plus }, { id: 'cal' as const, label: t('Lịch chi'), icon: CalendarDays }];
+  const items = [
+    { id: 'tx' as const, label: t('Nhập giao dịch'), icon: Plus, on: 'bg-emerald-600 text-white shadow-[0_6px_14px_-8px_#059669]', off: 'bg-emerald-600/12 text-emerald-700 hover:bg-emerald-600/20' },
+    { id: 'cal' as const, label: t('Lịch chi'), icon: CalendarDays, on: 'bg-amber-600 text-white shadow-[0_6px_14px_-8px_#d97706]', off: 'bg-amber-500/15 text-amber-700 hover:bg-amber-500/25' },
+  ];
   return (
-    <div role="tablist" aria-label={t('Nhập nhanh')} className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+    <div role="tablist" aria-label={t('Nhập nhanh')} className="inline-flex gap-1.5">
       {items.map((x) => {
         const on = x.id === tab;
         return (
           <button
-            key={x.id} type="button" role="tab" aria-selected={on} data-sheet-tab={x.id} onClick={() => onTab(x.id)}
-            className={`flex h-10 touch-manipulation items-center justify-center gap-1.5 rounded-xl text-[14px] font-semibold sm:h-11 sm:gap-2 sm:text-[14.5px] transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
+            key={x.id} type="button" role="tab" aria-selected={on} aria-label={x.label} title={x.label} data-sheet-tab={x.id} onClick={() => onTab(x.id)}
+            className={`flex h-10 w-14 touch-manipulation items-center justify-center rounded-xl transition-[background-color,color,box-shadow,transform] duration-200 active:scale-95 ${on ? x.on : x.off}`}
           >
-            <x.icon size={16} strokeWidth={2.4} aria-hidden="true" className="shrink-0" /><span className="truncate">{x.label}</span>
+            <x.icon size={20} strokeWidth={2.5} aria-hidden="true" />
           </button>
         );
       })}
@@ -285,7 +291,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
 
   const tone = TONE[flow];
   const rel = REL[diffDays(date, today)];
-  const hint = current ? current.note : cat ? t('Đang chọn: {x}', { x: cat }) : t('Chọn danh mục cho khoản này.');
+  const hint = current ? current.note : cat ? t('Đang chọn: {x}', { x: cn(cat) }) : t('Chọn danh mục cho khoản này.');
 
   return (
     <Modal
@@ -458,7 +464,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
                       <div key={g.category} data-sug-cat={g.category} className="border-b border-slate-900/[.05] pb-0.5 last:border-b-0">
                         <div className="flex items-center gap-1.5 px-2.5 pb-0.5 pt-1.5 text-[11px] font-semibold text-muted">
                           <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(g.category) }} aria-hidden="true" />
-                          <span className="truncate">{g.category}</span>
+                          <span className="truncate">{cn(g.category)}</span>
                           {g.category === cat && <span className="shrink-0 font-normal text-faint">· {t('đang chọn')}</span>}
                         </div>
                         {g.items.map((x) => (
@@ -573,7 +579,7 @@ const CatTile = memo(function CatTile({ c, on, onPick }: { c: Category; on: bool
       >
         <CategoryIcon order={c.order} size={19} strokeWidth={2.1} />
       </span>
-      <span className="line-clamp-2 text-balance break-words text-[11.5px] font-semibold leading-[1.2] text-ink sm:text-[12px] sm:leading-[1.25]">{c.name}</span>
+      <span className="line-clamp-2 text-balance break-words text-[11.5px] font-semibold leading-[1.2] text-ink sm:text-[12px] sm:leading-[1.25]">{cn(c.name)}</span>
       {on && (
         <span aria-hidden="true" className="pop absolute right-1 top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full" style={{ background: c.color, color: fg }}>
           <Check size={12} strokeWidth={3.2} />

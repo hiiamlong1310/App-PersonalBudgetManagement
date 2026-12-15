@@ -12,7 +12,8 @@ import { toneClass, toneOf, type Tone } from '@/lib/domain/tone';
 import { fmt, fmtPct, parseAmount } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
-import { t } from '@/lib/i18n';
+import { Rich } from '@/components/Rich';
+import { cn, t } from '@/lib/i18n';
 
 function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone; label?: string; compact?: boolean }) {
   const [v, setV] = useState<string | null>(null);
@@ -148,7 +149,7 @@ export default function BudgetPage() {
   const rowKey = (r: Row) => (r.k === 'cat' ? `c${r.order}` : r.label);
 
   const planCell = (r: Row): ReactNode => {
-    if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${r.name}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
+    if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${cn(r.name)}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
     if (r.k === 'closing') return <NumCell compact={phone} allowEmpty label={t(r.label)} value={model.closing(p)} onCommit={(n) => setClosing(p, n)} />;
     if (r.k === 'calc') {
       const v = r.plan(plan);
@@ -181,7 +182,7 @@ export default function BudgetPage() {
     <>
       <PageTitle
         title={t('Kế hoạch ngân sách theo kỳ lương')}
-        hint={<>{t('đơn vị: đồng')} · <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> {t('là ô bạn có thể sửa')}</>}
+        hint={<Rich text={t('đơn vị: đồng · {cell} là ô bạn có thể sửa')} parts={{ cell: <span className="rounded-md bg-[#fff8e1] px-1.5 py-0.5 font-semibold text-amber-900 ring-1 ring-amber-300/60">{t('ô vàng')}</span> }} />}
         right={periodPicker}
       />
 
@@ -236,7 +237,7 @@ export default function BudgetPage() {
                 const isOpen = open.has(key);
                 const noteItem = noteOf(r);
                 const avg = avgOf(r);
-                const label = r.k === 'cat' ? r.name : t(phone && r.short ? r.short : r.label);
+                const label = r.k === 'cat' ? cn(r.name) : t(phone && r.short ? r.short : r.label);
                 const nameBg = r.k === 'cat' ? { background: mixWhite(r.color, 0.86) } : undefined;
                 const strong = r.k === 'calc' && r.strong;
                 return (
@@ -309,7 +310,7 @@ export default function BudgetPage() {
             <li key={x.order} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-2 text-[13.5px]">
               <span className="flex min-w-[9rem] flex-1 items-center gap-2.5">
                 <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden="true" />
-                <span className="font-medium leading-tight text-ink">{x.name}</span>
+                <span className="font-medium leading-tight text-ink">{cn(x.name)}</span>
               </span>
               <span className="ml-auto flex items-center gap-2 pl-5">
                 <span className="amt text-muted">{fmt(x.now, '0')}</span>

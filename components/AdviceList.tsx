@@ -4,22 +4,22 @@ import { ChevronUp, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { adviceKey, type Advice } from '@/lib/domain/advice';
 import { ReadBtn } from '@/components/ReadBtn';
 import { fmtK } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { cn, t } from '@/lib/i18n';
 
 /** Một dòng ngắn cho mỗi cảnh báo: tên danh mục + con số. */
 export function adviceText(a: Advice): string {
   const x = fmtK(a.amount ?? 0);
   switch (a.kind) {
-    case 'over-today': return t('{name}: vượt mức hôm nay {x}', { name: a.name!, x });
-    case 'off-plan': return t('{name}: chi ngoài lịch {x}', { name: a.name!, x });
-    case 'empty': return t('{name}: hết ngân sách kỳ', { name: a.name! });
-    case 'over-period': return t('{name}: vượt ngân sách kỳ {x}', { name: a.name!, x });
-    case 'unscheduled': return t('{name}: còn {x}, chưa lên lịch', { name: a.name!, x });
+    case 'over-today': return t('{name}: vượt mức hôm nay {x}', { name: cn(a.name!), x });
+    case 'off-plan': return t('{name}: chi ngoài lịch {x}', { name: cn(a.name!), x });
+    case 'empty': return t('{name}: hết ngân sách kỳ', { name: cn(a.name!) });
+    case 'over-period': return t('{name}: vượt ngân sách kỳ {x}', { name: cn(a.name!), x });
+    case 'unscheduled': return t('{name}: còn {x}, chưa lên lịch', { name: cn(a.name!), x });
     case 'special': return t('Quỹ Dịp đặc biệt âm {x}', { x });
     case 'over-plan': return t('Chi vượt kế hoạch {x} · tiết kiệm dự kiến {y}', { x, y: fmtK(a.saving ?? 0) });
     case 'fast': {
       const p = Math.round((a.gap ?? 0) * 100);
-      const v = { name: a.name!, p, x: fmtK(a.level ?? 0), k: fmtK(a.plan ?? 0) };
+      const v = { name: cn(a.name!), p, x: fmtK(a.level ?? 0), k: fmtK(a.plan ?? 0) };
       return a.per === 'time'
         ? t('{name}: nhanh hơn kế hoạch {p}% → còn {x}/lần (KH {k})', v)
         : t('{name}: nhanh hơn kế hoạch {p}% → còn {x}/ngày (KH {k})', v);

@@ -4,15 +4,21 @@
 import { useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'purple';
-export type Lang = 'vi' | 'en';
+export type Lang = 'vi' | 'en' | 'ko' | 'zh';
+/** Ngôn ngữ tên danh mục: “auto” = theo ngôn ngữ app. */
+export type CatLang = 'auto' | Lang;
 export const THEMES: readonly Theme[] = ['light', 'purple'];
-export const LANGS: readonly Lang[] = ['vi', 'en'];
+export const LANGS: readonly Lang[] = ['vi', 'en', 'ko', 'zh'];
+export const CAT_LANGS: readonly CatLang[] = ['auto', 'vi', 'en', 'ko', 'zh'];
+/** Giá trị cho thuộc tính lang của <html> (chọn đúng phông chữ Hán/Hàn). */
+export const LANG_TAG: Record<Lang, string> = { vi: 'vi', en: 'en', ko: 'ko', zh: 'zh-CN' };
 export const DEFAULT_THEME: Theme = 'light';
 export const DEFAULT_LANG: Lang = 'vi';
+export const DEFAULT_CAT_LANG: CatLang = 'auto';
 /** Màu thanh trạng thái trình duyệt (khớp --bg). */
 export const THEME_COLOR: Record<Theme, string> = { light: '#f1f5f6', purple: '#f4f0fb' };
 
-const KEY = { theme: 'pref.theme', lang: 'pref.lang' } as const;
+const KEY = { theme: 'pref.theme', lang: 'pref.lang', catLang: 'pref.catlang' } as const;
 const EVENT = 'prefs-change';
 
 function read<T extends string>(key: string, allowed: readonly T[], def: T): T {
@@ -29,8 +35,10 @@ function write(key: string, value: string) {
 
 let theme: Theme | null = null;
 let lang: Lang | null = null;
+let catLang: CatLang | null = null;
 const getTheme = () => (theme ??= read(KEY.theme, THEMES, DEFAULT_THEME));
 const getLang = () => (lang ??= read(KEY.lang, LANGS, DEFAULT_LANG));
+const getCatLang = () => (catLang ??= read(KEY.catLang, CAT_LANGS, DEFAULT_CAT_LANG));
 
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
@@ -39,6 +47,7 @@ function subscribe(cb: () => void) {
     else if (e.key === VEIL_KEY) veil = null;
     else if (e.key === KEY.theme) theme = null;
     else if (e.key === KEY.lang) lang = null;
+    else if (e.key === KEY.catLang) catLang = null;
     else return;
     cb();
   };
@@ -66,13 +75,19 @@ export function setTheme(t: Theme) {
 export function setLang(l: Lang) {
   lang = l;
   write(KEY.lang, l);
-  document.documentElement.lang = l;
+  document.documentElement.lang = LANG_TAG[l];
+  window.dispatchEvent(new Event(EVENT));
+}
+export function setCatLang(l: CatLang) {
+  catLang = l;
+  write(KEY.catLang, l);
   window.dispatchEvent(new Event(EVENT));
 }
 
 /** Lúc dựng HTML tĩnh luôn là mặc định; trên trình duyệt đọc giá trị đã lưu. */
 export const useTheme = () => useSyncExternalStore(subscribe, getTheme, () => DEFAULT_THEME);
 export const useLang = () => useSyncExternalStore(subscribe, getLang, () => DEFAULT_LANG);
+export const useCatLang = () => useSyncExternalStore(subscribe, getCatLang, () => DEFAULT_CAT_LANG);
 
 // Thời gian màn hình chờ khi chuyển tab (giây): mặc định 2, chọn từ 1 đến 5.
 export const VEIL_MIN = 1;

@@ -7,7 +7,7 @@ import { DataTable } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
 import { fmt, parseAmount } from '@/lib/format';
-import { currentLang, t } from '@/lib/i18n';
+import { localeOf, t } from '@/lib/i18n';
 import { setVeilSec, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
 import { useApp } from '@/lib/storage/store';
@@ -98,7 +98,7 @@ export default function SettingsPage() {
           <dl className="space-y-0.5 text-[13.5px]">
             <KV k={t('Trạng thái')} v={t(status[sync.status])} />
             <KV k={t('Thao tác chưa gửi')} v={<span className={sync.pending ? 'text-amber-700' : ''}>{sync.pending}</span>} />
-            <KV k={t('Lần đồng bộ cuối')} v={sync.lastSync ? new Date(sync.lastSync).toLocaleString(currentLang() === 'en' ? 'en-GB' : 'vi-VN') : '—'} />
+            <KV k={t('Lần đồng bộ cuối')} v={sync.lastSync ? new Date(sync.lastSync).toLocaleString(localeOf()) : '—'} />
           </dl>
           {sync.error && <p role="alert" className="fade-in mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700 ring-1 ring-red-200">{t(sync.error)}</p>}
         </Card>

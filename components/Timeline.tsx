@@ -6,17 +6,19 @@ import { diffDays, fmtDM, WEEKDAY_LABEL, weekday, type ISODate } from '@/lib/dom
 import { periodTimeline, type TimelineDay } from '@/lib/domain/notice';
 import type { TodayReport } from '@/lib/domain/today';
 import { fmtK } from '@/lib/format';
-import { pick, t } from '@/lib/i18n';
+import { cn, pick, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
 const SPEND = '#2563eb'; // chấm xanh: ngày có lịch chi
 const EVENT = '#f59e0b'; // chấm cam: ngày có nhắc việc
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+const DAY_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const SHOW = 7; // mặc định thấy 7 ngày kể từ hôm nay
 
 const short = (d: ISODate) => {
   const w = weekday(d);
-  return pick(w === 0 ? 'CN' : `T${w + 1}`, ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][w]);
+  return pick(w === 0 ? 'CN' : `T${w + 1}`, ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][w], DAY_KO[w], DAY_ZH[w]);
 };
 
 function Dot({ color, className = '' }: { color: string; className?: string }) {
@@ -96,7 +98,7 @@ export function Timeline({ d, today }: { d: TodayReport; today: ISODate }) {
                   className={`group relative flex h-full w-full touch-manipulation flex-col items-center rounded-xl px-0.5 pb-2 pt-1 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-brand-600 ${x.isToday ? 'bg-amber-50' : ''} ${on ? 'bg-brand-600/10 ring-2 ring-inset ring-brand-500/60' : 'hover:bg-slate-900/[.04]'}`}
                 >
                   <span className={`h-4 whitespace-nowrap text-[10.5px] font-semibold italic leading-4 ${x.isToday ? 'text-blue-700' : 'text-faint not-italic'}`}>
-                    {x.isToday ? t('Hôm nay') : mon ? pick(`th ${Number(x.date.slice(5, 7))}`, MONTH_EN[Number(x.date.slice(5, 7)) - 1]) : ''}
+                    {x.isToday ? t('Hôm nay') : mon ? pick(`th ${Number(x.date.slice(5, 7))}`, MONTH_EN[Number(x.date.slice(5, 7)) - 1], `${Number(x.date.slice(5, 7))}월`, `${Number(x.date.slice(5, 7))}月`) : ''}
                   </span>
                   <span className="relative mt-0.5 inline-flex h-9 items-center justify-center px-2">
                     <span className={`font-display text-[22px] leading-none tabular ${x.isPast ? 'font-medium text-slate-500' : 'font-bold text-ink'}`}>{x.date.slice(8)}</span>
@@ -135,7 +137,7 @@ export function Timeline({ d, today }: { d: TodayReport; today: ISODate }) {
               <li key={s.order} className="flex items-center justify-between gap-2 text-[14px]">
                 <span className="inline-flex min-w-0 items-center gap-2 font-medium text-ink">
                   <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
-                  <span className="truncate">{s.name}</span>
+                  <span className="truncate">{cn(s.name)}</span>
                   <span className="shrink-0 rounded-full bg-blue-600/10 px-2 py-0.5 text-[11.5px] font-semibold text-blue-800">{t('Lịch chi')}</span>
                 </span>
                 {s.per === undefined ? null : s.per > 0

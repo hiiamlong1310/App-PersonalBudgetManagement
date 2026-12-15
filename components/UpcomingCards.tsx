@@ -8,7 +8,7 @@ import { eventReadKey, planReadKey, upcomingEvents, upcomingPlan } from '@/lib/d
 import { ReadBtn } from '@/components/ReadBtn';
 import type { TodayReport } from '@/lib/domain/today';
 import { fmtK } from '@/lib/format';
-import { pick, t } from '@/lib/i18n';
+import { cn, pick, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -18,7 +18,7 @@ function DateChip({ date, today }: { date: ISODate; today: boolean }) {
   return (
     <span className={`flex w-12 shrink-0 flex-col items-center rounded-xl py-1 leading-none ${today ? 'bg-brand-600 text-white' : 'bg-brand-600/10 text-brand-800'}`}>
       <span className="font-display text-[16px] font-bold tabular">{dm.slice(0, 2)}</span>
-      <span className="mt-0.5 text-[10.5px] font-semibold">{pick(`th ${dm.slice(3)}`, MONTH_EN[Number(dm.slice(3)) - 1])}</span>
+      <span className="mt-0.5 text-[10.5px] font-semibold">{pick(`th ${dm.slice(3)}`, MONTH_EN[Number(dm.slice(3)) - 1], `${Number(dm.slice(3))}월`, `${Number(dm.slice(3))}月`)}</span>
     </span>
   );
 }
@@ -61,7 +61,7 @@ export function UpcomingPlan({ d, today, isRead, onToggleRead }: { d: TodayRepor
                   <div key={it.order} className="flex items-baseline justify-between gap-2 text-[14px]">
                     <span className="inline-flex min-w-0 items-center gap-2 font-medium text-ink">
                       <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: it.color }} aria-hidden="true" />
-                      <span className="truncate">{it.name}</span>
+                      <span className="truncate">{cn(it.name)}</span>
                     </span>
                     {it.per > 0
                       ? <span className="amt shrink-0 font-semibold text-ink-2">{t('{x}/lần', { x: fmtK(it.per) })}</span>

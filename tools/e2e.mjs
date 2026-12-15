@@ -211,7 +211,7 @@ await lookPanel.waitFor();
 await page.waitForTimeout(350);
 const lbox = await lookPanel.boundingBox();
 ok(await page.locator('h1:has-text("Hôm nay")').count() === 1 && lbox && lbox.x >= 0 && lbox.x + lbox.width <= 390 && lbox.y + lbox.height <= 844 && await lookBtn.getAttribute('aria-expanded') === 'true', `Giao diện & ngôn ngữ: bấm nút → cửa sổ nổi trên tab đang xem, nằm gọn trong màn hình (${lbox && Math.round(lbox.width)}×${lbox && Math.round(lbox.height)}px)`);
-ok(await lookPanel.getByRole('radio').count() === 4, 'Giao diện & ngôn ngữ: có 2 theme + 2 ngôn ngữ');
+ok(await lookPanel.getByRole('radio').count() === 11, 'Giao diện & ngôn ngữ: có 2 theme + 4 ngôn ngữ + 5 lựa chọn tên danh mục');
 await lookBtn.click();
 await page.waitForTimeout(300);
 ok(await lookPanel.count() === 0 && await page.locator('h1:has-text("Hôm nay")').count() === 1, 'Giao diện & ngôn ngữ: bấm nút lần nữa → ẩn, tiếp tục xem tab đang xem');
@@ -246,7 +246,7 @@ await lookBtn.click();
 await lookPanel.waitFor();
 await lookPanel.getByRole('radio', { name: /Purple/ }).click();
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Chọn Purple: đổi theme ngay');
-await lookPanel.getByRole('radio', { name: /English/ }).click();
+await lookPanel.locator('[data-lang-group]').getByRole('radio', { name: /English/ }).click();
 await page.waitForSelector('h1:has-text("Settings")');
 ok(await page.evaluate(() => document.documentElement.lang) === 'en', 'Chọn English: giao diện đổi sang tiếng Anh');
 await page.keyboard.press('Escape');
@@ -260,16 +260,74 @@ await page.locator('nav a[aria-label="Settings"]').click();
 await lookBtn.click();
 await lookPanel.waitFor();
 await lookPanel.getByRole('radio', { name: /Light/ }).click();
-await lookPanel.getByRole('radio', { name: /Tiếng Việt/ }).click();
+await lookPanel.locator('[data-lang-group]').getByRole('radio', { name: /Tiếng Việt/ }).click();
 await page.waitForSelector('h1:has-text("Cài đặt")');
 ok(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.lang].join()) === 'light,vi', 'Đổi lại Light + Tiếng Việt');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
+// Tiếng Hàn / tiếng Trung + ngôn ngữ riêng cho tên danh mục
+{
+  const openLook = async () => { if (!(await lookPanel.count())) { await lookBtn.click(); await lookPanel.waitFor(); } };
+  const langRadio = (re) => lookPanel.locator('[data-lang-group]').getByRole('radio', { name: re });
+  const catOpt = (id) => lookPanel.locator(`[data-cat-lang] [data-cat-opt="${id}"]`);
+  const main = async () => page.locator('main').innerText();
+  const home = async (h1) => { await page.goto(`${BASE}/?today=2026-12-14`); await page.waitForSelector(`h1:has-text("${h1}")`); };
+  await openLook();
+  ok(await lookPanel.locator('[data-lang-group] [role=radio]').count() === 4, 'Giao diện & ngôn ngữ: có 4 ngôn ngữ (Việt, Anh, Hàn, Trung)');
+  ok(await lookPanel.locator('[data-cat-lang] [role=radio]').count() === 5 && await catOpt('auto').getAttribute('aria-checked') === 'true', 'Tên danh mục: 5 lựa chọn, mặc định “theo ngôn ngữ app”');
+  await langRadio(/한국어/).click();
+  await page.waitForSelector('h1:has-text("설정")');
+  ok(await page.evaluate(() => document.documentElement.lang) === 'ko', 'Chọn 한국어: giao diện đổi sang tiếng Hàn (lang=ko)');
+  ok((await page.locator('nav a[aria-label="리포트"]').count()) === 1, 'Tiếng Hàn: thanh điều hướng đã dịch');
+  await page.locator('nav a[aria-label="오늘"]').click();
+  await page.waitForSelector('h1:has-text("오늘")');
+  await page.waitForTimeout(500);
+  let m = await main();
+  ok(m.includes('식비') && !m.includes('Ăn uống'), 'Tiếng Hàn: tên danh mục tự đổi theo (Ăn uống → 식비)');
+  await openLook();
+  await langRadio(/中文/).click();
+  await page.waitForSelector('h1:has-text("今天")');
+  ok(await page.evaluate(() => document.documentElement.lang) === 'zh-CN', 'Chọn 中文: giao diện đổi sang tiếng Trung (lang=zh-CN)');
+  await page.waitForTimeout(500);
+  m = await main();
+  ok(m.includes('餐饮') && !m.includes('Ăn uống'), 'Tiếng Trung: tên danh mục tự đổi theo (Ăn uống → 餐饮)');
+  // Tên danh mục chọn riêng, không phụ thuộc ngôn ngữ app
+  await openLook();
+  await catOpt('en').click();
+  await page.waitForTimeout(500);
+  await openLook();
+  ok(await lookPanel.locator('[data-cat-sample]').innerText() === 'Living & personal', 'Tên danh mục = English: ví dụ xem trước “Living & personal”');
+  await page.keyboard.press('Escape');
+  m = await main();
+  ok(m.includes('Food & drink') && !m.includes('餐饮') && (await page.locator('h1').first().innerText()).includes('今天'), 'Tên danh mục = English trong khi app là tiếng Trung');
+  await openLook();
+  await catOpt('vi').click();
+  await page.waitForTimeout(500);
+  m = await main();
+  ok(m.includes('Ăn uống') && !m.includes('Food & drink'), 'Tên danh mục = Tiếng Việt: giữ tên gốc trong dữ liệu');
+  await openLook();
+  await catOpt('ko').click();
+  await home('今天');
+  await page.waitForTimeout(500);
+  ok((await main()).includes('식비'), 'Tải lại: vẫn giữ ngôn ngữ tên danh mục (한국어) khi app là tiếng Trung');
+  await openLook();
+  await catOpt('auto').click();
+  await page.waitForTimeout(500);
+  ok((await main()).includes('餐饮'), 'Tên danh mục = theo ngôn ngữ app: quay về 餐饮');
+  await openLook();
+  await langRadio(/Tiếng Việt/).click();
+  await page.waitForSelector('h1:has-text("Hôm nay")');
+  await page.keyboard.press('Escape');
+  await page.locator('nav a[aria-label="Cài đặt"]').click();
+  await page.waitForSelector('h1:has-text("Cài đặt")');
+  await page.waitForTimeout(300);
+}
 await page.getByRole('button', { name: 'Khoá ngay' }).click();
 await page.waitForSelector('text=Nhập PIN');
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('text=Nhập PIN');
 ok(true, 'Khoá ngay: tải lại vẫn phải nhập PIN');
+ok(await page.locator('[role=radiogroup] [role=radio][lang="ko"]').count() === 1 && await page.locator('[role=radiogroup] [role=radio][lang="zh-CN"]').count() === 1, 'Màn hình khoá: chọn được cả Hàn và Trung');
 await unlock('Hôm nay');
 
 // 7c. Điện thoại đứng: không trang nào phải cuộn ngang; bảng nhiều cột thành danh sách chạm-để-xem
@@ -738,7 +796,7 @@ ok(new Set(veilIds).size === veilIds.length, `Màn hình chờ: mỗi lần đ�
 // Tiếng Anh: câu và nguồn đều là tiếng Anh
 await lookBtn.click();
 await lookPanel.waitFor();
-await lookPanel.getByRole('radio', { name: /English/ }).click();
+await lookPanel.locator('[data-lang-group]').getByRole('radio', { name: /English/ }).click();
 await page.waitForSelector('h1:has-text("Today")');
 await page.keyboard.press('Escape');
 await swipe(...SL);
@@ -751,7 +809,7 @@ await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 40
 await page.evaluate(() => { window.__veilMs = 0; });
 await lookBtn.click();
 await lookPanel.waitFor();
-await lookPanel.getByRole('radio', { name: /Tiếng Việt/ }).click();
+await lookPanel.locator('[data-lang-group]').getByRole('radio', { name: /Tiếng Việt/ }).click();
 await page.waitForSelector('h1:has-text("Báo cáo")');
 await page.keyboard.press('Escape');
 await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
@@ -897,6 +955,14 @@ await page.waitForTimeout(400);
 await page.locator('nav button[aria-label="Nhập nhanh"]').click();
 await calDlg.waitFor();
 ok(await calDlg.locator('[data-sheet-tab="tx"][aria-selected="true"]').count() === 1 && await calDlg.getByLabel('Số tiền').count() > 0, 'Nút Nhập nhanh mở thẻ Nhập giao dịch (có ô số tiền)');
+{
+  const info = (l) => l.evaluate((e) => ({ text: (e.textContent ?? '').trim(), label: e.getAttribute('aria-label'), title: e.getAttribute('title'), bg: getComputedStyle(e).backgroundColor, svg: e.querySelectorAll('svg').length, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height }));
+  const tabTx = calDlg.locator('[data-sheet-tab="tx"]'), tabCal = calDlg.locator('[data-sheet-tab="cal"]');
+  const a = await info(tabTx), b = await info(tabCal);
+  ok(a.text === '' && b.text === '' && a.svg === 1 && b.svg === 1 && a.label === 'Nhập giao dịch' && b.label === 'Lịch chi' && a.title === a.label && b.title === b.label, 'Thẻ Nhập nhanh: chỉ hiện biểu tượng, tên đầy đủ nằm ở aria-label + title');
+  ok(a.bg !== b.bg && a.bg !== 'rgba(0, 0, 0, 0)' && b.bg !== 'rgba(0, 0, 0, 0)', `Thẻ Nhập nhanh: mỗi thẻ một màu riêng (${a.bg} / ${b.bg})`);
+  ok(a.w >= 44 && b.w >= 44 && a.h >= 40 && b.h >= 40, `Thẻ Nhập nhanh: vùng chạm đủ lớn (${Math.round(a.w)}×${Math.round(a.h)})`);
+}
 const hTx = (await calDlg.boundingBox()).height;
 // Phần Tiền chi | Tiền thu · Ngày · Số tiền được ghim: cuộn xuống danh mục/ghi chú vẫn luôn thấy
 const txBody = calDlg.locator('.scroll-thin.overflow-y-auto').first();
