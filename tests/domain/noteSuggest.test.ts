@@ -32,6 +32,14 @@ describe('buildNoteIndex', () => {
     expect(bun.last).toBe(3);
     expect(idx.some((x) => x.note === '')).toBe(false);
   });
+  it('nhớ số tiền của lần nhập gần nhất', () => {
+    const i = buildNoteIndex([
+      { category: 'A', note: 'cà phê', amount: 25000 }, { category: 'A', note: 'cà phê', amount: 30000 }, { category: 'A', note: 'phở', amount: 50000 },
+    ]);
+    expect(i.find((x) => x.note === 'cà phê')!.amount).toBe(30000);
+    const g = suggestNotes(i, { query: 'ca', category: 'A', allowed: new Set(['A']) });
+    expect(g[0].items[0]).toMatchObject({ note: 'cà phê', amount: 30000, count: 2 });
+  });
   it('cùng ghi chú ở hai danh mục thì tách riêng', () => {
     const i = buildNoteIndex([{ category: 'A', note: 'x' }, { category: 'B', note: 'x' }]);
     expect(i).toHaveLength(2);

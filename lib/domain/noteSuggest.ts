@@ -22,17 +22,19 @@ export interface NoteStat {
   count: number;
   /** Vị trí giao dịch gần nhất (càng lớn càng mới). */
   last: number;
+  /** Số tiền của lần nhập gần nhất với ghi chú này. */
+  amount: number;
 }
 
 /** Gom ghi chú đã nhập theo (danh mục, nội dung). `txs` phải xếp theo thời gian tăng dần. */
-export function buildNoteIndex(txs: readonly { category: string; note: string }[]): NoteStat[] {
+export function buildNoteIndex(txs: readonly { category: string; note: string; amount?: number }[]): NoteStat[] {
   const m = new Map<string, NoteStat>();
   txs.forEach((t, i) => {
     const note = t.note.trim();
     if (!note) return;
     const id = `${t.category}\u0000${note}`;
     const s = m.get(id);
-    if (s) { s.count++; s.last = i; } else m.set(id, { category: t.category, note, key: fold(note), count: 1, last: i });
+    if (s) { s.count++; s.last = i; s.amount = t.amount ?? 0; } else m.set(id, { category: t.category, note, key: fold(note), count: 1, last: i, amount: t.amount ?? 0 });
   });
   return [...m.values()];
 }
@@ -41,6 +43,8 @@ export interface Suggestion {
   category: string;
   note: string;
   count: number;
+  /** Số tiền lần nhập gần nhất (0 = không rõ). */
+  amount: number;
   /** Đoạn [từ, đến) trong `note` khớp với chữ đang gõ (để tô đậm). */
   marks: [number, number][];
 }
@@ -107,7 +111,7 @@ export function suggestNotes(index: readonly NoteStat[], o: SuggestOpts): Sugges
     ? (a, b) => a.rank - b.rank || b.s.count - a.s.count || b.s.last - a.s.last
     : (a, b) => b.s.last - a.s.last);
 
-  const toSug = (x: (typeof scored)[number]): Suggestion => ({ category: x.s.category, note: x.s.note, count: x.s.count, marks: x.marks });
+  const toSug = (x: (typeof scored)[number]): Suggestion => ({ category: x.s.category, note: x.s.note, count: x.s.count, amount: x.s.amount, marks: x.marks });
   const groups: SuggestGroup[] = [];
   const own = o.category ? scored.filter((x) => x.s.category === o.category).slice(0, ownMax).map(toSug) : [];
   if (own.length) groups.push({ category: o.category, items: own });

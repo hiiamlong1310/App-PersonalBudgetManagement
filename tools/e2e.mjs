@@ -45,11 +45,17 @@ async function setup() {
   await page.getByRole('button', { name: 'Kết nối' }).click();
   await page.waitForSelector('h1:has-text("Hôm nay")');
 }
+// Điện thoại: gõ ghi chú vào chế độ ghi chú (ẩn nút lưu) → bấm Xong để quay lại form
+const fillNote = async (text) => {
+  await page.getByLabel('Ghi chú', { exact: true }).fill(text);
+  const done = page.locator('[data-note-done]');
+  if (await done.isVisible()) await done.click();
+};
 const addTx = async (amount, cat, note) => {
   await page.locator('nav button[aria-label="Nhập nhanh"]').click();
   await page.getByLabel('Số tiền', { exact: true }).fill(amount);
   await page.getByRole('button', { name: cat, exact: true }).click();
-  if (note) await page.getByLabel('Ghi chú', { exact: true }).fill(note);
+  if (note) await fillNote(note);
   await page.getByRole('button', { name: 'Nhập khoản chi', exact: true }).click();
 };
 const waitPending = async (n, ms = 8000) => {
@@ -92,7 +98,7 @@ ok(await amt.inputValue() === '122,000', `Bấm 50k+50k+20k+2k → "${await amt.
 await page.getByRole('button', { name: 'Hoàn tác lần cộng gần nhất' }).click();
 ok(await amt.inputValue() === '120,000', `Hoàn tác → "${await amt.inputValue()}"`);
 await page.getByRole('button', { name: 'Ăn uống', exact: true }).click();
-await page.getByLabel('Ghi chú', { exact: true }).fill('E2E mệnh giá');
+await fillNote('E2E mệnh giá');
 await page.getByRole('button', { name: 'Nhập khoản chi', exact: true }).click();
 await page.locator('nav button[aria-label="Nhập nhanh"]').click();
 await page.getByRole('button', { name: 'Tiền thu', exact: true }).click();
@@ -100,7 +106,7 @@ ok(await page.getByRole('button', { name: 'Ăn uống', exact: true }).count() =
 await amt.fill('1500000');
 ok(await amt.inputValue() === '1,500,000', `Gõ số tự thêm dấu phẩy → "${await amt.inputValue()}"`);
 await page.getByRole('button', { name: 'Thu khác', exact: true }).click();
-await page.getByLabel('Ghi chú', { exact: true }).fill('E2E khoản thu');
+await fillNote('E2E khoản thu');
 await page.getByRole('button', { name: 'Nhập khoản thu', exact: true }).click();
 ok(await fxSeen('in'), 'Thu tiền: hiệu ứng xanh chạy');
 await waitPending(0);
@@ -896,7 +902,7 @@ const hTx = (await calDlg.boundingBox()).height;
 const txBody = calDlg.locator('.scroll-thin.overflow-y-auto').first();
 // Màn hình thấp (khung phải cuộn) để kiểm tra phần ghim
 const vpTx = page.viewportSize();
-await page.setViewportSize({ width: vpTx.width, height: 520 });
+await page.setViewportSize({ width: vpTx.width, height: 420 });
 await page.waitForTimeout(300);
 const txSc = await txBody.evaluate((e) => ({ ch: e.clientHeight, sh: e.scrollHeight }));
 await txBody.evaluate((e) => { e.scrollTop = e.scrollHeight; });
@@ -955,32 +961,66 @@ ok(vOnly.join() === 'out,out', 'Nhập nhanh: lướt bắt đầu trên ô nh�
 await cdpQ.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 await cdpQ.detach();
 
-// Gợi ý ghi chú theo danh mục
+// Điện thoại 330×670 (màn hình thật): thấy luôn cả ô ghi chú, không cần cuộn
+await page.setViewportSize({ width: 330, height: 670 });
+await page.waitForTimeout(400);
+const fit670 = await calDlg.evaluate((dlg) => {
+  const body = dlg.querySelector('.scroll-thin.overflow-y-auto');
+  const note = dlg.querySelector('input[placeholder="Chưa nhập (tuỳ chọn)"]').getBoundingClientRect();
+  return { sh: body.scrollHeight, ch: body.clientHeight, noteBottom: Math.round(note.bottom), bodyBottom: Math.round(body.getBoundingClientRect().bottom) };
+});
+const noteTop = (await calDlg.getByLabel('Ghi chú', { exact: true }).boundingBox()).y;
+const amtTop = (await calDlg.getByLabel('Số tiền', { exact: true }).boundingBox()).y;
+ok(noteTop < amtTop, `Nhập nhanh: ô ghi chú nằm trên ô nhập số tiền (ghi chú y=${Math.round(noteTop)} < số tiền y=${Math.round(amtTop)})`);
+ok(fit670.sh <= fit670.ch + 1 && fit670.noteBottom <= fit670.bodyBottom, `Nhập nhanh (330×670): thấy luôn ô ghi chú không cần cuộn (nội dung ${fit670.sh} ≤ khung ${fit670.ch}px; ô ghi chú dưới cùng ${fit670.noteBottom} ≤ ${fit670.bodyBottom})`);
+await page.setViewportSize({ width: 330, height: 660 });
+await page.waitForTimeout(300);
+
+// Gợi ý ghi chú theo danh mục; điện thoại: bấm ô ghi chú → nhảy lên trên cùng, chỉ còn ghi chú + gợi ý
 const noteIn = calDlg.getByLabel('Ghi chú', { exact: true });
 const tileOn = async (name) => (await calDlg.locator('section button[aria-pressed]').filter({ hasText: name }).first().getAttribute('aria-pressed')) === 'true';
+const amountVal = async () => calDlg.getByLabel('Số tiền', { exact: true }).inputValue();
 await calDlg.locator('section button[aria-pressed]').filter({ hasText: 'Ăn uống' }).first().click();
+await noteIn.click();
+await page.waitForTimeout(400);
+const dB = await calDlg.boundingBox();
+const nB = await noteIn.boundingBox();
+const onlyNote = !(await calDlg.locator('[data-sheet-tab="tx"]').isVisible()) && !(await calDlg.getByLabel('Số tiền', { exact: true }).isVisible())
+  && !(await calDlg.locator('[role=group][aria-label="Loại giao dịch"]').isVisible())
+  && !(await calDlg.locator('section[aria-labelledby]').first().isVisible()) && !(await calDlg.getByRole('button', { name: /Nhập khoản chi/ }).isVisible());
+ok(onlyNote && nB.y - dB.y < 48 && await calDlg.locator('[data-note-done]').isVisible(), `Nhập nhanh (điện thoại): bấm ô ghi chú → ô ghi chú nhảy lên trên cùng (cách đỉnh ${Math.round(nB.y - dB.y)}px), ẩn tiêu đề/số tiền/danh mục/nút lưu`);
+const idleSug = await calDlg.locator('[data-sug-cat]').count();
+const idleAmt = await calDlg.locator('[data-sug-amt]').count();
+ok(idleSug > 0 && idleAmt > 0 && /chưa nhập số tiền/.test(await calDlg.locator('[data-note-ctx]').innerText()), `Chế độ ghi chú: chưa gõ gì + chưa nhập số tiền → vẫn có gợi ý, kèm số tiền (${idleSug} nhóm, ${idleAmt} số tiền)`);
 await noteIn.fill('an sang');
 await page.waitForTimeout(300);
 const sug = calDlg.locator('[data-note-suggest]');
 const groupsTxt = await calDlg.locator('[data-sug-cat]').evaluateAll((els) => els.map((e) => e.getAttribute('data-sug-cat')));
 const firstSug = await calDlg.locator('[data-sug-cat="Ăn uống"] [data-sug]').first().innerText();
+const firstAmt = (await calDlg.locator('[data-sug-cat="Ăn uống"] [data-sug-amt]').first().innerText()).trim();
 ok(await sug.isVisible() && groupsTxt[0] === 'Ăn uống' && groupsTxt.includes('Hẹn hò') && /Ăn Sáng/i.test(firstSug), `Gợi ý ghi chú: gõ “an sang” (không dấu) khi chọn Ăn uống → danh mục đang chọn đứng đầu, danh mục khác ở sau (${groupsTxt.join(', ')}; “${firstSug.slice(0, 28)}”)`);
 await calDlg.locator('[data-sug-cat="Ăn uống"] [data-sug]').first().click();
-await page.waitForTimeout(200);
-ok(/^Ăn Sáng/i.test(await noteIn.inputValue()) && await sug.count() === 0 && await tileOn('Ăn uống'), 'Gợi ý ghi chú: chạm một gợi ý → điền vào ô ghi chú, ẩn danh sách, giữ nguyên danh mục');
+await page.waitForTimeout(300);
+ok(/^Ăn Sáng/i.test(await noteIn.inputValue()) && await sug.count() === 0 && await tileOn('Ăn uống') && await calDlg.locator('[data-sheet-tab="tx"]').isVisible(), 'Gợi ý ghi chú: chạm một gợi ý → điền ghi chú, thoát chế độ ghi chú (hiện lại form), giữ nguyên danh mục');
+ok(await amountVal() === firstAmt, `Gợi ý ghi chú: chưa nhập số tiền → chọn gợi ý điền luôn số tiền (${firstAmt} → ô số tiền “${await amountVal()}”)`);
+const amountKept = await amountVal();
 await noteIn.fill('an sang');
+await page.waitForTimeout(300);
+ok(await calDlg.locator('[data-sug-amt]').count() === 0 && /đ/.test(await calDlg.locator('[data-note-ctx]').innerText()), 'Gợi ý ghi chú: đã có số tiền → gợi ý không kèm số tiền');
 await calDlg.locator('[data-sug-cat="Hẹn hò"] [data-sug]').first().click();
-await page.waitForTimeout(200);
-ok(await tileOn('Hẹn hò') && !(await tileOn('Ăn uống')) && /Lạch Tray/i.test(await noteIn.inputValue()), 'Gợi ý ghi chú: chạm gợi ý của danh mục khác → tự chuyển sang danh mục đó');
-await noteIn.fill('');
-await page.waitForTimeout(200);
-const idle = await calDlg.locator('[data-note-suggest] [data-sug]').count();
-ok(idle > 0 && idle <= 6, `Gợi ý ghi chú: chưa gõ gì → hiện vài ghi chú gần đây của danh mục đang chọn (${idle})`);
+await page.waitForTimeout(300);
+ok(await tileOn('Hẹn hò') && !(await tileOn('Ăn uống')) && /Lạch Tray/i.test(await noteIn.inputValue()) && await amountVal() === amountKept, 'Gợi ý ghi chú: chạm gợi ý của danh mục khác → tự chuyển sang danh mục đó, số tiền đã nhập giữ nguyên');
 await noteIn.fill('xyzkhongco');
 await page.waitForTimeout(200);
-ok(await calDlg.locator('[data-note-suggest]').count() === 0, 'Gợi ý ghi chú: gõ chữ chưa từng nhập → không hiện gì');
+ok(await calDlg.locator('[data-sug]').count() === 0 && await calDlg.locator('[data-note-suggest]').isVisible(), 'Gợi ý ghi chú: gõ chữ chưa từng nhập → không có gợi ý nào (chỉ báo “cứ gõ ghi chú mới”)');
+await noteIn.fill('Mua đồ test');
+await calDlg.locator('[data-note-done]').click();
+await page.waitForTimeout(300);
+ok(await noteIn.inputValue() === 'Mua đồ test' && await calDlg.locator('[data-sheet-tab="tx"]').isVisible() && await calDlg.locator('[data-note-suggest]').count() === 0, 'Nút Xong: thoát chế độ ghi chú, giữ chữ đã gõ');
 await noteIn.fill('');
-await page.waitForTimeout(100);
+await calDlg.locator('[data-note-done]').click();
+await calDlg.getByRole('button', { name: 'Xoá số tiền' }).click();
+await page.waitForTimeout(200);
 await page.setViewportSize(vpTx);
 await page.waitForTimeout(300);
 await calDlg.locator('[data-sheet-tab="cal"]').click();

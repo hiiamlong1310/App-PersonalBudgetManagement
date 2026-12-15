@@ -103,7 +103,8 @@ function SheetTabs({ tab, onTab }: { tab: 'tx' | 'cal'; onTab: (t: 'tx' | 'cal')
 export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: boolean; onClose: () => void; editing?: Tx | null; tab?: 'tx' | 'cal'; onTab?: (t: 'tx' | 'cal') => void }) {
   const onCal = !editing && tab === 'cal';
   const { data, today, addTx, updateTx, deleteTx, model } = useApp();
-  const desktop = !usePhone(); // điện thoại: không tự bật bàn phím
+  const phone = usePhone();
+  const desktop = !phone; // điện thoại: không tự bật bàn phím
   const fx = useMoneyFx();
   const [flow, setFlow] = useState<Flow>('out');
   const [date, setDate] = useState(today);
@@ -115,10 +116,13 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
   const [err, setErr] = useState('');
   /** Vừa chọn một gợi ý ghi chú → ẩn danh sách cho đến khi gõ tiếp hoặc đổi danh mục. */
   const [noteDone, setNoteDone] = useState(false);
+  /** Điện thoại: đang gõ ghi chú → chỉ hiện ô ghi chú ở trên cùng + gợi ý (nhường chỗ cho bàn phím). */
+  const [noteMode, setNoteMode] = useState(false);
   const [saved, setSaved] = useState<{ n: number; text: string } | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const amountBox = useRef<HTMLDivElement>(null);
   const sugBox = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLInputElement>(null);
   const catBox = useRef<HTMLElement>(null);
   const caret = useRef<number | null>(null);
   const flyId = useRef(0);
@@ -131,7 +135,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
   const empty = <T,>(a: T[]) => (a.length ? [] : a);
   useEffect(() => {
     if (open) {
-      setErr(''); setSaved(null); setTaps(empty); setFly(empty); setNoteDone(!!editing);
+      setErr(''); setSaved(null); setTaps(empty); setFly(empty); setNoteDone(!!editing); setNoteMode(false);
       if (editing) {
         setDate(editing.date); setCat(editing.category); setAmountText(show(editing.amount)); setNote(editing.note);
         setFlow(data.categories.find((c) => c.name === editing.category)?.flow ?? 'out');
@@ -141,7 +145,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
       return;
     }
     const tm = setTimeout(() => {
-      setErr(''); setSaved(null); setTaps(empty); setFly(empty); setNoteDone(false);
+      setErr(''); setSaved(null); setTaps(empty); setFly(empty); setNoteDone(false); setNoteMode(false);
       setDate(today); setCat(''); setAmountText(''); setNote(''); setFlow('out');
     }, 320);
     return () => clearTimeout(tm);
@@ -185,17 +189,24 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
   const noteIndex = useMemo(() => buildNoteIndex(model.txs), [model.txs]);
   const allowed = useMemo(() => new Set(cats.map((c) => c.name)), [cats]);
   const typedNote = note.trim() !== '';
+  // Chưa nhập số tiền → gợi ý kèm số tiền của lần nhập gần nhất; chọn gợi ý thì điền luôn số tiền.
+  const noAmount = amountText.trim() === '' || !Number.isFinite(amount) || amount === 0;
   const groups = useMemo(
-    () => (noteDone ? [] : suggestNotes(noteIndex, { query: note, category: cat, allowed, ownMax: typedNote ? 5 : 6, otherMax: typedNote ? 6 : 8 })),
+    () => (noteDone ? [] : suggestNotes(noteIndex, { query: note, category: cat, allowed, ownMax: typedNote ? 6 : 8, otherMax: typedNote ? 8 : 10 })),
     [noteDone, noteIndex, note, cat, allowed, typedNote],
   );
   const colorOf = useMemo(() => new Map(data.categories.map((c) => [c.name, c.color])), [data.categories]);
+  const leaveNote = () => { setNoteMode(false); noteRef.current?.blur(); };
   const pickNote = (x: Suggestion) => {
     setNote(x.note); setNoteDone(true); setErr('');
     if (x.category !== cat) setCat(x.category); // gợi ý của danh mục khác → chuyển luôn sang danh mục đó
+    if (noAmount && x.amount !== 0) { setAmountText(show(x.amount)); setTaps([]); }
+    leaveNote();
   };
+  // Điện thoại: danh sách (kể cả chưa gõ gì) nằm ngay dưới ô ghi chú ở trên cùng. Máy tính: danh sách khi đang gõ, còn lại là hàng chip.
+  const listMode = phone ? noteMode : typedNote;
   // Đang gõ: cuộn để danh sách gợi ý luôn nằm trong tầm nhìn (nhất là khi bàn phím đang mở).
-  useEffect(() => { if (typedNote && groups.length) reveal(sugBox.current); }, [typedNote, groups]);
+  useEffect(() => { if (!phone && typedNote && groups.length) reveal(sugBox.current); }, [phone, typedNote, groups]);
 
   const base = () => (Number.isFinite(amount) ? amount : 0);
   const addNote = (n: Note) => {
@@ -266,6 +277,11 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save(false); }
   };
+  // Enter ở ô ghi chú: thoát chế độ ghi chú trước (để thấy lỗi nếu thiếu số tiền/danh mục), rồi lưu như trước.
+  const onNoteEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) leaveNote();
+    onEnter(e);
+  };
 
   const tone = TONE[flow];
   const rel = REL[diffDays(date, today)];
@@ -273,7 +289,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
 
   return (
     <Modal
-      open={open} onClose={onClose} wide="xl" keepMounted fixedHeight={!editing} onSwipe={editing || !onTab ? undefined : swipeStep} title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
+      open={open} onClose={onClose} wide="xl" keepMounted fixedHeight={!editing} compact={phone && noteMode} onSwipe={editing || !onTab || noteMode ? undefined : swipeStep} title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
       tabs={!editing && onTab ? <SheetTabs tab={tab} onTab={onTab} /> : undefined}
       footer={onCal ? undefined : (
         <div className="flex w-full flex-col gap-2">
@@ -306,14 +322,14 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
       )}
     >
       {onCal && <CalendarPane open={open} />}
-      <div hidden={onCal} className="grid grid-cols-1 gap-2.5 sm:gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-x-5">
+      <div hidden={onCal} className="grid grid-cols-1 gap-2 sm:gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)] md:items-start md:gap-x-5">
         {/* Loại · ngày · số tiền: ghim ở đầu khung, cuộn danh mục/ghi chú phía dưới vẫn luôn thấy để khỏi nhầm */}
         <div
           data-quick-pin=""
-          className="sticky -top-1 z-10 -mx-4 -mt-1 space-y-2 bg-white px-4 pb-1 pt-1 sm:-mx-5 sm:space-y-3 sm:px-5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-white after:to-transparent md:col-start-1 md:row-start-1"
+          className="sticky -top-1 z-10 -mx-4 -mt-1 flex flex-col gap-2 bg-white px-4 pb-1 pt-1 sm:-mx-5 sm:gap-3 sm:px-5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-white after:to-transparent md:col-start-1 md:row-start-1"
         >
-          {/* Một hàng: Tiền chi | Tiền thu + ngày; hàng dưới: số tiền (đủ rộng) */}
-          <div className="flex items-center gap-2">
+          {/* Thứ tự: Tiền chi | Tiền thu + ngày → ghi chú → số tiền (đủ rộng). Đang gõ ghi chú trên điện thoại: chỉ còn ô ghi chú. */}
+          <div hidden={noteMode} className="flex items-center gap-2">
             <FlowSwitch flow={flow} onChange={switchFlow} />
             <div className="flex h-11 min-w-0 flex-1 items-center rounded-2xl bg-white ring-1 ring-inset ring-slate-900/[.08]">
               <StepBtn label={t('Ngày trước')} onClick={() => setDate((d) => addDays(d, -1))}><ChevronLeft size={20} /></StepBtn>
@@ -335,6 +351,30 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
               <StepBtn label={t('Ngày sau')} onClick={() => setDate((d) => addDays(d, 1))}><ChevronRight size={20} /></StepBtn>
             </div>
           </div>
+          <div className="rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] transition-shadow focus-within:ring-2 focus-within:ring-brand-600/45">
+          <div className={`flex items-center ${noteMode ? 'gap-1 px-2.5 py-1' : 'gap-2.5 px-3 py-0.5 sm:py-2'}`}>
+            <label htmlFor={noteId} className={`shrink-0 text-[13.5px] font-semibold text-ink-2 ${noteMode ? 'sr-only' : 'w-[52px] sm:w-[60px]'}`}>{t('Ghi chú')}</label>
+            <input
+              ref={noteRef} id={noteId} value={note} autoComplete="off" enterKeyHint="done" placeholder={t('Chưa nhập (tuỳ chọn)')}
+              onChange={(e) => { setNote(e.target.value); setNoteDone(false); }} onKeyDown={onNoteEnter}
+              onFocus={() => { setNoteDone(false); if (phone) setNoteMode(true); }}
+              onBlur={(e) => { if (!sugBox.current?.contains(e.relatedTarget as Node | null)) setNoteMode(false); }}
+              className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-slate-400 sm:h-11"
+            />
+            {note && (
+              <button type="button" aria-label={t('Xoá ghi chú')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setNote(''); setNoteDone(false); noteRef.current?.focus(); }} className="fade-in flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-faint transition hover:bg-slate-900/[.06] active:scale-90">
+                <X size={16} />
+              </button>
+            )}
+            {noteMode && (
+              <button
+                type="button" data-note-done="" onMouseDown={(e) => e.preventDefault()} onClick={leaveNote}
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-brand-600/10 px-2.5 text-[13px] font-semibold text-brand-800 transition active:scale-95"
+              ><Check size={15} strokeWidth={2.8} aria-hidden="true" />{t('Xong')}</button>
+            )}
+          </div>
+          </div>
+          <div hidden={noteMode} className="flex flex-col gap-2 sm:gap-3">
           <label htmlFor={amountId} className="sr-only">{t('Số tiền')}</label>
           <div ref={amountBox} className={`relative flex h-12 items-center sm:h-14 rounded-xl ring-1 transition-[box-shadow,background-color] duration-300 focus-within:ring-2 ${tone.box}`}>
             <input
@@ -361,10 +401,11 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
               {Number.isFinite(amount) ? `= ${show(amount)} đ` : t('Chưa hiểu số tiền — gõ 35k, 1.5tr hoặc 35000')}
             </p>
           )}
+          </div>
         </div>
 
         {/* Mệnh giá: bấm nhiều lần = cộng dồn vào ô số tiền đang ghim phía trên */}
-        <div className="grid grid-cols-5 gap-1.5 rounded-2xl bg-white/80 p-2 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] md:col-start-1 md:row-start-2">
+        <div hidden={noteMode} className="grid grid-cols-5 gap-1.5 sm:rounded-2xl sm:bg-white/80 sm:p-2 sm:shadow-[0_1px_2px_rgba(15,23,42,.05)] sm:ring-1 sm:ring-slate-900/[.06] md:col-start-1 md:row-start-2">
           {NOTES.map((n) => <NoteChip key={n.v} n={n} count={counts.get(n.v) ?? 0} onClick={() => addNote(n)} />)}
           <button
             type="button" onClick={undo} disabled={!taps.length} aria-label={t('Hoàn tác lần cộng gần nhất')} title={t('Hoàn tác')}
@@ -375,7 +416,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
         </div>
 
         {/* Danh mục */}
-        <section ref={catBox} aria-labelledby={catsId} className="md:col-start-2 md:row-span-3 md:row-start-1">
+        <section ref={catBox} aria-labelledby={catsId} hidden={noteMode} className="md:col-start-2 md:row-span-3 md:row-start-1">
           <h3 id={catsId} className="max-sm:sr-only sm:mb-2 sm:px-0.5 sm:text-[13.5px] sm:font-semibold sm:text-ink-2">{t('Danh mục')}</h3>
           {/* Dựng sẵn cả hai lưới (chi / thu), đổi tab chỉ ẩn/hiện → không phải dựng lại; hiệu ứng lần lượt vẫn chạy lại khi hiện. */}
           {(['out', 'in'] as const).map((f) => (
@@ -383,51 +424,58 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
               {byFlow[f].map((c) => <CatTile key={c.order} c={c} on={cat === c.name} onPick={pick} />)}
               <Link
                 href="/huong-dan/" onClick={onClose}
-                className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-900/15 px-0.5 text-center text-[11.5px] sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
+                className="flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-slate-900/15 px-0.5 text-center text-[11.5px] sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
               >
                 <PencilLine size={18} />{t('Sửa danh mục')}
               </Link>
             </div>
           ))}
-          <p key={cat} className="fade-in mt-1.5 min-h-[2.6em] px-0.5 text-[12px] sm:mt-2 sm:text-[12.5px] leading-snug text-faint">{hint}</p>
+          <p key={cat} className="fade-in mt-2 min-h-[2.6em] px-0.5 text-[12.5px] leading-snug text-faint max-sm:sr-only">{hint}</p>
         </section>
 
-        {/* Ghi chú */}
-        <div className="rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] transition-shadow focus-within:ring-2 focus-within:ring-brand-600/45 md:col-start-1 md:row-start-3">
-          <Row label={<label htmlFor={noteId}>{t('Ghi chú')}</label>}>
-            <div className="flex items-center">
-              <input
-                id={noteId} value={note} onChange={(e) => { setNote(e.target.value); setNoteDone(false); }} onKeyDown={onEnter}
-                enterKeyHint="done" placeholder={t('Chưa nhập (tuỳ chọn)')}
-                className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-slate-400"
-              />
-              {note && (
-                <button type="button" aria-label={t('Xoá ghi chú')} onClick={() => { setNote(''); setNoteDone(false); }} className="fade-in flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-faint transition hover:bg-slate-900/[.06] active:scale-90">
-                  <X size={16} />
-                </button>
+        {/* Gợi ý ghi chú (điện thoại: hiện khi đang ở chế độ ghi chú, ngay dưới ô ghi chú ở trên cùng) */}
+        <div className="empty:hidden rounded-2xl bg-white/80 shadow-[0_1px_2px_rgba(15,23,42,.05)] ring-1 ring-slate-900/[.06] md:col-start-1 md:row-start-3">
+          {(listMode ? (noteMode || groups.length > 0) : !phone && groups.length > 0) && (listMode ? (
+            <div ref={sugBox} role="group" aria-label={t('Gợi ý ghi chú')} data-note-suggest="" className="fade-in px-2 pb-2">
+              {noteMode && (
+                <p data-note-ctx="" className="flex items-center gap-1.5 px-1 pb-1.5 text-[11px] text-faint">
+                  <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(cat) ?? '#cbd5e1' }} aria-hidden="true" />
+                  <span className="min-w-0 truncate">
+                    <b className="font-semibold text-muted">{cat || t('Chưa chọn danh mục')}</b>
+                    {' · '}{noAmount ? t('chưa nhập số tiền') : <b className="font-semibold text-muted">{show(amount)} đ</b>}
+                  </span>
+                </p>
               )}
-            </div>
-          </Row>
-          {groups.length > 0 && (typedNote ? (
-            <div ref={sugBox} role="group" aria-label={t('Gợi ý ghi chú')} data-note-suggest="" className="fade-in mx-2 mb-2 -mt-1 overflow-hidden rounded-xl bg-slate-900/[.035] ring-1 ring-inset ring-slate-900/[.05]">
-              {groups.map((g) => (
-                <div key={g.category} data-sug-cat={g.category} className="border-b border-slate-900/[.05] pb-0.5 last:border-b-0">
-                  <div className="flex items-center gap-1.5 px-2.5 pb-0.5 pt-1.5 text-[11.5px] font-semibold text-muted">
-                    <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(g.category) }} aria-hidden="true" />
-                    <span className="truncate">{g.category}</span>
-                    {g.category === cat && <span className="shrink-0 font-normal text-faint">· {t('đang chọn')}</span>}
+              {groups.length === 0 ? (
+                <p className="px-1 py-1 text-[12px] text-faint">{t('Chưa có gợi ý phù hợp — cứ gõ ghi chú mới.')}</p>
+              ) : (
+                <>
+                  {noAmount && groups.some((g) => g.items.some((x) => x.amount !== 0)) && (
+                    <p className="px-1 pb-1 text-[10.5px] text-faint">{t('Chạm một gợi ý để điền cả ghi chú và số tiền.')}</p>
+                  )}
+                  <div className="overflow-hidden rounded-xl bg-slate-900/[.035] ring-1 ring-inset ring-slate-900/[.05]">
+                    {groups.map((g) => (
+                      <div key={g.category} data-sug-cat={g.category} className="border-b border-slate-900/[.05] pb-0.5 last:border-b-0">
+                        <div className="flex items-center gap-1.5 px-2.5 pb-0.5 pt-1.5 text-[11px] font-semibold text-muted">
+                          <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(g.category) }} aria-hidden="true" />
+                          <span className="truncate">{g.category}</span>
+                          {g.category === cat && <span className="shrink-0 font-normal text-faint">· {t('đang chọn')}</span>}
+                        </div>
+                        {g.items.map((x) => (
+                          <button
+                            key={x.note} type="button" data-sug="" onMouseDown={(e) => e.preventDefault()} onClick={() => pickNote(x)}
+                            className="flex min-h-10 w-full touch-manipulation items-center gap-2 px-2.5 py-1 text-left text-[12.5px] leading-snug text-ink-2 transition-colors hover:bg-white/70 active:bg-white"
+                          >
+                            <span className="line-clamp-2 min-w-0 flex-1 text-wrap"><Marked s={x.note} marks={x.marks} /></span>
+                            {noAmount && x.amount !== 0 && <span data-sug-amt="" className={`shrink-0 font-display text-[12px] font-semibold tabular ${flow === 'in' ? 'amt-in' : 'amt-out'}`}>{show(x.amount)}</span>}
+                            {x.count > 1 && <span className="shrink-0 text-[11px] font-medium text-faint">×{x.count}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    ))}
                   </div>
-                  {g.items.map((x) => (
-                    <button
-                      key={x.note} type="button" data-sug="" onClick={() => pickNote(x)}
-                      className="flex min-h-10 w-full touch-manipulation items-center gap-2 px-2.5 text-left text-[13.5px] text-ink-2 transition-colors hover:bg-white/70 active:bg-white"
-                    >
-                      <span className="min-w-0 flex-1 truncate"><Marked s={x.note} marks={x.marks} /></span>
-                      {x.count > 1 && <span className="shrink-0 text-[11.5px] font-medium text-faint">×{x.count}</span>}
-                    </button>
-                  ))}
-                </div>
-              ))}
+                </>
+              )}
             </div>
           ) : (
             <div ref={sugBox} data-note-suggest="" className="scroll-thin -mt-1 flex gap-1.5 overflow-x-auto px-3 pb-3">
@@ -459,15 +507,6 @@ function Marked({ s, marks }: { s: string; marks: [number, number][] }) {
   }
   if (p < s.length) out.push(s.slice(p));
   return <>{out}</>;
-}
-
-function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-2.5 px-3 py-2">
-      <div className="flex min-h-11 w-[60px] shrink-0 items-center text-[13.5px] font-semibold text-ink-2">{label}</div>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
 }
 
 function StepBtn({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
@@ -525,14 +564,14 @@ const CatTile = memo(function CatTile({ c, on, onPick }: { c: Category; on: bool
   return (
     <button
       type="button" aria-pressed={on} onClick={() => onPick(c.name)}
-      className={`relative flex min-h-[64px] flex-col items-center justify-start gap-1 rounded-2xl px-0.5 pb-1 pt-1.5 text-center sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:pb-2 sm:pt-2.5 transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
+      className={`relative flex min-h-[58px] flex-col items-center justify-start gap-0.5 rounded-2xl px-0.5 pb-1 pt-1 text-center sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:pb-2 sm:pt-2.5 transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
       style={on ? { background: mixWhite(c.color, 0.86), boxShadow: `inset 0 0 0 2px ${c.color}, 0 10px 20px -14px ${c.color}` } : undefined}
     >
       <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200 sm:h-9 sm:w-9 sm:rounded-xl"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors duration-200 max-sm:[&>svg]:h-[15px] max-sm:[&>svg]:w-[15px] sm:h-9 sm:w-9 sm:rounded-xl"
         style={{ background: on ? c.color : mixWhite(c.color, 0.84), color: on ? fg : mixBlack(c.color, 0.25) }}
       >
-        <CategoryIcon order={c.order} size={17} strokeWidth={2.1} />
+        <CategoryIcon order={c.order} size={19} strokeWidth={2.1} />
       </span>
       <span className="line-clamp-2 text-balance break-words text-[11.5px] font-semibold leading-[1.2] text-ink sm:text-[12px] sm:leading-[1.25]">{c.name}</span>
       {on && (
