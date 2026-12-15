@@ -153,7 +153,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       <Link
                         key={n.href} href={n.href} aria-current={is(n.href) ? 'page' : undefined} data-on={on} title={t(n.label)}
                         aria-label={n.href === NOTICE && notices > 0 ? t('{label}, {n} mục mới', { label: t(n.label), n: notices }) : undefined}
-                        className={`relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
+                        className={`${n.href === NOTICE ? 'desk:hidden short:flex' : ''} relative flex h-11 items-center gap-3 rounded-[14px] px-3 text-[14.5px] font-medium short:justify-center short:px-0 transition-colors duration-200 ${on ? 'text-ink' : 'text-muted hover:bg-white/50 hover:text-ink'}`}
                       >
                         <span className={`flex h-7 w-7 items-center justify-center rounded-[9px] transition-all duration-300 ${on ? `bg-gradient-to-br ${n.tint} shadow-[0_4px_10px_-5px_rgba(15,23,42,.35)]` : 'text-faint'}`}>
                           <I size={16} strokeWidth={2.2} />
@@ -168,6 +168,18 @@ export function Shell({ children }: { children: ReactNode }) {
             </nav>
             <div className="flex justify-center border-t border-slate-900/[.06] px-3 py-3 short:px-1 short:py-2"><SyncBadge rail /></div>
           </aside>
+
+          {/* ── Thanh trên (máy tính): chuông Thông báo ở góc phải ── */}
+          <div className="sticky top-0 z-20 hidden h-14 items-center justify-end px-7 desk:flex short:hidden">
+              <Link
+                href={NOTICE} data-notice-bell-desk="" data-on={bellOn} aria-current={is(NOTICE) ? 'page' : undefined} title={t('Thông báo')}
+                aria-label={notices > 0 ? t('{label}, {n} mục mới', { label: t('Thông báo'), n: notices }) : t('Thông báo')}
+                className={`relative flex h-10 w-10 touch-manipulation items-center justify-center rounded-full ring-1 ring-inset transition duration-200 active:scale-90 ${bellOn ? 'bg-brand-500/[.14] text-brand-800 ring-brand-600/20' : 'bg-white/60 text-ink-2 ring-slate-900/[.07] hover:bg-white'}`}
+              >
+                <Bell size={22} strokeWidth={bellOn ? 2.4 : 2} aria-hidden="true" />
+                {notices > 0 && <Badge n={notices} />}
+              </Link>
+          </div>
 
           {/* ── Thanh trên (điện thoại) ── */}
           <header className="glass-strong sticky top-0 z-20 flex h-[calc(env(safe-area-inset-top)+56px)] items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 pt-[env(safe-area-inset-top)] desk:hidden">
@@ -195,7 +207,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+92px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-7 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
+          <main className="mx-auto min-w-0 max-w-[1440px] px-3.5 pb-[calc(env(safe-area-inset-bottom)+92px)] pt-4 sm:px-5 desk:px-7 desk:pb-12 desk:pt-1 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
             {veil > 0 ? <RouteVeil key={path} ms={veil} /> : <div key={path} className="page">{children}</div>}
           </main>
 
