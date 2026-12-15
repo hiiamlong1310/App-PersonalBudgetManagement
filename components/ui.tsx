@@ -238,8 +238,10 @@ function usePresence(open: boolean, ms: number) {
  * làm mờ một khối đang trượt buộc máy vẽ lại vùng mờ ở mọi khung hình → giật trên điện thoại.
  * `keepMounted`: dựng sẵn lúc rảnh và giữ lại sau khi đóng (ẩn đi) → mở ra chỉ còn chạy hiệu ứng.
  */
-export function Modal({ open, onClose, title, children, footer, wide, keepMounted, fixedHeight }: {
-  open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl'; keepMounted?: boolean;
+export function Modal({ open, onClose, title, children, footer, wide, keepMounted, fixedHeight, tabs }: {
+  open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode;
+  /** Hàng thẻ chuyển nội dung, nằm dưới tiêu đề và đứng yên khi phần thân cuộn. */
+  tabs?: ReactNode; wide?: boolean | 'xl'; keepMounted?: boolean;
   /** Giữ khung cao cố định (không co giãn theo nội dung); phần thân tự cuộn. */
   fixedHeight?: boolean;
 }) {
@@ -274,6 +276,7 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
             <X size={20} />
           </button>
         </header>
+        {tabs && <div className="shrink-0 px-5 pb-2">{tabs}</div>}
         <div className={`scroll-thin overflow-y-auto overscroll-contain px-5 pb-4 pt-1 ${fixedHeight ? 'min-h-0 flex-1' : ''}`}>{children}</div>
         {footer && <footer className="flex shrink-0 gap-2 border-t border-slate-900/[.06] px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 sm:pb-4">{footer}</footer>}
       </div>

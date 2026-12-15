@@ -1,16 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarChips, CalendarEditor } from '@/components/CalendarEditor';
-import { Modal, PeriodNav, Swap } from '@/components/ui';
+import { PeriodNav, Swap } from '@/components/ui';
 import { addPeriods, periodLabel, periodOf } from '@/lib/domain/period';
 import { t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
 /**
- * Cửa sổ "Lịch chi & nhắc việc": đánh dấu ngày định chi cho khoản theo lịch + ghi nhắc việc.
- * Mở từ nút nổi (điện thoại) / thanh bên (máy tính). Mở ra là tự cuộn tới hôm nay.
+ * Thẻ "Lịch chi" trong cửa sổ Nhập nhanh: đánh dấu ngày định chi cho khoản theo lịch + ghi nhắc việc.
+ * Hiện ra là tự cuộn tới hôm nay. `open` = cửa sổ đang mở.
  */
-export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CalendarPane({ open }: { open: boolean }) {
   const { today } = useApp();
   const cur = periodOf(today);
   const [p, setP] = useState(cur);
@@ -32,15 +32,13 @@ export function CalendarSheet({ open, onClose }: { open: boolean; onClose: () =>
   }, [open, p, cur]);
 
   return (
-    <Modal open={open} onClose={onClose} wide="xl" fixedHeight title={t('Lịch chi & nhắc việc')}>
-      <div ref={body} data-cal-sheet="">
+    <div ref={body} data-cal-sheet="">
         <p className="mb-2 text-[13px] leading-snug text-muted">{t('Đánh dấu ngày định chi cho khoản theo lịch · Mục Tiêu Hôm Nay chia ngân sách theo số lần đã đánh dấu.')}</p>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <CalendarChips period={p} />
           <PeriodNav label={t(periodLabel(p))} onPrev={() => setP(addPeriods(p, -1))} onNext={() => setP(addPeriods(p, 1))} onToday={p !== cur ? () => setP(cur) : undefined} />
         </div>
         <Swap k={p}><CalendarEditor period={p} inSheet /></Swap>
-      </div>
-    </Modal>
+    </div>
   );
 }

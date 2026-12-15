@@ -24,6 +24,7 @@ const ageSession = (pg, ms) => pg.evaluate((ms) => new Promise((res, rej) => {
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+await ctx.addInitScript(() => { window.__veilMs = 0; }); // test: bỏ màn hình chờ 1s (có bài kiểm riêng)
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
@@ -40,7 +41,7 @@ async function setup() {
   await page.waitForSelector('h1:has-text("Hôm nay")');
 }
 const addTx = async (amount, cat, note) => {
-  await page.locator('nav button[aria-label="Nhập giao dịch"]').click();
+  await page.locator('nav button[aria-label="Nhập nhanh"]').click();
   await page.getByLabel('Số tiền', { exact: true }).fill(amount);
   await page.getByRole('button', { name: cat, exact: true }).click();
   if (note) await page.getByLabel('Ghi chú', { exact: true }).fill(note);
@@ -79,7 +80,7 @@ ok(f.includes('E2E cà phê') && f.includes(',35000,'), 'Thêm "35k" → ghi 350
 ok(f.trim().split('\n').length === before + 1, 'Thêm đúng 1 dòng');
 
 // 2b. Bấm mệnh giá cộng dồn + hoàn tác, và nhập khoản thu
-await page.locator('nav button[aria-label="Nhập giao dịch"]').click();
+await page.locator('nav button[aria-label="Nhập nhanh"]').click();
 for (const k of ['50k', '50k', '20k', '2k']) await page.getByRole('button', { name: `Cộng ${k}`, exact: true }).click();
 const amt = page.getByLabel('Số tiền', { exact: true });
 ok(await amt.inputValue() === '122,000', `Bấm 50k+50k+20k+2k → "${await amt.inputValue()}"`);
@@ -88,7 +89,7 @@ ok(await amt.inputValue() === '120,000', `Hoàn tác → "${await amt.inputValue
 await page.getByRole('button', { name: 'Ăn uống', exact: true }).click();
 await page.getByLabel('Ghi chú', { exact: true }).fill('E2E mệnh giá');
 await page.getByRole('button', { name: 'Nhập khoản chi', exact: true }).click();
-await page.locator('nav button[aria-label="Nhập giao dịch"]').click();
+await page.locator('nav button[aria-label="Nhập nhanh"]').click();
 await page.getByRole('button', { name: 'Tiền thu', exact: true }).click();
 ok(await page.getByRole('button', { name: 'Ăn uống', exact: true }).count() === 0, 'Tab Tiền thu: chỉ hiện danh mục thu');
 await amt.fill('1500000');
@@ -161,8 +162,8 @@ ok(!f.includes('E2E xung đột'), 'Xoá giao dịch');
 
 // 7. Đổi tên danh mục = 1 commit
 const logBefore = (await adminLog()).filter((l) => l.startsWith('COMMIT')).length;
-await page.locator('nav button:has-text("Thêm")').click();
-await page.getByRole('link', { name: 'Hướng dẫn' }).click();
+await page.locator('nav a[aria-label="Cài đặt"]').click();
+await page.locator('[data-guide-link]').click();
 const name = page.getByLabel('Tên danh mục Khác', { exact: true });
 // Điện thoại: danh mục là danh sách gọn, chạm vào dòng để mở ô sửa.
 const catRow = page.locator('li:has(input[aria-label="Tên danh mục Khác"]) button[aria-expanded]');
@@ -186,8 +187,7 @@ const unlock = async (h1) => {
   await page.waitForSelector(`h1:has-text("${h1}")`);
 };
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'light', 'Mặc định: theme Light');
-await page.locator('nav button:has-text("Thêm")').click();
-await page.getByRole('link', { name: 'Cài đặt' }).click();
+await page.locator('nav a[aria-label="Cài đặt"]').click();
 await page.getByRole('radio', { name: /Purple/ }).click();
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Chọn Purple: đổi theme ngay');
 await page.getByRole('radio', { name: /English/ }).click();
@@ -197,9 +197,8 @@ await page.goto(`${BASE}/?today=2026-12-14`);
 ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'purple', 'Tải lại: vẫn giữ theme Purple (trước khi mở khoá)');
 await page.waitForSelector('h1:has-text("Today")');
 ok(true, 'Tải lại: vào thẳng, giao diện tiếng Anh');
-ok((await page.locator('nav').first().innerText()).includes('Report'), 'Mở khoá: điều hướng tiếng Anh');
-await page.locator('nav button:has-text("More")').click();
-await page.getByRole('link', { name: 'Settings' }).click();
+ok((await page.locator('nav a[aria-label="Report"]').count()) === 1, 'Mở khoá: điều hướng tiếng Anh');
+await page.locator('nav a[aria-label="Settings"]').click();
 await page.getByRole('radio', { name: /Light/ }).click();
 await page.getByRole('radio', { name: /Tiếng Việt/ }).click();
 await page.waitForSelector('h1:has-text("Cài đặt")');
@@ -212,7 +211,7 @@ ok(true, 'Khoá ngay: tải lại vẫn phải nhập PIN');
 await unlock('Hôm nay');
 
 // 7c. Điện thoại đứng: không trang nào phải cuộn ngang; bảng nhiều cột thành danh sách chạm-để-xem
-const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'thong-bao/', 'ngan-sach/', 'tong-hop/', 'huong-dan/', 'cai-dat/'];
+const PAGES = ['', 'nhat-ky/', 'bao-cao/', 'thong-bao/', 'ngan-sach/', 'huong-dan/', 'cai-dat/'];
 const overflow = (pg) => pg.evaluate(() => {
   const doc = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   const inner = [...document.querySelectorAll('.tbl-wrap')].filter((e) => e.scrollWidth - e.clientWidth > 1).length;
@@ -394,28 +393,40 @@ ok(!bodyTxt.includes('Các con số chính') && !bodyTxt.includes('Sự kiện t
 const foldStates = await page.locator('main h2 > button[aria-expanded]').evaluateAll((es) => es.filter((e) => e.textContent.trim()).map((e) => [e.textContent.trim(), e.getAttribute('aria-expanded')]));
 ok(foldStates.length === 3 && foldStates.every(([, v]) => v === 'true'), `Báo cáo: ${foldStates.length} phần còn lại đều tự mở (${foldStates.map(([n]) => n).join(' · ')})`);
 
-// 7e. Điều hướng: Hôm nay · Báo cáo · Thông báo · Ngân sách · Thêm, nút ＋ tách riêng bên phải; Nhật ký = nút kính lúp trong Hôm nay
+// 7e. Điều hướng: chỉ biểu tượng (Hôm nay · Báo cáo · Thông báo · Ngân sách · Cài đặt) + nút Nhập nhanh nằm trong thanh, lề phải; Nhật ký = kính lúp trong Hôm nay
 await page.goto(`${BASE}/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
 const dockNav = page.locator('nav[aria-label="Điều hướng chính"]');
-const dock = (await dockNav.innerText()).replace(/\s+/g, ' ');
-ok(/Hôm nay.*Báo cáo.*Thông báo.*Ngân sách.*Thêm/.test(dock) && !dock.includes('Nhật ký'), `Thanh dưới: Hôm nay, Báo cáo, Thông báo, Ngân sách, Thêm (${dock})`);
+ok(!/\p{L}/u.test(await dockNav.innerText()), 'Thanh dưới: chỉ có biểu tượng (và số đỏ), không còn chữ ghi chú');
+const dockLabels = await dockNav.locator('a').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
+ok(dockLabels.map((x) => x.split(',')[0]).join('|') === 'Hôm nay|Báo cáo|Thông báo|Ngân sách|Cài đặt', `Thanh dưới: 5 biểu tượng, mỗi nút có tên đọc cho trình đọc màn hình (${dockLabels.join(' · ')})`);
 const barBox = await dockNav.locator(':scope > div').first().boundingBox();
-const fabBox = await dockNav.locator('button[aria-label="Nhập giao dịch"]').boundingBox();
-ok(barBox && fabBox && fabBox.x >= barBox.x + barBox.width + 4 && fabBox.width >= 56 && fabBox.x + fabBox.width <= 390,
-  `Nút ＋ tách hẳn ra bên phải thanh dưới, vẫn to (thanh tới ${barBox && Math.round(barBox.x + barBox.width)}px, nút ${fabBox && Math.round(fabBox.x)}–${fabBox && Math.round(fabBox.x + fabBox.width)}px)`);
-ok(barBox && fabBox && barBox.y - fabBox.y >= 16, `Nút ＋ nhô cao hơn thanh dưới (đỉnh nút cao hơn đỉnh thanh ${barBox && fabBox && Math.round(barBox.y - fabBox.y)}px)`);
-const labelGap = await dockNav.evaluate((nav) => {
-  const rs = [...nav.querySelectorAll(':scope > div:first-child > a, :scope > div:first-child > button')].map((el) => {
-    const txt = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
-    const r = document.createRange(); r.selectNodeContents(txt); return r.getBoundingClientRect();
-  });
-  return Math.min(...rs.slice(1).map((r, i) => r.left - rs[i].right));
-});
-ok(labelGap >= 6, `Thanh dưới: các nhãn không dính nhau (cách nhau ít nhất ${Math.round(labelGap)}px)`);
-await page.locator('nav button:has-text("Thêm")').click();
-const moreTxt = await page.locator('[role=dialog]:visible').innerText();
-ok(!/Lưu trữ|Lịch|Nhật ký|Thông báo/.test(moreTxt), 'Mục Thêm: không còn Lưu trữ Kỳ 10, Lịch, Nhật ký; Thông báo nằm ở thanh dưới');
+const fabBox = await dockNav.locator('button[aria-label="Nhập nhanh"]').boundingBox();
+ok(barBox && fabBox && barBox.height <= 60 && fabBox.x >= barBox.x + barBox.width / 2 && fabBox.x + fabBox.width <= barBox.x + barBox.width && fabBox.y >= barBox.y && fabBox.y + fabBox.height <= barBox.y + barBox.height && fabBox.width >= 44,
+  `Nhập nhanh nằm trong thanh, sát lề phải, đủ to để chạm; thanh thuôn (cao ${barBox && Math.round(barBox.height)}px, nút ${fabBox && Math.round(fabBox.width)}px)`);
+ok(await page.locator('button[data-open-calendar]').count() === 0, 'Không còn nút Lịch chi nổi riêng');
+const iconBoxes = await dockNav.locator('a').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+ok(iconBoxes.every(([w, h]) => w >= 44 && h >= 44), `Thanh dưới: mỗi biểu tượng đủ vùng chạm ≥44px (${iconBoxes.map((x) => x.join('×')).join(' ')})`);
+// Màn hình chờ khi chuyển tab: ít nhất 1 giây rồi mới hiện trang
+await page.evaluate(() => { window.__veilMs = undefined; });
+const tVeil = Date.now();
+await dockNav.locator('a[aria-label="Báo cáo"]').click();
+await page.waitForSelector('[data-route-veil]', { timeout: 500 });
+ok(await page.locator('h1:has-text("Báo cáo"), main h2').count() === 0, 'Chuyển tab: có màn hình chờ, trang mới chưa hiện');
+await page.waitForSelector('[data-route-veil]', { state: 'detached', timeout: 3000 });
+const vMs = Date.now() - tVeil;
+await page.waitForSelector('main h2');
+ok(vMs >= 950 && vMs < 2000, `Chuyển tab: màn hình chờ kéo dài ≈1 giây rồi hiện trang (${vMs}ms)`);
+await page.evaluate(() => { window.__veilMs = 0; });
+await dockNav.locator('a[aria-label="Hôm nay"]').click();
+await page.waitForSelector('h1:has-text("Hôm nay")');
+// Máy tính: thanh bên không còn Tổng hợp năm / Hướng dẫn; một nút Nhập nhanh duy nhất
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.waitForTimeout(300);
+const sideTxt = (await page.locator('aside').innerText()).replace(/\s+/g, ' ');
+ok(!/Tổng hợp|Hướng dẫn|Lịch chi/.test(sideTxt) && /Nhập nhanh/.test(sideTxt) && /Cài đặt/.test(sideTxt), `Máy tính: thanh bên chỉ còn Hôm nay · Báo cáo · Thông báo · Ngân sách · Cài đặt + Nhập nhanh (${sideTxt})`);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 ok(await page.locator('ul[aria-label="Cảnh báo chi tiêu"]').count() === 0, 'Hôm nay: không có cảnh báo (nằm ở tab Thông báo)');
@@ -435,7 +446,7 @@ const adv = advUl.locator(':scope > li');
 const nAdv = await adv.count();
 ok(nAdv > 1 && await advUl.locator('button[aria-expanded]').count() === 0, `Thông báo: hiện đủ ${nAdv} cảnh báo, không cần bấm +n`);
 const badgeN = Number(await dockNav.locator('[data-badge]').getAttribute('data-badge'));
-ok(badgeN >= nAdv && await dockNav.locator('a[aria-current="page"]').innerText().then((x) => x.includes('Thông báo')), `Thanh dưới: Thông báo đang sáng, có số ${badgeN}`);
+ok(badgeN >= nAdv && await dockNav.locator('a[aria-current="page"]').getAttribute('aria-label').then((x) => x.includes('Thông báo')), `Thanh dưới: Thông báo đang sáng, có số ${badgeN}`);
 ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).isVisible() && await page.getByRole('heading', { name: 'Nhắc việc 14 ngày tới' }).isVisible(), 'Thông báo: có Lịch chi sắp tới và Nhắc việc 14 ngày tới');
 const planTxt = await page.locator('ul[aria-label="Lịch chi sắp tới"]').innerText().catch(() => '');
 ok(/\/lần|Hết quỹ/.test(planTxt), `Thông báo: lịch chi sắp tới có mức mỗi lần (${planTxt.split('\n').slice(0, 3).join(' | ')})`);
@@ -453,7 +464,7 @@ ok((await why.innerText()).includes(advName) && whyBars === 1, `Cảnh báo: ch�
 // Xem các khoản chi rồi quay lại: về Thông báo, mở lại đúng báo cáo vì sao
 await why.getByRole('link', { name: 'Xem các khoản chi' }).click();
 await page.waitForSelector('h1:has-text("Nhật ký")');
-ok(await dockNav.locator('a[aria-current="page"]').count() === 0 && (await dockNav.locator('[data-dock-on="true"]').innerText()).includes('Thông báo'), 'Nhật ký mở từ Thông báo: thanh dưới vẫn sáng ở Thông báo');
+ok(await dockNav.locator('a[aria-current="page"]').count() === 0 && (await dockNav.locator('[data-dock-on="true"]').getAttribute('aria-label')).includes('Thông báo'), 'Nhật ký mở từ Thông báo: thanh dưới vẫn sáng ở Thông báo');
 await page.getByRole('link', { name: 'Quay lại' }).click();
 await page.waitForSelector('h1:has-text("Thông báo")');
 await page.locator('[role=dialog]:has(h3:has-text("Chi theo ngày")):visible').waitFor({ timeout: 4000 });
@@ -483,22 +494,22 @@ const nAll = await catCard.locator('.recharts-xAxis .recharts-cartesian-axis-tic
 ok(nAll === 6 && nCan <= nAll, `Theo danh mục: "Có thể chi" ${nCan} mục → "Tất cả" ${nAll} mục`);
 await catCard.getByRole('radio', { name: 'Có thể chi' }).click();
 
-// Lịch chi & nhắc việc: nút nổi dưới nút ＋ (ngoài thanh tab) mở cửa sổ lịch, tự cuộn tới hôm nay; đánh dấu ngày → lưu
+// Lịch chi & nhắc việc: là thẻ thứ hai của cửa sổ Nhập nhanh; mở ra là tự cuộn tới hôm nay; đánh dấu ngày → lưu
 await page.goto(`${BASE}/lich/?today=2026-12-14`);
 await page.waitForSelector('h1:has-text("Hôm nay")');
-const calDlg = page.getByRole('dialog', { name: 'Lịch chi & nhắc việc' });
+const calDlg = page.getByRole('dialog', { name: 'Nhập nhanh' });
 await calDlg.waitFor();
-ok(page.url().includes('/App-PersonalBudgetManagement/') && !page.url().includes('/lich'), 'Lịch cũ (/lich/) → Hôm nay và mở cửa sổ lịch');
+ok(page.url().includes('/App-PersonalBudgetManagement/') && !page.url().includes('/lich') && await calDlg.locator('[data-sheet-tab="cal"][aria-selected="true"]').count() === 1, 'Lịch cũ (/lich/) → Hôm nay và mở Nhập nhanh ở thẻ Lịch chi');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
-const calBtn = page.locator('button[data-open-calendar]:visible');
-const calBox = await calBtn.boundingBox();
-const fabB = await page.locator('button[data-quick-fab]').boundingBox();
-const barB = await page.locator('nav[aria-label="Điều hướng chính"] > div').first().boundingBox();
-ok(calBox && fabB && barB && calBox.y >= fabB.y + fabB.height + 4 && calBox.x >= barB.x + barB.width + 4 && calBox.width >= 56 && calBox.x + calBox.width <= 390, `Nút Lịch chi nằm dưới nút ＋, ngoài thanh tab, to (${calBox && Math.round(calBox.width)}px, cách nút ＋ ${calBox && fabB && Math.round(calBox.y - fabB.y - fabB.height)}px)`);
-await calBtn.click();
+await page.locator('nav button[aria-label="Nhập nhanh"]').click();
 await calDlg.waitFor();
+ok(await calDlg.locator('[data-sheet-tab="tx"][aria-selected="true"]').count() === 1 && await calDlg.getByLabel('Số tiền').count() > 0, 'Nút Nhập nhanh mở thẻ Nhập giao dịch (có ô số tiền)');
+const hTx = (await calDlg.boundingBox()).height;
+await calDlg.locator('[data-sheet-tab="cal"]').click();
 await page.waitForTimeout(700);
+const hCal = (await calDlg.boundingBox()).height;
+ok(Math.abs(hTx - hCal) < 1 && await calDlg.getByLabel('Số tiền').isVisible() === false, `Chuyển thẻ Nhập giao dịch → Lịch chi: khung không đổi cỡ (${Math.round(hTx)} → ${Math.round(hCal)}px)`);
 const todayRow = calDlg.locator('[data-cal-today]');
 const trBox = await todayRow.boundingBox();
 const dlgBox = await calDlg.boundingBox();
@@ -543,6 +554,7 @@ await waitPending(0);
 
 // 7d. Điện thoại nằm ngang (844×390, màn hình cảm ứng): thanh điều hướng dọc bên trái, vẫn dùng danh sách gọn
 const ctxL = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+await ctxL.addInitScript(() => { window.__veilMs = 0; });
 const pl = await ctxL.newPage();
 pl.on('pageerror', (e) => errs.push(e.message));
 await pl.goto(`${BASE}/?today=2026-12-14`);
@@ -559,7 +571,7 @@ await checkPages(pl, 'Nằm ngang 844×390');
 await pl.goto(`${BASE}/ngan-sach/?today=2026-12-14`);
 await pl.waitForSelector('h1');
 ok(await pl.locator('table').count() === 0, 'Nằm ngang: Ngân sách vẫn là danh sách gọn');
-await pl.locator('aside button[title="Nhập giao dịch"]').click();
+await pl.locator('aside button[title="Nhập nhanh"]').click();
 const dlg = pl.locator('[role=dialog]');
 await dlg.waitFor();
 await pl.waitForTimeout(500);

@@ -49,7 +49,6 @@ export const EN: Record<string, string> = {
 
   // ── Màn hình khoá / kết nối ──
   'Dữ liệu lưu trên GitHub của bạn': 'Your data lives in your own GitHub',
-  'Đang tải…': 'Loading…',
   'Mở khoá': 'Unlock',
   'Nhập PIN để mở': 'Enter your PIN to unlock',
   'Kho dữ liệu: {x}': 'Data repo: {x}',
@@ -466,6 +465,8 @@ export const EN: Record<string, string> = {
   'Xem ngày khác': 'View another day',
   '{wd}, {date} · còn {n} ngày': '{wd}, {date} · {n} days left',
   'Số dưới tên: còn được chi': 'Number under name: left to spend',
+  'Cách dùng ứng dụng, sửa danh mục và quy tắc tính': 'How to use the app, edit categories and the calculation rules',
+  'Đang tải…': 'Loading…',
   'Cảnh báo chi tiêu': 'Spending alerts',
   '+{n} cảnh báo khác': '+{n} more alerts',
   '{name}: vượt mức hôm nay {x}': '{name}: over today’s limit by {x}',

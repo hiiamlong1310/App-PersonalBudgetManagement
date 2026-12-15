@@ -4,7 +4,7 @@ import {
   memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type ChangeEvent, type KeyboardEvent, type ReactNode,
 } from 'react';
-import { Check, ChevronLeft, ChevronRight, PencilLine, Plus, Trash2, Undo2, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, PencilLine, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { hexToRgb, mixBlack, mixWhite } from '@/lib/domain/colorScale';
 import { addDays, diffDays, fmtDate, weekday } from '@/lib/domain/dates';
 import type { Category, Flow, Tx } from '@/lib/domain/types';
@@ -14,6 +14,7 @@ import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
 import { CategoryIcon } from './CategoryIcon';
 import { useMoneyFx } from './MoneyFx';
+import { CalendarPane } from './CalendarPane';
 import { Btn, Modal } from './ui';
 
 /** Mệnh giá tiền Việt Nam (màu gần với tờ tiền thật). Bấm nhiều lần = cộng dồn. */
@@ -77,7 +78,28 @@ function pulse(el: HTMLElement | null, kind: 'bump' | 'shake') {
 }
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
 
-export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: () => void; editing?: Tx | null }) {
+/** Hai thẻ của cửa sổ Nhập nhanh: nhập giao dịch / lịch chi & nhắc việc. */
+function SheetTabs({ tab, onTab }: { tab: 'tx' | 'cal'; onTab: (t: 'tx' | 'cal') => void }) {
+  const items = [{ id: 'tx' as const, label: t('Nhập giao dịch'), icon: Plus }, { id: 'cal' as const, label: t('Lịch chi'), icon: CalendarDays }];
+  return (
+    <div role="tablist" aria-label={t('Nhập nhanh')} className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+      {items.map((x) => {
+        const on = x.id === tab;
+        return (
+          <button
+            key={x.id} type="button" role="tab" aria-selected={on} data-sheet-tab={x.id} onClick={() => onTab(x.id)}
+            className={`flex h-11 touch-manipulation items-center justify-center gap-2 rounded-xl text-[14.5px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
+          >
+            <x.icon size={17} strokeWidth={2.4} aria-hidden="true" />{x.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: boolean; onClose: () => void; editing?: Tx | null; tab?: 'tx' | 'cal'; onTab?: (t: 'tx' | 'cal') => void }) {
+  const onCal = !editing && tab === 'cal';
   const { data, today, addTx, updateTx, deleteTx, model } = useApp();
   const desktop = !usePhone(); // điện thoại: không tự bật bàn phím
   const fx = useMoneyFx();
@@ -124,10 +146,10 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
 
   // Máy tính: con trỏ vào ô số tiền ngay. Điện thoại: không bật bàn phím, để bấm mệnh giá.
   useEffect(() => {
-    if (!open || editing || !desktop) return;
+    if (!open || editing || !desktop || onCal) return;
     const t = setTimeout(() => amountRef.current?.focus(), 80);
     return () => clearTimeout(t);
-  }, [open, editing, desktop]);
+  }, [open, editing, desktop, onCal]);
 
   // Giữ con trỏ đúng chỗ sau khi chèn dấu phẩy.
   useLayoutEffect(() => {
@@ -230,8 +252,9 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
 
   return (
     <Modal
-      open={open} onClose={onClose} wide="xl" keepMounted title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
-      footer={
+      open={open} onClose={onClose} wide="xl" keepMounted fixedHeight={!editing} title={editing ? t('Sửa giao dịch') : t('Nhập nhanh')}
+      tabs={!editing && onTab ? <SheetTabs tab={tab} onTab={onTab} /> : undefined}
+      footer={onCal ? undefined : (
         <div className="flex w-full flex-col gap-2">
           {err && <p role="alert" className="fade-in rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700">{err}</p>}
           {!err && saved && (
@@ -259,9 +282,10 @@ export function QuickAdd({ open, onClose, editing }: { open: boolean; onClose: (
             </button>
           </div>
         </div>
-      }
+      )}
     >
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-x-5">
+      {onCal && <CalendarPane open={open} />}
+      <div hidden={onCal} className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start md:gap-x-5">
         {/* Loại · ngày · số tiền */}
         <div className="space-y-3 md:col-start-1 md:row-start-1">
           <FlowSwitch flow={flow} onChange={switchFlow} />

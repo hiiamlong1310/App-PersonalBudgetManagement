@@ -322,6 +322,13 @@ p, dd, li, label { text-wrap: pretty; }
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
+/* Màn hình chờ khi chuyển tab: khung xương có ánh sáng quét + thanh tiến trình */
+.sk { position: relative; overflow: hidden; background: rgb(15 23 42 / 0.055); }
+.sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6), transparent); animation: shimmer 1.2s ease-in-out infinite; }
+@keyframes veil-bar { from { transform: scaleX(0.04); } to { transform: scaleX(1); } }
+.veil-bar { transform-origin: left center; animation: veil-bar 1s cubic-bezier(.22,.7,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .sk::after { animation: none; } .veil-bar { animation: none; transform: none; } }
+
 /* Trang mới: các khối hiện dần lần lượt */
 .page > * { animation: rise .6s var(--ease-out-quint) both; }
 .page > *:nth-child(2) { animation-delay: 50ms; }

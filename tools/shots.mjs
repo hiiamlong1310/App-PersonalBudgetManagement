@@ -5,11 +5,12 @@ const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
 const TODAY = process.env.TODAY ?? '2026-12-14';
 const sizes = { narrow: { width: 330, height: 700 }, mobile: { width: 375, height: 812 }, desktop: { width: 1440, height: 900 } };
 const which = (process.argv[2] ?? 'mobile,desktop').split(',');
-const pages = (process.argv[3] ?? '/,/nhat-ky/,/bao-cao/,/ngan-sach/,/tong-hop/,/huong-dan/,/cai-dat/').split(',');
+const pages = (process.argv[3] ?? '/,/nhat-ky/,/bao-cao/,/ngan-sach/,/huong-dan/,/cai-dat/').split(',');
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 for (const name of which) {
   const ctx = await browser.newContext({ viewport: sizes[name], deviceScaleFactor: name === 'desktop' ? 1 : 2, reducedMotion: 'reduce' });
+  await ctx.addInitScript(() => { window.__veilMs = 0; });
   const page = await ctx.newPage();
   const errs = [];
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
@@ -30,10 +31,11 @@ for (const name of which) {
     if (p === '/') { /* đang ở trang chủ */ }
     else if (await vis.count()) await vis.click();
     else {
-      await page.locator('nav button:has-text("Thêm")').click();
+      await page.locator('nav a[aria-label="Cài đặt"]:visible').first().click();
       await page.locator(`a[href="/App-PersonalBudgetManagement${p}"]:visible`).first().click();
     }
     await page.waitForTimeout(1600);
+    for (const sel of (process.env.CLICK ?? '').split('||').filter(Boolean)) { await page.locator(sel).first().click(); await page.waitForTimeout(900); }
     const file = `shots/${name}${p === '/' ? '-home' : p.replace(/\//g, '-').replace(/-$/, '')}.png`;
     if (process.env.SCROLLS) {
       // Ảnh đúng khung màn hình (thấy cả thanh cố định) ở vài vị trí cuộn

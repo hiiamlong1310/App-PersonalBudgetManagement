@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { Check, CloudUpload, Database, Download, FileDown, KeyRound, Languages, Lock, LogOut, Palette, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
+import Link from 'next/link';
+import { BookOpen, Check, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Languages, Lock, LogOut, Palette, RefreshCw, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { Btn, Card, KV, PageTitle } from '@/components/ui';
 import { DataTable } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
@@ -43,6 +44,18 @@ export default function SettingsPage() {
   return (
     <>
       <PageTitle title={t('Cài đặt')} />
+
+      <Link
+        href="/huong-dan/" data-guide-link=""
+        className="glass mb-4 flex items-center gap-3 rounded-[22px] p-3.5 transition duration-200 hover:bg-white/80 active:scale-[.99]"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-lime-100 to-green-200 text-green-800 shadow-[0_6px_14px_-8px_rgba(15,23,42,.4)]"><BookOpen size={22} strokeWidth={2.2} aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block font-display text-[15px] font-semibold text-ink">{t('Hướng dẫn')}</span>
+          <span className="block text-[13px] text-muted">{t('Cách dùng ứng dụng, sửa danh mục và quy tắc tính')}</span>
+        </span>
+        <ChevronRight size={20} className="shrink-0 text-faint" aria-hidden="true" />
+      </Link>
 
       <Card title={t('Giao diện & ngôn ngữ')} icon={Palette} className="mb-4" hint={t('Lưu riêng trên thiết bị này. Mở lại app vẫn giữ lựa chọn.')}>
         <div className="grid gap-5 md:grid-cols-2">

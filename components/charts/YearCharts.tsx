@@ -2,7 +2,6 @@
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
 import { COLORS } from '@/lib/domain/categories';
 import type { BudgetColumn } from '@/lib/domain/budget';
-import type { YearCol } from '@/lib/domain/yearSummary';
 import { periodShort } from '@/lib/domain/period';
 import { fmt, fmtK } from '@/lib/format';
 import { A, AXIS, BORDER, ChartBox, DASH, GRID, Legend, TIP } from './common';
@@ -58,50 +57,6 @@ export function PlanCumulative({ cols }: { cols: BudgetColumn[] }) {
         </ComposedChart>
       </ChartBox>
       <Legend items={[{ label: 'Tiết kiệm KH cộng dồn', color: COLORS.saving }, { label: 'Lộ trình mục tiêu', line: 'dashed', color: '#94a3b8' }]} />
-    </div>
-  );
-}
-
-/** Thực tế từng kỳ: cố định + linh động + trả nợ (cột chồng). */
-export function ActualStack({ cols }: { cols: YearCol[] }) {
-  const data = cols.map((c) => ({ p: periodShort(c.period), fixed: c.fixed, flex: c.flex, repay: c.repay }));
-  const S = STACK.slice(0, 3);
-  return (
-    <div className="min-w-0">
-      <ChartBox title={t('Thực tế mỗi kỳ: chi cố định · linh động · trả nợ')} height={260}>
-        <BarChart data={data} maxBarSize={56} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-          <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="p" {...AXIS} />
-          <YAxis {...AXIS} tickFormatter={fmtK} width={44} />
-          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), String(n)]} />
-          {S.map((s, i) => (
-            <Bar key={s.k} dataKey={s.k} name={t(s.name)} stackId="a" fill={s.color} {...BORDER} {...A} radius={i === S.length - 1 ? [6, 6, 0, 0] : 0} />
-          ))}
-        </BarChart>
-      </ChartBox>
-      <Legend items={S.map((s) => ({ label: s.name, color: s.color }))} />
-    </div>
-  );
-}
-
-/** Thực tế (tô màu) so với kế hoạch (nét đứt) về chi & trả nợ. */
-export function ActualVsPlan({ cols }: { cols: YearCol[] }) {
-  const data = cols.map((c) => ({ p: periodShort(c.period), actual: c.started ? c.outTotal : 0, plan: c.planOut }));
-  return (
-    <div className="min-w-0">
-      <ChartBox title={t('Chi & trả nợ: thực tế (tô màu) so với kế hoạch (nét đứt)')} height={260}>
-        <BarChart data={data} barGap={-16} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-          <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="p" {...AXIS} />
-          <YAxis {...AXIS} tickFormatter={fmtK} width={44} />
-          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'plan' ? t('Kế hoạch') : t('Thực tế')]} />
-          <Bar dataKey="plan" name="plan" barSize={16} radius={[5, 5, 1, 1]} {...DASH} {...A} />
-          <Bar dataKey="actual" name="actual" barSize={16} radius={[5, 5, 1, 1]} fill={COLORS.balance} {...A} animationBegin={150}>
-            {data.map((d) => <Cell key={d.p} fill={d.actual > d.plan ? COLORS.red : '#475569'} />)}
-          </Bar>
-        </BarChart>
-      </ChartBox>
-      <Legend items={[{ label: 'Kế hoạch', box: 'dashed' }, { label: 'Thực tế', color: '#475569' }, { label: 'Vượt kế hoạch', color: COLORS.red }]} />
     </div>
   );
 }

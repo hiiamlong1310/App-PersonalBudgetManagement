@@ -3,7 +3,6 @@ import { Model } from '@/lib/domain/model';
 import { buildReport, rankStatus } from '@/lib/domain/report';
 import { buildToday, statusOf } from '@/lib/domain/today';
 import { buildBudget } from '@/lib/domain/budget';
-import { buildYearSummary } from '@/lib/domain/yearSummary';
 import { reconcileCash } from '@/lib/domain/cash';
 import { parseDataset } from '@/lib/storage/schema';
 import { demoFiles } from '@/lib/storage/demoData';
@@ -112,12 +111,7 @@ describe('ngân sách & số dư chuyển sang', () => {
   });
 });
 
-describe('tổng hợp năm & tiền đang có', () => {
-  it('kỳ chưa bắt đầu để trống', () => {
-    const y = buildYearSummary(model('2026-12-10'));
-    expect(y.columns[0].started).toBe(true);
-    expect(y.columns[2].started).toBe(false);
-  });
+describe('tiền đang có', () => {
   it('đối soát tiền', () => {
     const c = reconcileCash(model('2026-12-10'), '2026-12-10');
     expect(c.actualTotal).toBe(2400000);
