@@ -177,8 +177,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <div key={path} className="page">{children}</div>
           </main>
 
-          {/* ── Thanh dưới nổi (điện thoại) + nút nhập nhanh tách riêng bên phải ── */}
-          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 flex items-center gap-2 desk:hidden">
+          {/* ── Thanh dưới nổi (điện thoại) + nút nhập nhanh tách riêng bên phải, nhô cao hơn thanh ── */}
+          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-2.5 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 flex items-end gap-2 desk:hidden">
             <div ref={dockRef} className="glass-strong relative flex h-[66px] min-w-0 flex-1 items-stretch rounded-[26px] px-1">
               {dockInd && (
                 <span
@@ -196,7 +196,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
             <button
               onClick={() => open()} aria-label={t('Nhập giao dịch')} data-quick-fab=""
-              className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 via-brand-300 to-brand2-300 text-brand-900 shadow-[0_14px_28px_-8px_var(--glow),0_4px_10px_-4px_rgba(15,23,42,.25),inset_0_1px_0_rgba(255,255,255,.6)] ring-4 ring-white/85 transition duration-200 active:scale-90"
+              className="mb-7 flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-200 via-brand-300 to-brand2-300 text-brand-900 shadow-[0_14px_28px_-8px_var(--glow),0_4px_10px_-4px_rgba(15,23,42,.25),inset_0_1px_0_rgba(255,255,255,.6)] ring-4 ring-white/85 transition duration-200 active:scale-90"
             >
               <Plus size={28} strokeWidth={2.6} />
             </button>

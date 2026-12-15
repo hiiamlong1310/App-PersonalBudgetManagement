@@ -83,7 +83,7 @@ export default function ReportPage() {
 
       <Swap k={period}>
         <div className="mb-3">
-          <InOutCard income={r.actual.income} spend={r.actual.fixed + r.actual.flex} repay={r.actual.repay} />
+          <InOutCard income={r.actual.income} spend={r.actual.fixed + r.actual.flex} repay={r.actual.repay} saving={r.netSaving} />
         </div>
         <div className="mb-3 grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
           <Card><ParetoDaily days={r.daily} model={model} range={range} onRange={setRange} kind={kind} onKind={setKind} /></Card>

@@ -315,6 +315,7 @@ const barBox = await dockNav.locator(':scope > div').first().boundingBox();
 const fabBox = await dockNav.locator('button[aria-label="Nhập giao dịch"]').boundingBox();
 ok(barBox && fabBox && fabBox.x >= barBox.x + barBox.width + 4 && fabBox.width >= 56 && fabBox.x + fabBox.width <= 390,
   `Nút ＋ tách hẳn ra bên phải thanh dưới, vẫn to (thanh tới ${barBox && Math.round(barBox.x + barBox.width)}px, nút ${fabBox && Math.round(fabBox.x)}–${fabBox && Math.round(fabBox.x + fabBox.width)}px)`);
+ok(barBox && fabBox && barBox.y - fabBox.y >= 16, `Nút ＋ nhô cao hơn thanh dưới (đỉnh nút cao hơn đỉnh thanh ${barBox && fabBox && Math.round(barBox.y - fabBox.y)}px)`);
 const labelGap = await dockNav.evaluate((nav) => {
   const rs = [...nav.querySelectorAll(':scope > div > a, :scope > div > button')].map((el) => {
     const txt = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
