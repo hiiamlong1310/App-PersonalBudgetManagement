@@ -658,7 +658,6 @@ export const KO: Record<string, string> = {
   'Nhận từ người chia sẻ app cho bạn': '앱을 공유해 준 사람에게서 받으세요',
   'Riêng tư: người khác không xem được số liệu của bạn, nhưng người quản trị hệ thống về kỹ thuật có thể xem. Tên và số tiền không được mã hoá đầu-cuối.': '개인정보: 다른 사용자는 내 데이터를 볼 수 없지만 시스템 관리자는 기술적으로 볼 수 있습니다. 데이터는 종단간 암호화되지 않습니다.',
   'Đang tạo…': '만드는 중…',
-  'Kết nối bằng GitHub (nâng cao)': 'GitHub로 연결(고급)',
   'Bắt đầu sổ mới': '새 장부 시작',
   'Đã đăng nhập: {x}': '로그인됨: {x}',
   'Số dư hiện có (không bắt buộc)': '현재 잔액(선택)',

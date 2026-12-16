@@ -707,7 +707,6 @@ export const EN: Record<string, string> = {
   'Nhận từ người chia sẻ app cho bạn': 'Get it from the person who shared the app with you',
   'Riêng tư: người khác không xem được số liệu của bạn, nhưng người quản trị hệ thống về kỹ thuật có thể xem. Tên và số tiền không được mã hoá đầu-cuối.': 'Privacy: other users cannot see your figures, but the system administrator technically can. Data is not end-to-end encrypted.',
   'Đang tạo…': 'Creating…',
-  'Kết nối bằng GitHub (nâng cao)': 'Connect with GitHub (advanced)',
   'Bắt đầu sổ mới': 'Start a new book',
   'Đã đăng nhập: {x}': 'Signed in: {x}',
   'Số dư hiện có (không bắt buộc)': 'Current balance (optional)',

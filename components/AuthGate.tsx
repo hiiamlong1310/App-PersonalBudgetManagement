@@ -192,7 +192,7 @@ type Step = { s: 'main' } | { s: 'code'; kind: 'signup' | 'recovery'; email: str
 
 /** Đăng nhập / tạo tài khoản / nhập mã / quên mật khẩu / đặt PIN. Mã 6 số do Supabase gửi qua email. */
 function AccountFlow() {
-  const { startDemo, cloudSignUp, cloudSignIn, cloudVerify, cloudResend, cloudSendReset, cloudSetPassword, cloudSetPin } = useApp();
+  const { cloudSignUp, cloudSignIn, cloudVerify, cloudResend, cloudSendReset, cloudSetPassword, cloudSetPin } = useApp();
   const [step, setStep] = useState<Step>({ s: 'main' });
   const [tab, setTab] = useState<'in' | 'up'>('in');
   const [f, setF] = useState({ email: '', pw: '', pw2: '', invite: '', code: '', pin: '', pin2: '' });
@@ -200,7 +200,6 @@ function AccountFlow() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [cool, setCool] = useState(0);
-  const [gh, setGh] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
   useEffect(() => {
@@ -350,15 +349,6 @@ function AccountFlow() {
   return (
     <>
       {body}
-      {step.s === 'main' && (
-        <>
-          <Btn className="mt-3 !h-auto min-h-11 w-full !whitespace-normal py-2.5 text-center" onClick={startDemo}><FlaskConical size={16} />{t('Dùng thử với dữ liệu giả (không lưu GitHub)')}</Btn>
-          <button type="button" className="mt-3 inline-flex w-full items-center justify-center gap-1 text-[13px] font-semibold text-faint transition hover:text-ink" onClick={() => setGh(!gh)} aria-expanded={gh}>
-            {t('Kết nối bằng GitHub (nâng cao)')}<ChevronDown size={15} className={`transition-transform duration-300 ${gh ? 'rotate-180' : ''}`} />
-          </button>
-          {gh && <div className="fade-in mt-3"><Setup /></div>}
-        </>
-      )}
     </>
   );
 }

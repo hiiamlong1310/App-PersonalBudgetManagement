@@ -658,7 +658,6 @@ export const ZH: Record<string, string> = {
   'Nhận từ người chia sẻ app cho bạn': '向分享应用给你的人索取',
   'Riêng tư: người khác không xem được số liệu của bạn, nhưng người quản trị hệ thống về kỹ thuật có thể xem. Tên và số tiền không được mã hoá đầu-cuối.': '隐私：其他用户看不到你的数据，但系统管理员在技术上可以查看。数据未做端到端加密。',
   'Đang tạo…': '创建中…',
-  'Kết nối bằng GitHub (nâng cao)': '使用 GitHub 连接（高级）',
   'Bắt đầu sổ mới': '开始新账本',
   'Đã đăng nhập: {x}': '已登录：{x}',
   'Số dư hiện có (không bắt buộc)': '当前余额（可选）',
