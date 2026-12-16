@@ -534,6 +534,34 @@ if (await page.evaluate(() => window.innerWidth < 768)) {
   const gTl = await edge('[data-tl-today]'), gSeg = await edge('[role=radiogroup][aria-label="Nhóm danh mục"]'), gCat = await edge('[role=radiogroup][aria-label="Hạng mục hiển thị"]');
   ok(gTl <= 24 && gSeg <= 24 && gCat <= 24, `Điện thoại: nút Về hôm nay / bộ lọc nằm sát lề phải (${gTl}, ${gSeg}, ${gCat}px)`);
   ok(!(await page.locator('main').innerText()).includes('Số dưới tên'), 'Điện thoại: đã bỏ chú thích “Số dưới tên…” ở Theo danh mục');
+  // Đổi nhóm ở "Chi tiết từng danh mục" khi đang ở ĐÁY trang (số dòng đổi 8 → 11 → 3 → 2…): nút lọc đứng yên dưới ngón tay, cột không xê dịch, đệm tự bỏ khi cuộn lên
+  {
+    const GRP = '[role=radiogroup][aria-label="Nhóm danh mục"]';
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    const sample = () => page.evaluate((g) => { const s = document.querySelector(g); const tb = s.closest('section').querySelector('table'); return { top: s.getBoundingClientRect().top, docH: document.documentElement.scrollHeight, rows: tb.querySelectorAll('tbody tr').length, ths: [...tb.querySelectorAll('thead th')].map((x) => Math.round(x.getBoundingClientRect().width)) }; }, GRP);
+    const base = await sample();
+    const bad = [], rowsSeen = new Set([base.rows]);
+    for (const name of ['Tất cả', 'Cố định', 'Trả nợ', 'Linh động', 'Cố định', 'Tất cả']) {
+      await page.locator(`${GRP} [role=radio]`, { hasText: name }).click();
+      await page.waitForTimeout(70); // đang trong hiệu ứng
+      const mid = await sample();
+      await page.waitForTimeout(500);
+      const end = await sample();
+      rowsSeen.add(end.rows);
+      for (const [when, s] of [['giữa', mid], ['sau', end]]) {
+        if (Math.abs(s.top - base.top) > 1) bad.push(`${name}/${when}: nút lọc lệch ${Math.round(s.top - base.top)}px`);
+        if (s.docH < base.docH - 1) bad.push(`${name}/${when}: trang ngắn đi ${base.docH - s.docH}px`);
+        if (s.ths.some((w, i) => Math.abs(w - base.ths[i]) > 1)) bad.push(`${name}/${when}: cột ${s.ths} ≠ ${base.ths}`);
+      }
+    }
+    ok(rowsSeen.size >= 3, `Điện thoại: các nhóm có số dòng khác nhau (${[...rowsSeen].join(', ')}) — bài thử có ý nghĩa`);
+    ok(bad.length === 0, `Điện thoại: đổi nhóm ở đáy trang → nút lọc đứng yên, trang không ngắn lại, cột không xê dịch (${bad.slice(0, 3).join(' | ') || 'ok'})`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    const padH = await page.locator('[data-hold-pad]').evaluate((e) => e.offsetHeight);
+    ok(padH === 0, `Điện thoại: cuộn lên khỏi vùng cần đệm → đệm tự bỏ (${padH}px)`);
+  }
 }
 const strip = page.locator('[data-tl-scroll]');
 const inView = () => strip.evaluate((el) => {

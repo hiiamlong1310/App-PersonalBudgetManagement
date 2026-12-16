@@ -7,6 +7,7 @@ import { UsageBar } from '@/components/charts/UsageBar';
 import { Timeline } from '@/components/Timeline';
 import { Card, Money, PageTitle, Seg } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
+import { useHoldHeight } from '@/components/useHoldHeight';
 import { usePhone } from '@/lib/useMedia';
 import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
@@ -54,6 +55,10 @@ export default function TodayPage() {
 
   // Bảng máy tính gọn: chỉ danh mục, ngân sách kỳ và thanh đã dùng; xếp theo ngân sách kỳ từ lớn đến nhỏ
   const [grp, setGrp] = useState<'all' | DetailGroup>('flex');
+  // Thẻ này nằm cuối trang: đổi nhóm làm số dòng đổi → giữ độ cao trang để các nút lọc không nhảy dưới ngón tay
+  const [swapped, setSwapped] = useState(false);
+  const hold = useHoldHeight<HTMLDivElement>(grp);
+  const pickGrp = (v: 'all' | DetailGroup) => { if (v === grp) return; hold.hold(); setSwapped(true); setGrp(v); };
   const detail = useMemo(() => todayDetail(model, d), [model, d]);
   const byBudget = useMemo(() => detail.filter((r) => grp === 'all' || r.group === grp).sort((a, b) => b.C - a.C), [detail, grp]);
   const sumC = byBudget.reduce((x, r) => x + r.C, 0);
@@ -69,8 +74,8 @@ export default function TodayPage() {
       ),
       style: (r) => ({ background: mixWhite(r.color, 0.86) }),
     },
-    { key: 'C', header: <span className="whitespace-normal md:whitespace-nowrap">{t('Ngân sách kỳ')}</span>, num: true, width: '1%', className: () => 'whitespace-nowrap!', render: (r) => fmt(r.C) },
-    { key: 'bar', header: t('Đã chi trước hôm nay'), render: (r) => <UsedCell spent={r.Dt} budget={r.C} color={r.color} /> },
+    { key: 'C', header: <span className="whitespace-normal md:whitespace-nowrap">{t('Ngân sách kỳ')}</span>, num: true, width: phone ? '26%' : '1%', className: () => 'whitespace-nowrap!', render: (r) => fmt(r.C) },
+    { key: 'bar', header: t('Đã chi trước hôm nay'), width: phone ? '39%' : undefined, render: (r) => <UsedCell spent={r.Dt} budget={r.C} color={r.color} /> },
   ];
 
   const over = d.left < 0;
@@ -145,12 +150,13 @@ export default function TodayPage() {
 
       <Timeline d={dNow} today={today} />
 
+      <div ref={hold.card} className={swapped ? 'no-grow' : undefined}>
       <Card
           className="mb-3" flush={phone} title={t('Chi tiết từng danh mục')} icon={Target}
-          right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={setGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
+          right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={pickGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
           hint={t('Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
         >
-            <DataTable compact flat={phone} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
+            <DataTable compact flat={phone} fixed={phone} swapKey={swapped ? grp : undefined} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">
                 <td className="sticky-col">{t('Tổng')}</td>
                 <td className="num">{fmt(sumC)}</td>
@@ -158,6 +164,8 @@ export default function TodayPage() {
               </tr>
             } />
       </Card>
+      </div>
+      <div ref={hold.pad} data-hold-pad="" aria-hidden="true" />
     </>
   );
 }
