@@ -96,6 +96,29 @@ export default function ReportPage() {
     <IconAction label={label} kind="tint" onClick={onClick} {...{ [attr]: '' }}><Table2 size={19} aria-hidden="true" /></IconAction>
   );
 
+  // Phần thân (biểu đồ) chỉ dựng lại khi dữ liệu/lựa chọn đổi: mở/đóng cửa sổ nổi không được kéo theo dựng lại cả biểu đồ (máy yếu đơ cả giây, cửa sổ kẹt giữa chừng)
+  const bodyView = useMemo(() => (
+  <Swap k={period}>
+    {/* 1. Dòng tiền: thực tế và kế hoạch (bảng nằm trong nút) */}
+    <Card
+      className="mb-3" icon={ArrowRightLeft} title={t('Dòng tiền: thực tế và kế hoạch')}
+      right={tableBtn(t('Thực tế vs. kế hoạch'), () => setFlowOpen(true), 'data-flow-table-btn')}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
+        <span className="min-w-0 text-[13px] font-medium leading-tight text-muted">{t('Kết quả kỳ')} <span className="block whitespace-nowrap text-[11.5px] font-normal text-faint sm:inline sm:text-[13px] sm:font-medium sm:text-muted">({t('thu − chi − trả nợ')})</span></span>
+        <span className="font-display text-[16px] font-bold" data-k="result"><Money v={r.actual.result} tone="signed" zero="0" /></span>
+      </div>
+      <Waterfall steps={r.waterfall} onPick={setHist} />
+    </Card>
+
+    {/* 2. Chi theo ngày: chọn danh mục; bảng số liệu nằm trong nút */}
+    <Card className="mb-3">
+      <ParetoDaily days={r.daily} model={model} period={period} range={range} onRange={setRange} sel={sel} onSel={setSel} onTable={() => setDayOpen(true)} />
+    </Card>
+  </Swap>
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [r, model, period, range, sel, phone]);
+
   return (
     <>
       <PageTitle
@@ -103,24 +126,7 @@ export default function ReportPage() {
         right={<PeriodNav label={t(periodLabel(period))} sub={navSub} onPrev={() => setPeriod(addPeriods(period, -1))} onNext={() => setPeriod(addPeriods(period, 1))} onToday={() => setPeriod(periodOf(today))} />}
       />
 
-      <Swap k={period}>
-        {/* 1. Dòng tiền: thực tế và kế hoạch (bảng nằm trong nút) */}
-        <Card
-          className="mb-3" icon={ArrowRightLeft} title={t('Dòng tiền: thực tế và kế hoạch')}
-          right={tableBtn(t('Thực tế vs. kế hoạch'), () => setFlowOpen(true), 'data-flow-table-btn')}
-        >
-          <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl bg-white/60 px-3 py-2 ring-1 ring-slate-900/[.05]">
-            <span className="min-w-0 text-[13px] font-medium leading-tight text-muted">{t('Kết quả kỳ')} <span className="block whitespace-nowrap text-[11.5px] font-normal text-faint sm:inline sm:text-[13px] sm:font-medium sm:text-muted">({t('thu − chi − trả nợ')})</span></span>
-            <span className="font-display text-[16px] font-bold" data-k="result"><Money v={r.actual.result} tone="signed" zero="0" /></span>
-          </div>
-          <Waterfall steps={r.waterfall} onPick={setHist} />
-        </Card>
-
-        {/* 2. Chi theo ngày: chọn danh mục; bảng số liệu nằm trong nút */}
-        <Card className="mb-3">
-          <ParetoDaily days={r.daily} model={model} period={period} range={range} onRange={setRange} sel={sel} onSel={setSel} onTable={() => setDayOpen(true)} />
-        </Card>
-      </Swap>
+      {bodyView}
 
       {/* Cửa sổ nổi nằm ngoài khối Swap (transform sẽ nhốt phần tử fixed) */}
       <Modal open={flowOpen} onClose={() => setFlowOpen(false)} wide title={t('Dòng tiền: thực tế và kế hoạch')}>
