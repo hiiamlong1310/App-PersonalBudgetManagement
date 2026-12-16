@@ -13,7 +13,7 @@ import { fmtDM, WEEKDAY_LABEL } from '@/lib/domain/dates';
 import { addPeriods, periodLabel, periodOf } from '@/lib/domain/period';
 import { buildReport, type DayRow } from '@/lib/domain/report';
 import type { Tone } from '@/lib/domain/tone';
-import { fmt } from '@/lib/format';
+import { fmt, fmtK } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
 import { cn, t } from '@/lib/i18n';
@@ -130,14 +130,15 @@ export default function ReportPage() {
         </div>
       </Modal>
 
-      <Modal open={dayOpen} onClose={() => setDayOpen(false)} wide="xl" fixedHeight title={`${t('Số liệu theo ngày')} · ${t(periodLabel(period))}`}>
+      <Modal open={dayOpen} onClose={() => setDayOpen(false)} wide="xl" fixedHeight title={phone ? t('Số liệu theo ngày') : `${t('Số liệu theo ngày')} · ${t(periodLabel(period))}`}>
         <div data-day-table="">
           {phone ? (
             <RowList
               flat rows={r.daily} rowKey={(d) => d.date}
               rowClass={(d) => (d.isToday ? 'bg-[var(--row-today)]' : undefined)}
               title={(d) => `${t(WEEKDAY_LABEL[d.weekday])}, ${fmtDM(d.date)}`}
-              value={(d) => <Money v={d.flexTotal + d.fixedTotal} tone="out" />} valueSub={() => t('Tổng')}
+              value={(d) => <Money v={d.flexTotal + d.fixedTotal} tone="out" />}
+              sub={(d) => { const all = SPEND_ORDERS.map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]); if (!all.length) return null; const s = all.slice(0, 2).map(([o, v]) => `${model.label(o)} ${fmtK(v)}`).join(' · ') + (all.length > 2 ? ` +${all.length - 2}` : ''); return <span className="block truncate">{s}</span>; }}
               details={(d) => SPEND_ORDERS
                 .map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const)
                 .filter(([, v]) => v > 0)
