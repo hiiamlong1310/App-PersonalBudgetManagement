@@ -21,7 +21,7 @@ export interface Session { access_token: string; refresh_token: string; /** giâ
 
 /** Lỗi có mã máy đọc được (để giao diện chuyển bước), `message` là câu tiếng Việt hiện cho người dùng. */
 export class CloudError extends Error {
-  constructor(message: string, public code: string) { super(message); this.name = 'CloudError'; }
+  constructor(message: string, public code: string, public status = 0) { super(message); this.name = 'CloudError'; }
 }
 
 const MSG: Record<string, string> = {
@@ -39,7 +39,7 @@ const MSG: Record<string, string> = {
   network: 'Không kết nối được. Kiểm tra mạng rồi thử lại.',
   generic: 'Có lỗi xảy ra. Thử lại sau.',
 };
-const fail = (code: string) => new CloudError(MSG[code] ?? MSG.generic, code);
+const fail = (code: string, status = 0) => new CloudError(MSG[code] ?? MSG.generic, code, status);
 
 interface AuthBody { error_code?: string; code?: string | number; msg?: string; message?: string; error_description?: string }
 
@@ -79,7 +79,7 @@ export class CloudAuth {
     const text = await res.text();
     let json: unknown = {};
     try { json = text ? JSON.parse(text) : {}; } catch { /* không phải JSON */ }
-    if (!res.ok) throw fail(codeOf(res.status, json as AuthBody));
+    if (!res.ok) throw fail(codeOf(res.status, json as AuthBody), res.status);
     return json as T;
   }
 
@@ -93,7 +93,12 @@ export class CloudAuth {
 
   /** Tạo tài khoản; Supabase gửi mã 6 số tới email. `invite` đi vào user_metadata và được trigger trong CSDL kiểm tra. */
   async signUp(email: string, password: string, invite: string): Promise<void> {
-    await this.call('/auth/v1/signup', { body: { email, password, data: { invite } } });
+    try { await this.call('/auth/v1/signup', { body: { email, password, data: { invite } } }); }
+    catch (e) {
+      // trigger mã mời từ chối → GoTrue trả HTTP 500 (nội dung lỗi thay đổi theo phiên bản) nên mọi lỗi 500 khi đăng ký coi là mã mời sai
+      if (e instanceof CloudError && e.status === 500) throw fail('invite', 500);
+      throw e;
+    }
   }
   async resendSignup(email: string): Promise<void> { await this.call('/auth/v1/resend', { body: { type: 'signup', email } }); }
   async verify(type: OtpType, email: string, token: string): Promise<Session> {
