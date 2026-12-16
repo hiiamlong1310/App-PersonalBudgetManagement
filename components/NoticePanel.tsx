@@ -12,6 +12,7 @@ import { adviceReadKey, noticeKeys } from '@/lib/domain/notice';
 import { buildToday, type TodayReport } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
 import { useRead } from '@/lib/prefs';
+import { isCloud } from '@/lib/storage/persist';
 import { useApp } from '@/lib/storage/store';
 
 const Count = ({ n }: { n: number }) => (
@@ -30,7 +31,7 @@ export function useUnread(d: TodayReport): { keys: string[]; unread: number } {
  * Chạm vào cảnh báo để xem chi tiết = đã đọc (dòng mờ đi hẳn so với cảnh báo chưa đọc). Sự kiện và lịch chi sắp tới không có đánh dấu đọc.
  */
 export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => void; onOpenWhy: (a: Advice) => void; escape: boolean }) {
-  const { model, today } = useApp();
+  const { model, today, config } = useApp();
   const d = useMemo(() => buildToday(model, today), [model, today]);
   const advice = useMemo(() => buildAdvice(d), [d]);
   const read = useRead();
@@ -64,7 +65,8 @@ export function NoticePanel({ onClose, onOpenWhy, escape }: { onClose: () => voi
           </Card>
           <UpcomingPlan d={d} today={today} />
           <UpcomingEvents today={today} />
-          <PushSettings />
+          {/* Thông báo đẩy 7 giờ sáng chạy bằng GitHub Actions của repo dữ liệu → chưa có cho tài khoản email */}
+          {!isCloud(config) && <PushSettings />}
         </div>
     </PopPanel>
   );

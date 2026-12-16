@@ -5,10 +5,12 @@ import { todayISO, type ISODate } from '@/lib/domain/dates';
 import type { CalendarDay, Category, Dataset, Settings, Tx } from '@/lib/domain/types';
 import { newId } from '@/lib/format';
 import { setCategoryIndex } from '@/lib/i18n';
-import { AuthError, MemoryBackend, NetworkError, type Backend } from './backend';
+import { AuthError, isDataPath, MemoryBackend, NetworkError, type Backend } from './backend';
+import { CloudAuth, CloudBackend, cloudCfg, type OtpType, type Session } from './cloud';
 import { decryptText, deriveKey, encryptText, newSalt } from './crypto';
 import { GitHubBackend } from './github';
-import { clearAll, clearSession, idbPersist, loadConfig, loadSession, MemoryPersist, saveConfig, saveSession, touchSession, type StoredConfig } from './persist';
+import { clearAll, clearSession, idbPersist, isCloud, loadConfig, loadSession, MemoryPersist, saveConfig, saveSession, touchSession, type CloudConfig, type StoredConfig } from './persist';
+import { starterFiles } from './starter';
 import { ops, parseDataset, renameCategoryInFiles } from './schema';
 import { SyncEngine, type SyncState } from './sync';
 import { demoFiles } from './demoData';
@@ -27,6 +29,22 @@ interface AppCtx {
   model: Model;
   today: ISODate;
   setup(f: SetupForm): Promise<void>;
+  /** Có cấu hình Supabase (bản build có biến môi trường) → màn đăng nhập hiện form tài khoản. */
+  cloudAvailable: boolean;
+  /** Tài khoản mới, chưa có dữ liệu → hiện bước “Bắt đầu”. */
+  needsOnboard: boolean;
+  cloudSignUp(email: string, password: string, invite: string): Promise<void>;
+  cloudResend(email: string): Promise<void>;
+  cloudVerify(type: OtpType, email: string, code: string): Promise<void>;
+  cloudSignIn(email: string, password: string): Promise<void>;
+  cloudSendReset(email: string): Promise<void>;
+  /** Đặt mật khẩu mới cho phiên hiện tại (sau khi nhập mã quên mật khẩu, hoặc đổi trong Cài đặt). */
+  cloudSetPassword(password: string): Promise<void>;
+  /** Đặt PIN cho thiết bị sau khi đăng nhập, rồi vào app. */
+  cloudSetPin(pin: string): Promise<void>;
+  startFresh(openingBalance: number): Promise<void>;
+  /** Thay toàn bộ dữ liệu bằng các file đọc từ bản sao lưu. */
+  importFiles(files: Record<string, string>): Promise<void>;
   unlock(pin: string): Promise<void>;
   startDemo(): void;
   logout(): Promise<void>;
@@ -87,7 +105,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [engine, setEngine] = useState<SyncEngine | null>(null);
   const [demo, setDemo] = useState(false);
   const [today, setToday] = useState<ISODate>('2000-01-01');
+  const [cloudAvailable, setCloudAvailable] = useState(false);
   const keyRef = useRef<CryptoKey | null>(null);
+  const cfgRef = useRef<StoredConfig | null>(null);
+  const authRef = useRef<CloudAuth | null>(null);
   const sync = useEngineState(engine);
 
   useEffect(() => {
@@ -105,6 +126,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void e.init();
   }, []);
 
+  /** Lưu lại phiên đăng nhập (mã hoá bằng PIN) mỗi khi token được làm mới. */
+  const persistSession = useCallback((s: Session | null) => {
+    const k = keyRef.current, c = cfgRef.current;
+    if (!s || !k || !isCloud(c)) return;
+    void encryptText(k, JSON.stringify(s)).then((authEnc) => { const next: CloudConfig = { ...c, authEnc }; cfgRef.current = next; return saveConfig(next); }).catch(() => {});
+  }, []);
+  const getAuth = useCallback((): CloudAuth => {
+    if (!authRef.current) {
+      const cc = cloudCfg();
+      if (!cc) throw new Error('Chưa cấu hình');
+      authRef.current = new CloudAuth(cc, null, persistSession);
+    }
+    return authRef.current;
+  }, [persistSession]);
+  const bootCloud = useCallback((c: CloudConfig, session: Session, key: CryptoKey) => {
+    const cc = cloudCfg();
+    if (!cc) throw new Error('Chưa cấu hình');
+    cfgRef.current = c;
+    const auth = new CloudAuth(cc, session, persistSession);
+    authRef.current = auth;
+    boot(new CloudBackend(cc, auth), idbPersist(key));
+  }, [boot, persistSession]);
+
   // Mở app: chưa cấu hình → màn hình kết nối; dùng gần nhất ≤ 10 phút → vào thẳng; còn lại → hỏi PIN
   useEffect(() => {
     let alive = true;
@@ -112,10 +156,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const c = await loadConfig().catch(() => undefined);
       if (!alive) return;
       setConfig(c ?? null);
+      cfgRef.current = c ?? null;
+      setCloudAvailable(cloudCfg() !== null);
       if (!c) { setPhase('setup'); return; }
       const key = await loadSession(c.salt);
       if (key) {
         try {
+          if (isCloud(c)) {
+            const s = JSON.parse(await decryptText(key, c.authEnc)) as Session;
+            if (!alive) return;
+            keyRef.current = key;
+            void touchSession();
+            bootCloud(c, s, key);
+            return;
+          }
           const token = await decryptText(key, c.tokenEnc);
           if (!alive) return;
           keyRef.current = key;
@@ -127,7 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (alive) setPhase('locked');
     })();
     return () => { alive = false; };
-  }, [boot]);
+  }, [boot, bootCloud]);
 
   // Đang dùng app: ghi nhận thời điểm dùng gần nhất (mỗi 30 giây khi đang mở, và lúc rời/quay lại app)
   useEffect(() => {
@@ -143,12 +197,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const c = config ?? (await loadConfig());
     if (!c) throw new Error('Chưa cấu hình');
     const key = await deriveKey(pin, c.salt);
+    if (isCloud(c)) {
+      let s: Session;
+      try { s = JSON.parse(await decryptText(key, c.authEnc)) as Session; } catch { throw new Error('Sai PIN'); }
+      keyRef.current = key;
+      await saveSession(key, c.salt);
+      bootCloud(c, s, key);
+      return;
+    }
     let token: string;
     try { token = await decryptText(key, c.tokenEnc); } catch { throw new Error('Sai PIN'); }
     keyRef.current = key;
     await saveSession(key, c.salt);
     boot(new GitHubBackend({ owner: c.owner, repo: c.repo, branch: c.branch, token, apiBase: c.apiBase }), idbPersist(key));
-  }, [config, boot]);
+  }, [config, boot, bootCloud]);
 
   const setup = useCallback(async (f: SetupForm) => {
     if (f.pin.length < 4) throw new Error('PIN tối thiểu 4 ký tự');
@@ -163,14 +225,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const salt = newSalt();
     const key = await deriveKey(f.pin, salt);
     const c: StoredConfig = {
-      owner: f.owner.trim(), repo: f.repo.trim(), branch: f.branch.trim() || 'main', apiBase: f.apiBase?.trim() || undefined,
+      kind: 'github', owner: f.owner.trim(), repo: f.repo.trim(), branch: f.branch.trim() || 'main', apiBase: f.apiBase?.trim() || undefined,
       salt, tokenEnc: await encryptText(key, f.token.trim()),
     };
     await saveConfig(c);
     setConfig(c);
     keyRef.current = key;
     await saveSession(key, salt);
+    cfgRef.current = c;
     boot(backend, idbPersist(key));
+  }, [boot]);
+
+  const cloudSetPin = useCallback(async (pin: string) => {
+    if (pin.length < 4) throw new Error('PIN tối thiểu 4 ký tự');
+    const auth = authRef.current, s = auth?.session, cc = cloudCfg();
+    if (!auth || !s || !cc) throw new Error('Phiên đăng nhập đã mất. Hãy đăng nhập lại.');
+    const salt = newSalt();
+    const key = await deriveKey(pin, salt);
+    const c: CloudConfig = { kind: 'cloud', email: s.email, salt, authEnc: await encryptText(key, JSON.stringify(s)) };
+    await saveConfig(c);
+    cfgRef.current = c;
+    setConfig(c);
+    keyRef.current = key;
+    await saveSession(key, salt);
+    boot(new CloudBackend(cc, auth), idbPersist(key));
   }, [boot]);
 
   const startDemo = useCallback(() => {
@@ -183,17 +261,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     engine?.stop();
     await clearSession();
     keyRef.current = null;
+    authRef.current = null;
     setEngine(null);
     setPhase('locked');
   }, [engine]);
 
   const logout = useCallback(async () => {
     engine?.stop();
+    try { await authRef.current?.signOut(); } catch { /* đã xoá phiên cục bộ */ }
+    authRef.current = null; cfgRef.current = null;
     await clearAll();
     keyRef.current = null;
     setEngine(null); setConfig(null); setDemo(false);
     setPhase('setup');
   }, [engine]);
+
+  // Tài khoản mới: đã nối được máy chủ mà chưa có file nào → mời tạo sổ hoặc khôi phục
+  const needsOnboard = isCloud(config) && !demo && !!engine && !!sync.lastSync && Object.keys(sync.files).length === 0;
 
   const data = useMemo(() => parseDataset(sync.files), [sync.files]);
   useMemo(() => setCategoryIndex(data.categories), [data.categories]); // tên hiển thị tuỳ chỉnh tìm theo mã danh mục
@@ -228,6 +312,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const ctx: AppCtx = useMemo(() => ({
     phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock,
+    cloudAvailable, needsOnboard, cloudSetPin,
+    cloudSignUp: (email, password, invite) => getAuth().signUp(email, password, invite),
+    cloudResend: (email) => getAuth().resendSignup(email),
+    cloudVerify: async (type, email, code) => { await getAuth().verify(type, email, code); },
+    cloudSignIn: async (email, password) => { await getAuth().signIn(email, password); },
+    cloudSendReset: (email) => getAuth().sendReset(email),
+    cloudSetPassword: (password) => getAuth().updatePassword(password),
+    startFresh: async (opening) => { if (engine) await engine.commitMany((files) => (Object.keys(files).length ? {} : starterFiles(today, opening)), 'Tạo sổ mới'); },
+    importFiles: async (files) => {
+      if (!engine) return;
+      await engine.commitMany((cur) => {
+        const out: Record<string, string | null> = { ...files };
+        for (const p of Object.keys(cur)) if (isDataPath(p) && !(p in files)) out[p] = null;
+        return out;
+      }, 'Khôi phục từ bản sao lưu');
+    },
     refresh: engine ? act.refresh : async () => {},
     flushNow: engine ? act.flushNow : async () => {},
     addTx: act.addTx, updateTx: act.updateTx, deleteTx: act.deleteTx,
@@ -256,7 +356,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!engine) throw new Error('Chưa kết nối');
       await engine.putRaw(path, text, sha, message);
     },
-  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, act]);
+  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, act, cloudAvailable, needsOnboard, cloudSetPin, getAuth]);
 
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>;
 }

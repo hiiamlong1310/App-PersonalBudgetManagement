@@ -38,10 +38,16 @@ export function idbPersist(key: CryptoKey): Persist {
   };
 }
 
-export interface StoredConfig {
+/** Kết nối repo GitHub bằng token (bản cũ không có `kind`). */
+export interface GithubConfig {
+  kind?: 'github';
   owner: string; repo: string; branch: string; apiBase?: string;
   salt: string; tokenEnc: string;
 }
+/** Tài khoản email + mật khẩu; `authEnc` = phiên đăng nhập (JSON) mã hoá bằng PIN. */
+export interface CloudConfig { kind: 'cloud'; email: string; salt: string; authEnc: string }
+export type StoredConfig = GithubConfig | CloudConfig;
+export const isCloud = (c: StoredConfig | null | undefined): c is CloudConfig => c?.kind === 'cloud';
 export const loadConfig = () => get<StoredConfig>(CONFIG_KEY);
 export const saveConfig = (c: StoredConfig) => set(CONFIG_KEY, c);
 export async function clearAll() { await Promise.all([del(CONFIG_KEY), del(CACHE_KEY), del(SESSION_KEY)]); }

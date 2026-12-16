@@ -158,7 +158,8 @@ export class SyncEngine {
   }
 
   /** Thay đổi nhiều file cùng lúc trong 1 commit (đổi tên danh mục…). Cần có mạng. */
-  commitMany(build: (files: Record<string, string>) => Record<string, string>, message: string): Promise<boolean> {
+  /** `build` trả về các file đổi; giá trị null = xoá file. */
+  commitMany(build: (files: Record<string, string>) => Record<string, string | null>, message: string): Promise<boolean> {
     return this.serial(async () => {
       this.emit({ status: 'syncing' });
       try {
@@ -173,7 +174,7 @@ export class SyncEngine {
           const snap = await this.backend.fetchAll();
           if (!snap) continue;
           const changed = build(snap.files);
-          const changes = Object.entries(changed).map(([path, text]) => ({ path, text }));
+          const changes = Object.entries(changed).map(([path, text]) => (text === null ? { path, text: '', delete: true } : { path, text }));
           if (!changes.length) { this.server = snap; this.serverVer++; await this.save(); this.emit({ status: 'idle' }); return false; }
           try {
             await this.backend.commitMany(changes, message);

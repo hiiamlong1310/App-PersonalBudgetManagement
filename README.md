@@ -1,6 +1,9 @@
 # Sổ tài chính
 
-Web (Next.js, static export) thay cho sổ Excel Ver5. Dữ liệu **không** nằm trong repo này: lưu ở repo GitHub *private* `finance-data` (CSV), web đọc/ghi qua GitHub REST API bằng fine-grained token.
+Web (Next.js, static export) thay cho sổ Excel Ver5. Dữ liệu **không** nằm trong repo này. Hai cách lưu:
+
+- **Tài khoản email + mật khẩu (nhiều người dùng)**: dữ liệu mỗi người nằm trên Supabase, đăng ký cần mã mời, quên mật khẩu thì nhận mã 6 số qua email. Cài đặt: [supabase/HUONG-DAN.md](supabase/HUONG-DAN.md). Bật bằng hai biến Actions `SUPABASE_URL`, `SUPABASE_ANON_KEY`.
+- **Kết nối GitHub (một người)**: dữ liệu lưu ở repo GitHub *private* `finance-data` (CSV), web đọc/ghi qua GitHub REST API bằng fine-grained token. Là chế độ mặc định khi chưa đặt hai biến trên.
 
 > Repo này là **public**. Không commit CSV, `.xlsx` hay số liệu thật (có `.gitignore` và test `noData.test.ts` chặn).
 
@@ -29,6 +32,14 @@ node tools/mock-github.mjs ../finance-data 8787   # nạp dữ liệu vào bộ 
 ```
 Kết nối: Nâng cao → API URL `http://localhost:8787`, token `test-token`, owner/repo bất kỳ.
 `node tools/e2e.mjs` chạy kịch bản đầu-cuối (Edge): thêm/sửa/xoá, xung đột, offline, PIN, đổi tên danh mục.
+
+### Thử tài khoản email không cần Supabase
+
+```bash
+node tools/mock-supabase.mjs 8788   # Auth + bảng files trong bộ nhớ, mã mời MA-MOI, mã OTP đọc ở /__admin/otp?email=…
+node tools/e2e-cloud.mjs            # đăng ký, mã OTP, PIN, quên mật khẩu, khôi phục .zip, 2 người dùng tách riêng
+```
+Trên localhost, app đọc cấu hình mock từ `localStorage['dev.cloud']` = `{"url":"http://localhost:8788","key":"anon"}` (bản build thật dùng biến `NEXT_PUBLIC_SUPABASE_*`).
 
 ## Triển khai
 

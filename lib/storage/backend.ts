@@ -7,7 +7,8 @@ export interface Snapshot {
   shas: Record<string, string>;
   etag?: string;
 }
-export interface FileChange { path: string; text: string }
+/** `delete`: xoá file này (text bị bỏ qua). */
+export interface FileChange { path: string; text: string; delete?: boolean }
 
 export interface Backend {
   /** Đọc toàn bộ file dữ liệu. Trả null nếu không đổi so với `prev` (304). */
@@ -64,7 +65,10 @@ export class MemoryBackend implements Backend {
   async commitMany(changes: FileChange[], message: string) {
     this.guard();
     const shas: Record<string, string> = {};
-    for (const c of changes) { const f = { text: c.text, sha: this.nextSha() }; this.files.set(c.path, f); shas[c.path] = f.sha; }
+    for (const c of changes) {
+      if (c.delete) { this.files.delete(c.path); continue; }
+      const f = { text: c.text, sha: this.nextSha() }; this.files.set(c.path, f); shas[c.path] = f.sha;
+    }
     this.commits.push(message);
     return { shas };
   }

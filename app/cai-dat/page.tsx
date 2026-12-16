@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, SlidersHorizontal } from 'lucide-react';
-import { Card, IconAction, KV, PageTitle, Switch } from '@/components/ui';
+import { BookOpen, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Btn, Card, Field, IconAction, inputCls, KV, PageTitle, Switch } from '@/components/ui';
+import { RestoreZip } from '@/components/RestoreZip';
 import { CategoryNamesCard } from '@/components/CategoryNamesCard';
 import { DataTable } from '@/components/table/DataTable';
 import { RowList } from '@/components/table/RowList';
@@ -11,8 +12,41 @@ import { fmt, parseAmount } from '@/lib/format';
 import { localeOf, t } from '@/lib/i18n';
 import { setVeilOn, setVeilSec, useVeilOn, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
+import { isCloud } from '@/lib/storage/persist';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
+
+/** Đổi mật khẩu của tài khoản đang đăng nhập. */
+function ChangePassword() {
+  const { cloudSetPassword } = useApp();
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setMsg(null);
+    if (pw.length < 8) return setMsg({ ok: false, text: t('Mật khẩu cần ít nhất 8 ký tự.') });
+    if (pw !== pw2) return setMsg({ ok: false, text: t('Hai mật khẩu chưa giống nhau.') });
+    setBusy(true);
+    try { await cloudSetPassword(pw); setMsg({ ok: true, text: t('Đã đổi mật khẩu.') }); setPw(''); setPw2(''); setOpen(false); }
+    catch (x) { setMsg({ ok: false, text: t(x instanceof Error ? x.message : 'Lỗi') }); }
+    setBusy(false);
+  };
+  return (
+    <div className="mt-3" data-change-pw="">
+      {!open && <Btn className="w-full" onClick={() => { setOpen(true); setMsg(null); }}><KeyRound size={16} />{t('Đổi mật khẩu')}</Btn>}
+      {open && (
+        <div className="fade-in">
+          <Field label={t('Mật khẩu mới')} hint={t('Ít nhất 8 ký tự')}><input className={inputCls} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label={t('Nhập lại mật khẩu')}><input className={inputCls} type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+          <div className="flex gap-2"><Btn kind="primary" className="flex-1" onClick={() => void save()} disabled={busy}>{t('Lưu mật khẩu')}</Btn><Btn onClick={() => { setOpen(false); setPw(''); setPw2(''); }}>{t('Huỷ')}</Btn></div>
+        </div>
+      )}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`fade-in mt-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold ring-1 ${msg.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-red-50 text-red-700 ring-red-200'}`}>{msg.text}</p>}
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { config, demo, sync, data, today, refresh, flushNow, logout, lock, exportFiles, exportZip, patchSettings } = useApp();
@@ -20,6 +54,7 @@ export default function SettingsPage() {
   const veilSec = useVeilSec();
   const veilOn = useVeilOn();
   const [msg, setMsg] = useState('');
+  const cloud = isCloud(config);
   const files = exportFiles();
   const names = Object.keys(files).sort();
   const [opening, setOpening] = useState<string | null>(null);
@@ -30,7 +65,7 @@ export default function SettingsPage() {
   };
   const one = (p: string) => downloadBlob(p.split('/').pop()!, files[p].startsWith('﻿') || !p.endsWith('.csv') ? files[p] : '﻿' + files[p], p.endsWith('.json') ? 'application/json' : 'text/csv;charset=utf-8');
 
-  const status: Record<string, string> = { idle: 'Đã đồng bộ', syncing: 'Đang đồng bộ…', offline: 'Mất mạng (sẽ tự đẩy khi có mạng)', error: 'Lỗi', 'auth-error': 'Token lỗi / hết hạn' };
+  const status: Record<string, string> = { idle: 'Đã đồng bộ', syncing: 'Đang đồng bộ…', offline: 'Mất mạng (sẽ tự đẩy khi có mạng)', error: 'Lỗi', 'auth-error': cloud ? 'Phiên đăng nhập hết hạn' : 'Token lỗi / hết hạn' };
 
   return (
     <>
@@ -75,31 +110,39 @@ export default function SettingsPage() {
 
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
         <Card
-          title={t('Kết nối GitHub')} icon={KeyRound}
+          title={cloud ? t('Tài khoản') : t('Kết nối GitHub')} icon={cloud ? UserRound : KeyRound}
           right={
             <div className="flex gap-2">
               {!demo && <IconAction label={t('Khoá ngay')} onClick={() => void lock()}><Lock size={19} aria-hidden="true" /></IconAction>}
-              <IconAction label={t('Đăng xuất / xoá token')} kind="danger" onClick={() => { if (confirm(t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
+              <IconAction label={cloud ? t('Đăng xuất') : t('Đăng xuất / xoá token')} kind="danger" onClick={() => { if (confirm(cloud ? t('Đăng xuất khỏi thiết bị này? Thao tác chưa đồng bộ sẽ mất.') : t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
                 <LogOut size={19} aria-hidden="true" />
               </IconAction>
             </div>
           }
-          hint={<>{!demo && <p className="mb-2">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}<p>{t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p></>}
+          hint={<>{!demo && <p className="mb-2">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}<p>{cloud ? t('Mất điện thoại: đổi mật khẩu ở đây để các thiết bị khác phải đăng nhập lại.') : t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p></>}
         >
-          {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : (
+          {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : isCloud(config) ? (
+            <>
+              <dl className="space-y-0.5 text-[13.5px]">
+                <KV k="Email" v={<span className="break-all">{config.email}</span>} />
+                <KV k={t('Đăng nhập')} v={t('đã mã hoá bằng PIN trên thiết bị này')} />
+              </dl>
+              <ChangePassword />
+            </>
+          ) : config && !isCloud(config) ? (
             <dl className="space-y-0.5 text-[13.5px]">
               <KV k={t('Repo dữ liệu')} v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
               <KV k={t('Nhánh')} v={config?.branch} />
               <KV k="Token" v={t('đã mã hoá bằng PIN trên thiết bị này')} />
             </dl>
-          )}
+          ) : null}
         </Card>
 
         <Card
           title={t('Đồng bộ')} icon={RefreshCw}
           right={
             <div className="flex gap-2">
-              <IconAction label={t('Làm mới từ GitHub')} onClick={() => void refresh()}><RotateCw size={19} aria-hidden="true" /></IconAction>
+              <IconAction label={cloud ? t('Làm mới') : t('Làm mới từ GitHub')} onClick={() => void refresh()}><RotateCw size={19} aria-hidden="true" /></IconAction>
               <IconAction label={t('Đẩy ngay')} onClick={() => void flushNow()} disabled={!sync.pending}><CloudUpload size={19} aria-hidden="true" /></IconAction>
             </div>
           }
@@ -136,10 +179,11 @@ export default function SettingsPage() {
 
         <Card
           title={t('Xuất dữ liệu / backup')} icon={Database}
-          hint={t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config ? config.repo : 'finance-data' })}
+          hint={cloud ? t('Dữ liệu nằm trên tài khoản của bạn. Nên thỉnh thoảng tải file .zip về máy để có bản sao lưu riêng. CSV mở được bằng Excel (UTF-8 có BOM).') : t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config && !isCloud(config) ? config.repo : 'finance-data' })}
           right={<IconAction label={t('Tải toàn bộ (.zip)')} kind="primary" onClick={zip}><Download size={19} aria-hidden="true" /></IconAction>}
         >
           {msg && <p className="fade-in mt-1 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
+          {!demo && <div className="mt-3"><div className="mb-1.5 text-[13px] font-semibold text-ink-2">{t('Khôi phục từ bản sao lưu')}</div><RestoreZip replace onDone={() => setMsg(t('Đã khôi phục dữ liệu từ bản sao lưu.'))} /></div>}
         </Card>
       </div>
 

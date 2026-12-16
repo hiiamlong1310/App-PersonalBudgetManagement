@@ -106,18 +106,18 @@ export class GitHubBackend implements Backend {
     const ref = await this.json<{ object: { sha: string } }>(`/git/ref/heads/${b}`);
     const head = ref.object.sha;
     const commit = await this.json<{ tree: { sha: string } }>(`/git/commits/${head}`);
-    const blobs = await Promise.all(changes.map((c) =>
+    const blobs = await Promise.all(changes.map((c) => c.delete ? Promise.resolve({ sha: '' }) :
       this.json<{ sha: string }>('/git/blobs', { method: 'POST', body: JSON.stringify({ content: toBase64(c.text), encoding: 'base64' }) })));
     const tree = await this.json<{ sha: string }>('/git/trees', {
       method: 'POST',
-      body: JSON.stringify({ base_tree: commit.tree.sha, tree: changes.map((c, i) => ({ path: c.path, mode: '100644', type: 'blob', sha: blobs[i].sha })) }),
+      body: JSON.stringify({ base_tree: commit.tree.sha, tree: changes.map((c, i) => ({ path: c.path, mode: '100644', type: 'blob', sha: c.delete ? null : blobs[i].sha })) }),
     });
     const nc = await this.json<{ sha: string }>('/git/commits', {
       method: 'POST', body: JSON.stringify({ message, tree: tree.sha, parents: [head] }),
     });
     await this.json(`/git/refs/heads/${b}`, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha, force: false }) });
     const shas: Record<string, string> = {};
-    changes.forEach((c, i) => { shas[c.path] = blobs[i].sha; });
+    changes.forEach((c, i) => { if (!c.delete) shas[c.path] = blobs[i].sha; });
     return { shas };
   }
 }
