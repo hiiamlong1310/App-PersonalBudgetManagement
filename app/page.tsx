@@ -121,8 +121,8 @@ export default function TodayPage() {
                 {fmt(d.left)}<span className={`ml-1 text-[20px] font-semibold ${hero.soft}`}>đ</span>
               </div>
               <div className="ml-auto flex items-center gap-1.5">
-                <button type="button" onClick={() => go(-1)} aria-label={t('Ngày trước')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" /></button>
-                <button type="button" onClick={() => go(1)} aria-label={t('Ngày sau')} className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" /></button>
+                <button type="button" onClick={() => go(-1)} aria-label={t('Ngày trước')} data-day-prev="" className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronLeft size={20} strokeWidth={2.4} aria-hidden="true" /></button>
+                <button type="button" onClick={() => go(1)} aria-label={t('Ngày sau')} data-day-next="" className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 transition hover:bg-white/75 active:scale-95 ${hero.icon}`}><ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" /></button>
               </div>
             </div>
             <div className="mt-3 h-2.5 sm:mt-4 overflow-hidden rounded-full bg-white/60" role="progressbar" aria-label={t('Đã chi so với được chi hôm nay')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>

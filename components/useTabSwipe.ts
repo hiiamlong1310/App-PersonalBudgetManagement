@@ -53,6 +53,7 @@ export function useTabSwipe(o: Opts) {
       s = null;
       if (!cur.current.enabled || e.touches.length !== 1) return;
       if (document.documentElement.classList.contains('modal-open')) return;
+      if (document.documentElement.hasAttribute('data-tour-lock')) return; // đang hướng dẫn: chỉ bước "vuốt" mới cho vuốt đổi tab
       const p = e.touches[0];
       if (p.clientX < SWIPE_EDGE || p.clientX > window.innerWidth - SWIPE_EDGE) return;
       if (swipeBlocked(e.target)) return;

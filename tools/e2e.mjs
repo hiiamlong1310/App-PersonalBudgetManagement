@@ -24,6 +24,7 @@ const ageSession = (pg, ms) => pg.evaluate((ms) => new Promise((res, rej) => {
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+await ctx.addInitScript(() => { window.__noTour = true; });
 await ctx.addInitScript(() => { window.__veilMs = 0; }); // test: bỏ màn hình chờ 1s (có bài kiểm riêng)
 const page = await ctx.newPage();
 const errs = [];
@@ -1427,7 +1428,7 @@ await waitPending(0);
 
 // 7d. Điện thoại nằm ngang (844×390, màn hình cảm ứng): thanh điều hướng dọc bên trái, vẫn dùng danh sách gọn
 const ctxL = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
-await ctxL.addInitScript(() => { window.__veilMs = 0; });
+await ctxL.addInitScript(() => { window.__noTour = true; window.__veilMs = 0; });
 const pl = await ctxL.newPage();
 pl.on('pageerror', (e) => errs.push(e.message));
 await pl.goto(`${BASE}/?today=2026-12-14`);

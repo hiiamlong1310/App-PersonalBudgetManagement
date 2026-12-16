@@ -491,3 +491,27 @@ p, dd, li, label { text-wrap-style: pretty; }
 @media (min-width: 768px), (min-width: 560px) and (max-height: 520px) {
   :root { --app-top: env(safe-area-inset-top); }
 }
+
+/* ── Hướng dẫn (cầm tay chỉ việc) ─────────────────────────────────────────── */
+.tour-ring {
+  position: fixed; left: 0; top: 0; z-index: 0; pointer-events: none;
+  /* bóng đổ khổng lồ = lớp tối phủ mọi nơi trừ chỗ được chỉ */
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--color-brand-500), 0 0 0 100vmax rgb(15 23 42 / .62);
+}
+.tour-ring[data-swipe="1"] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--color-brand-500), 0 0 0 100vmax rgb(15 23 42 / .22); }
+.tour-ring[data-pulse="1"]::after {
+  content: ''; position: absolute; inset: -6px; border-radius: inherit; border: 3px solid var(--color-brand-500);
+  animation: tour-pulse 1.5s ease-out infinite;
+}
+@keyframes tour-pulse { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.12); } }
+.tour-hand { z-index: 2; color: #0f172a; filter: drop-shadow(0 4px 6px rgb(15 23 42 / .45)); }
+.tour-hand > svg { fill: #fff; animation: tour-tap 1.4s ease-in-out infinite; transform-origin: 30% 10%; }
+@keyframes tour-tap { 0%, 100% { transform: translate(0, 0); } 45% { transform: translate(-6px, -8px) scale(.94); } 60% { transform: translate(-6px, -8px) scale(.9); } }
+.tour-swipe { z-index: 2; color: #0f172a; filter: drop-shadow(0 4px 6px rgb(15 23 42 / .45)); }
+.tour-swipe > svg { fill: #fff; animation: tour-swipe 1.8s ease-in-out infinite; }
+@keyframes tour-swipe { 0% { transform: translateX(90px); opacity: 0; } 15% { opacity: 1; } 75% { transform: translateX(-90px); opacity: 1; } 100% { transform: translateX(-90px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring[data-pulse="1"]::after, .tour-hand > svg, .tour-swipe > svg { animation: none; }
+}
+.tour-swipe-r > svg { animation-name: tour-swipe-r; }
+@keyframes tour-swipe-r { 0% { transform: translateX(-90px); opacity: 0; } 15% { opacity: 1; } 75% { transform: translateX(90px); opacity: 1; } 100% { transform: translateX(90px); opacity: 0; } }

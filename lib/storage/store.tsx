@@ -13,7 +13,8 @@ import { clearAll, clearSession, idbPersist, isCloud, loadConfig, loadSession, M
 import { starterFiles } from './starter';
 import { ops, parseDataset, renameCategoryInFiles } from './schema';
 import { SyncEngine, type SyncState } from './sync';
-import { demoFiles } from './demoData';
+import { demoFiles, practiceFiles } from './demoData';
+import { markTourPending, resetTour } from '@/lib/tour/store';
 import { zipFiles } from './exportZip';
 
 export type Phase = 'loading' | 'setup' | 'locked' | 'ready';
@@ -47,6 +48,10 @@ interface AppCtx {
   importFiles(files: Record<string, string>): Promise<void>;
   unlock(pin: string): Promise<void>;
   startDemo(): void;
+  /** Sổ tập cho phần Hướng dẫn: mọi thao tác chạy trên dữ liệu giả trong bộ nhớ, sổ thật không bị đụng tới. */
+  practice: boolean;
+  startPractice(): void;
+  stopPractice(): void;
   logout(): Promise<void>;
   /** Khoá ngay, lần mở sau phải nhập PIN. */
   lock(): Promise<void>;
@@ -109,7 +114,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const keyRef = useRef<CryptoKey | null>(null);
   const cfgRef = useRef<StoredConfig | null>(null);
   const authRef = useRef<CloudAuth | null>(null);
-  const sync = useEngineState(engine);
+  // Sổ tập (Hướng dẫn): một bộ máy riêng trong bộ nhớ; khi bật, mọi dữ liệu và thao tác chuyển sang nó, bộ máy thật vẫn đồng bộ như cũ
+  const [practiceEngine, setPracticeEngine] = useState<SyncEngine | null>(null);
+  const practiceRef = useRef<SyncEngine | null>(null);
+  const realSync = useEngineState(engine);
+  const pracSync = useEngineState(practiceEngine);
+  const sync = practiceEngine ? pracSync : realSync;
+  const active = practiceEngine ?? engine;
 
   useEffect(() => {
     setToday(initialToday());
@@ -233,6 +244,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     keyRef.current = key;
     await saveSession(key, salt);
     cfgRef.current = c;
+    markTourPending(); // đăng nhập lần đầu trên thiết bị này → phải học hướng dẫn
     boot(backend, idbPersist(key));
   }, [boot]);
 
@@ -248,6 +260,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setConfig(c);
     keyRef.current = key;
     await saveSession(key, salt);
+    markTourPending(); // đăng nhập lần đầu trên thiết bị này → phải học hướng dẫn
     boot(new CloudBackend(cc, auth), idbPersist(key));
   }, [boot]);
 
@@ -256,17 +269,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     boot(new MemoryBackend(demoFiles()), new MemoryPersist());
   }, [boot]);
 
+  const startPractice = useCallback(() => {
+    practiceRef.current?.stop();
+    const e = new SyncEngine(new MemoryBackend(practiceFiles(initialToday())), new MemoryPersist());
+    e.start();
+    practiceRef.current = e;
+    setPracticeEngine(e);
+    void e.init();
+  }, []);
+  const stopPractice = useCallback(() => {
+    practiceRef.current?.stop();
+    practiceRef.current = null;
+    setPracticeEngine(null);
+  }, []);
+
   /** Khoá ngay: lần mở sau phải nhập PIN. Thao tác chưa gửi vẫn nằm trong bản lưu tạm đã mã hoá. */
   const lock = useCallback(async () => {
+    stopPractice(); resetTour();
     engine?.stop();
     await clearSession();
     keyRef.current = null;
     authRef.current = null;
     setEngine(null);
     setPhase('locked');
-  }, [engine]);
+  }, [engine, stopPractice]);
 
   const logout = useCallback(async () => {
+    stopPractice(); resetTour();
     engine?.stop();
     try { await authRef.current?.signOut(); } catch { /* đã xoá phiên cục bộ */ }
     authRef.current = null; cfgRef.current = null;
@@ -274,17 +303,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     keyRef.current = null;
     setEngine(null); setConfig(null); setDemo(false);
     setPhase('setup');
-  }, [engine]);
+  }, [engine, stopPractice]);
 
   // Tài khoản mới: đã nối được máy chủ mà chưa có file nào → mời tạo sổ hoặc khôi phục
-  const needsOnboard = isCloud(config) && !demo && !!engine && !!sync.lastSync && Object.keys(sync.files).length === 0;
+  const needsOnboard = isCloud(config) && !demo && !!engine && !!realSync.lastSync && Object.keys(realSync.files).length === 0;
 
   const data = useMemo(() => parseDataset(sync.files), [sync.files]);
   useMemo(() => setCategoryIndex(data.categories), [data.categories]); // tên hiển thị tuỳ chỉnh tìm theo mã danh mục
   const model = useMemo(() => new Model(data, today), [data, today]);
 
   const act = useMemo(() => {
-    const e = () => engine!;
+    const e = () => active!;
     const now = () => new Date().toISOString();
     const txOf = (t: { date: string; category: string; amount: number; note: string }, old?: Tx): Tx => ({
       id: old?.id ?? newId(), date: t.date, category: t.category, amount: t.amount, note: t.note,
@@ -308,10 +337,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateCategory: (c: Category) => e().enqueue(ops.categoryUpsert(c)),
       patchSettings: (p: Partial<Settings>) => e().enqueue(ops.settingsPatch(p)),
     };
-  }, [engine]);
+  }, [active]);
 
   const ctx: AppCtx = useMemo(() => ({
     phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock,
+    practice: !!practiceEngine, startPractice, stopPractice,
     cloudAvailable, needsOnboard, cloudSetPin,
     cloudSignUp: (email, password, invite) => getAuth().signUp(email, password, invite),
     cloudResend: (email) => getAuth().resendSignup(email),
@@ -328,22 +358,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return out;
       }, 'Khôi phục từ bản sao lưu');
     },
-    refresh: engine ? act.refresh : async () => {},
-    flushNow: engine ? act.flushNow : async () => {},
+    refresh: active ? act.refresh : async () => {},
+    flushNow: active ? act.flushNow : async () => {},
     addTx: act.addTx, updateTx: act.updateTx, deleteTx: act.deleteTx,
     setBudget: act.setBudget, setBudgetNote: act.setBudgetNote,
     copyBudget: (from, to) => {
       const items = data.budgets.filter((b) => b.period === from);
-      engine?.enqueue(items.map((b) => ops.budgetSet(to, b.item, b.amount)));
+      active?.enqueue(items.map((b) => ops.budgetSet(to, b.item, b.amount)));
     },
-    applyBudget: (period, items) => { if (items.length) engine?.enqueue(items.map((x) => ops.budgetSet(period, x.item, x.amount))); },
+    applyBudget: (period, items) => { if (items.length) active?.enqueue(items.map((x) => ops.budgetSet(period, x.item, x.amount))); },
     setCalendar: act.setCalendar, setClosing: act.setClosing, setCash: act.setCash,
     updateCategory: act.updateCategory,
     renameCategory: async (order, to) => {
       const cur = data.categories.find((c) => c.order === order);
-      if (!cur || !engine || cur.name === to) return;
+      if (!cur || !active || cur.name === to) return;
       if (data.categories.some((c) => c.name === to)) throw new Error('Tên danh mục đã tồn tại');
-      await engine.commitMany((files) => renameCategoryInFiles(files, cur.name, to), `Đổi tên danh mục "${cur.name}" → "${to}"`);
+      await active.commitMany((files) => renameCategoryInFiles(files, cur.name, to), `Đổi tên danh mục "${cur.name}" → "${to}"`);
     },
     patchSettings: act.patchSettings,
     exportFiles: () => sync.files,
@@ -356,7 +386,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!engine) throw new Error('Chưa kết nối');
       await engine.putRaw(path, text, sha, message);
     },
-  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, act, cloudAvailable, needsOnboard, cloudSetPin, getAuth]);
+  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, active, practiceEngine, startPractice, stopPractice, act, cloudAvailable, needsOnboard, cloudSetPin, getAuth]);
 
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>;
 }

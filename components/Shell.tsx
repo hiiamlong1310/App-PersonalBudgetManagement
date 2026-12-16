@@ -20,6 +20,9 @@ import { RouteVeil } from './RouteVeil';
 import { SyncBadge } from './SyncBadge';
 import type { IconType } from './ui';
 import { useTabSwipe } from './useTabSwipe';
+import { TourRoot } from './tour/TourRoot';
+import { registerTourControls } from '@/lib/tour/controls';
+import { getTour } from '@/lib/tour/store';
 
 /** `open` = cửa sổ Nhập nhanh ở thẻ Nhập giao dịch; `openCalendar` = cùng cửa sổ ở thẻ Lịch chi. */
 interface QuickCtx { open: (t?: Tx) => void; openCalendar: () => void; openNotice: () => void }
@@ -78,6 +81,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const toggleLook = useCallback(() => { setNoticeOpen(false); setLookOpen((v) => !v); }, []);
   const closeLook = useCallback(() => setLookOpen(false), []);
   const ctx = useMemo(() => ({ open, openCalendar, openNotice }), [open, openCalendar, openNotice]);
+  // Hướng dẫn cần đóng/mở các cửa sổ của Shell để dựng lại bối cảnh một bước
+  useEffect(() => {
+    registerTourControls({
+      closeAll: () => { setQuick((q) => ({ ...q, open: false })); setNoticeOpen(false); setLookOpen(false); setWhy(null); },
+      openQuick: (tab = 'tx') => { setNoticeOpen(false); setLookOpen(false); setQuick({ open: true, tx: null, tab }); },
+      openLook: () => { setNoticeOpen(false); setLookOpen(true); },
+      openNotice: () => { setLookOpen(false); setNoticeOpen(true); },
+    });
+    return () => registerTourControls(null);
+  }, []);
   const is = (h: string) => onPath(path, h);
   const sub = SUB.find((n) => is(n.href));
   // Trang con (Nhật ký) mở từ đâu thì "Quay lại" về đó (Hôm nay hoặc Thông báo); mở thẳng thì về trang cha
@@ -95,7 +108,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const from = navIdx(lastPath.current), to = navIdx(path);
     setVeilDir(from < 0 || to < 0 || from === to ? 0 : to > from ? 1 : -1);
     lastPath.current = path;
-    const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? (getVeilOn() ? getVeilSec() * 1000 : 0);
+    const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? (getVeilOn() && !getTour().run ? getVeilSec() * 1000 : 0);
     if (ms <= 0) { setVeil(0); return; }
     setVeil(ms);
     const id = window.setTimeout(() => setVeil(0), ms);
@@ -161,7 +174,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <MoneyFxProvider>
         <div className="min-h-dvh desk:pl-[17.5rem] short:pl-[calc(env(safe-area-inset-left)+5.25rem)]!">
           {/* ── Thanh bên (máy tính) ── */}
-          <aside className="glass-strong fixed bottom-3 left-3 top-3 z-30 hidden w-64 flex-col rounded-[26px] desk:flex short:bottom-2 short:left-[calc(env(safe-area-inset-left)+8px)]! short:top-2 short:w-[4.25rem]! short:rounded-[22px]">
+          <aside data-tour="nav" className="glass-strong fixed bottom-3 left-3 top-3 z-30 hidden w-64 flex-col rounded-[26px] desk:flex short:bottom-2 short:left-[calc(env(safe-area-inset-left)+8px)]! short:top-2 short:w-[4.25rem]! short:rounded-[22px]">
             <div className="flex items-center gap-3 px-5 pb-4 pt-5 short:justify-center short:px-0 short:pb-2 short:pt-3">
               <Logo />
               <div className="min-w-0 leading-tight short:hidden">
@@ -279,7 +292,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </main>
 
           {/* ── Thanh dưới nổi (điện thoại): chỉ biểu tượng, thuôn; nút Nhập nhanh nằm giữa ── */}
-          <nav aria-label={t('Điều hướng chính')} className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 desk:hidden">
+          <nav aria-label={t('Điều hướng chính')} data-tour="nav" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-30 desk:hidden">
             <div ref={dockRef} className="glass-strong relative flex h-[56px] items-center gap-0.5 rounded-[22px] px-1.5">
               {dockInd && (
                 <span
@@ -310,6 +323,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <AdviceDetail advice={why} report={todayReport} onClose={() => setWhy(null)} onLeave={() => { setWhy(null); setNoticeOpen(false); }} />
 
           <QuickAdd open={quick.open} editing={quick.tx} tab={quick.tab} onTab={setTab} onClose={closeQuick} />
+          <TourRoot />
         </div>
       </MoneyFxProvider>
     </QC.Provider>

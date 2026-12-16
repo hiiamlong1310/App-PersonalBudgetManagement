@@ -29,7 +29,7 @@ await admin('reset');
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const mk = async (w = 390, h = 844) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true });
-  await ctx.addInitScript(([url]) => { window.__veilMs = 0; try { localStorage.setItem('dev.cloud', JSON.stringify({ url, key: 'anon' })); } catch {} }, [API]);
+  await ctx.addInitScript(([url]) => { window.__noTour = true; window.__veilMs = 0; try { localStorage.setItem('dev.cloud', JSON.stringify({ url, key: 'anon' })); } catch {} }, [API]);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { console.log('PAGEERROR', e.message); fails++; });
   return { ctx, page };

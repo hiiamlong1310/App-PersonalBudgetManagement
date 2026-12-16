@@ -319,7 +319,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
               </Btn>
             )}
             <button
-              type="button" onClick={() => save(false)}
+              type="button" onClick={() => save(false)} data-quick-save=""
               className={`inline-flex h-12 min-w-0 flex-1 select-none items-center justify-center rounded-2xl bg-gradient-to-b px-4 text-[16px] font-bold ring-1 ring-inset transition-[transform,filter,box-shadow,background-color] duration-300 hover:brightness-[1.04] active:scale-[.98] ${tone.btn}`}
             >
               {editing ? t('Lưu thay đổi') : t(tone.save)}
@@ -412,7 +412,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
         </div>
 
         {/* Mệnh giá: bấm nhiều lần = cộng dồn vào ô số tiền đang ghim phía trên */}
-        <div hidden={noteMode} className="grid grid-cols-5 gap-1.5 sm:rounded-2xl sm:bg-white/80 sm:p-2 sm:shadow-[0_1px_2px_rgba(15,23,42,.05)] sm:ring-1 sm:ring-slate-900/[.06] md:col-start-1 md:row-start-2">
+        <div hidden={noteMode} data-quick-notes="" className="grid grid-cols-5 gap-1.5 sm:rounded-2xl sm:bg-white/80 sm:p-2 sm:shadow-[0_1px_2px_rgba(15,23,42,.05)] sm:ring-1 sm:ring-slate-900/[.06] md:col-start-1 md:row-start-2">
           {NOTES.map((n) => <NoteChip key={n.v} n={n} count={counts.get(n.v) ?? 0} onClick={() => addNote(n)} />)}
           <button
             type="button" onClick={undo} disabled={!taps.length} aria-label={t('Hoàn tác lần cộng gần nhất')} title={t('Hoàn tác')}
@@ -423,7 +423,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
         </div>
 
         {/* Danh mục */}
-        <section ref={catBox} aria-labelledby={catsId} hidden={noteMode} className="md:col-start-2 md:row-span-3 md:row-start-1">
+        <section ref={catBox} aria-labelledby={catsId} hidden={noteMode} data-quick-cats="" className="md:col-start-2 md:row-span-3 md:row-start-1">
           <h3 id={catsId} className="max-sm:sr-only sm:mb-2 sm:px-0.5 sm:text-[13.5px] sm:font-semibold sm:text-ink-2">{t('Danh mục')}</h3>
           {/* Dựng sẵn cả hai lưới (chi / thu), đổi tab chỉ ẩn/hiện → không phải dựng lại; hiệu ứng lần lượt vẫn chạy lại khi hiện. */}
           {(['out', 'in'] as const).map((f) => (
@@ -526,7 +526,7 @@ function StepBtn({ label, onClick, children }: { label: string; onClick: () => v
 
 function FlowSwitch({ flow, onChange }: { flow: Flow; onChange: (f: Flow) => void }) {
   return (
-    <div role="group" aria-label={t('Loại giao dịch')} className="relative grid shrink-0 grid-cols-2 rounded-2xl bg-slate-900/[.055] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+    <div role="group" aria-label={t('Loại giao dịch')} data-quick-flow="" className="relative grid shrink-0 grid-cols-2 rounded-2xl bg-slate-900/[.055] p-1 ring-1 ring-inset ring-slate-900/[.04]">
       <span
         aria-hidden="true"
         className="absolute inset-y-1 left-1 w-[calc(50%-4px)] overflow-hidden rounded-xl shadow-[0_8px_18px_-12px_rgba(15,23,42,.45)] ring-1 ring-inset ring-white/60 transition-transform duration-[450ms] ease-spring"

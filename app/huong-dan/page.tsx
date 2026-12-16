@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Palette, Shapes, Zap } from 'lucide-react';
+import { Palette, Shapes } from 'lucide-react';
 import { Btn, Card, inputCls, PageTitle, Pill } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { QuickOrderCard } from '@/components/QuickOrderCard';
@@ -10,7 +10,7 @@ import { mixWhite } from '@/lib/domain/colorScale';
 import type { Category, SpendMode } from '@/lib/domain/types';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
-import { Rich } from '@/components/Rich';
+import { TourMenu } from '@/components/tour/TourMenu';
 import { cn, t } from '@/lib/i18n';
 
 function NameCell({ c, full }: { c: Category; full?: boolean }) {
@@ -83,24 +83,8 @@ export default function GuidePage() {
     <>
       {/* Chữ giải thích nằm ở thẻ Danh mục (nơi sửa) để điện thoại không mất một dòng chỉ cho nút ⓘ */}
       <PageTitle title={t('Hướng dẫn & danh mục')} />
-      <div className="mb-3 grid gap-3 sm:mb-4 sm:gap-4 md:grid-cols-2">
-        <Card title={t('Cách dùng nhanh')} icon={Zap}>
-          <ol className="space-y-2 text-[14px] leading-normal sm:space-y-2.5 sm:leading-relaxed">
-            {[
-              <Rich text={t('Mỗi khoản thu/chi: bấm {btn}, gõ số tiền (35k = 35,000), chọn danh mục, lưu.')} parts={{ btn: <b>{t('＋ Nhập')}</b> }} />,
-              <Rich text={t('Kỳ lương chạy từ ngày {a} đến ngày {b} tháng sau. Ngày {a} sang kỳ mới.')} parts={{ a: <b>25</b>, b: <b>24</b> }} />,
-              <Rich text={t('Cho người khác mượn tiền ghi vào {out}; nhận lại ghi vào {in}.')} parts={{ out: <b>{cn('Gửi tiết kiệm')}</b>, in: <b>{cn('Rút tiết kiệm')}</b> }} />,
-              <Rich text={t('Khoản "Theo lịch": đánh dấu ngày định chi ở {cal} trong trang {budget} — trang {today} sẽ chia ngân sách theo lịch.')} parts={{ cal: <b>{t('Lịch')}</b>, budget: <b>{t('Ngân sách')}</b>, today: <b>{t('Hôm nay')}</b> }} />,
-              <Rich text={t('Cuối kỳ (ngày 24): đếm tiền thật rồi nhập vào ô {close} ở trang Ngân sách.')} parts={{ close: <b>{t('Chốt kỳ')}</b> }} />,
-              <>{t('Đổi tab nhanh: lướt ngang trên màn hình sang trái hoặc phải (Hôm nay → Báo cáo → Ngân sách → Cài đặt). Ở trang Hôm nay, lướt trên thẻ “Còn được chi hôm nay” là đổi ngày. Trong Nhập nhanh, lướt trái/phải để chuyển Tiền chi → Tiền thu → Lịch chi.')}</>,
-            ].map((x, i) => (
-              <li key={i} className="flex gap-2.5 sm:gap-3">
-                <span className="flex h-5 w-5 shrink-0 text-[11px]! sm:h-6 sm:w-6 sm:text-[12px]! items-center justify-center rounded-full bg-gradient-to-br from-brand-200 to-brand2-200 font-display text-[12px] font-bold text-brand-900 ring-1 ring-inset ring-brand-500/25">{i + 1}</span>
-                <span className="min-w-0 pt-px">{x}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
+      <TourMenu />
+      <div className="mb-3 grid gap-3 sm:mb-4 sm:gap-4">
         <Card title={t('Quy ước màu trạng thái')} icon={Palette}>
           <p className="mb-3 text-[14px] text-muted">{t('Chỉ dùng hai màu cảnh báo:')}</p>
           <div className="space-y-2.5 text-[14px]">
@@ -110,8 +94,8 @@ export default function GuidePage() {
           </div>
         </Card>
       </div>
-      <QuickOrderCard />
-      <Card
+      <div data-tour="qorder"><QuickOrderCard /></div>
+      <div data-tour="cats"><Card
         title={t('Danh mục (16)')} icon={Shapes}
         hint={<><p className="mb-1">{t('Sửa tên, màu, lần chi tới và ghi chú danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng.')}</p><p>{t('Lần chi tới — Hằng ngày: chia đều cho số ngày còn lại của kỳ. Theo lịch: chia cho số ngày đánh dấu ở Lịch (trang Ngân sách). Bất cứ lúc nào: chi khi cần, miễn còn quỹ kỳ này; chỉ cảnh báo khi hết quỹ.')}</p></>}
       >
@@ -133,7 +117,7 @@ export default function GuidePage() {
             )}
           />
         ) : <DataTable cols={cols} rows={data.categories} rowKey={(c) => String(c.order)} />}
-      </Card>
+      </Card></div>
     </>
   );
 }

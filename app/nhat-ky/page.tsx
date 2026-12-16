@@ -234,7 +234,7 @@ function TxList({ rows, onPick, isIn, catBg, dot, amount }: {
               </div>
             )}
             <button
-              type="button" onClick={() => onPick(x)}
+              type="button" onClick={() => onPick(x)} data-tx-row=""
               className="flex w-full items-center gap-2.5 border-b border-slate-900/[.05] px-3 py-2 text-left sm:gap-3 sm:px-4 sm:py-3 transition-colors last:border-b-0 hover:bg-white/60 active:bg-white/80"
             >
               <span className="h-8 w-1.5 shrink-0 rounded-full sm:h-9" style={{ background: dot(x) }} aria-hidden="true" />

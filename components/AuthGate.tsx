@@ -369,7 +369,7 @@ function Onboard() {
       <Panel icon={BookPlus} title={t('Bắt đầu sổ mới')}>
         <form onSubmit={fresh}>
           {isCloud(config) && <p className="mb-3 text-[13.5px] text-muted">{t('Đã đăng nhập: {x}', { x: config.email })}</p>}
-          <Field label={t('Số dư hiện có (không bắt buộc)')} hint={t('Tổng tiền bạn đang có. Sửa lại được trong Cài đặt.')}>
+          <Field label={t('Số dư hiện có (không bắt buộc)')} hint={t('Tổng tiền bạn đang có. Sửa lại được trong Ngân sách.')}>
             <input className={inputCls} name="opening" inputMode="numeric" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" />
           </Field>
           {err && <ErrorLine>{t(err)}</ErrorLine>}

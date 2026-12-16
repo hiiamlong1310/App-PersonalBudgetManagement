@@ -409,7 +409,7 @@ export function Swap({ k, children, className = '' }: { k: string; children: Rea
 
 export function PeriodNav({ label, onPrev, onNext, onToday, sub }: { label: string; onPrev: () => void; onNext: () => void; onToday?: () => void; sub?: string }) {
   return (
-    <div className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto">
+    <div data-period-nav="" className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto">
       <IconBtn onClick={onPrev} aria-label={t('Kỳ trước')}><ChevronLeft size={19} /></IconBtn>
       <div className="min-w-0 flex-1 px-1 text-center leading-tight">
         <div key={label} className="fade-in font-display text-[15px] font-semibold text-ink">{label}</div>
