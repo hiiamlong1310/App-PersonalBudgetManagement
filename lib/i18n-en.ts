@@ -468,6 +468,8 @@ export const EN: Record<string, string> = {
   'Thời gian hiện màn hình chờ mỗi lần đổi tab, kèm một câu trích dẫn về tiền bạc. Mặc định 2 giây; muốn đọc kỹ hơn thì chọn lâu hơn. Lưu riêng trên thiết bị này.': 'How long the loading screen shows on each tab switch, with a quote about money. Default 2 seconds; pick longer to read it in full. Saved on this device only.',
   'giây': 'sec',
   'Đang dùng mặc định: 2 giây.': 'Using the default: 2 seconds.',
+  'Đang bật': 'Turned on',
+  'Đang tắt': 'Turned off',
   'Đang chọn {n} giây (mặc định 2 giây).': 'Set to {n} seconds (default 2).',
   'Thứ tự danh mục trong Nhập nhanh': 'Category order in Quick add',
   'Xếp danh mục hay dùng lên đầu để chọn cho nhanh. Lưu riêng trên thiết bị này.': 'Put the categories you use most first so they are quick to pick. Saved on this device only.',
@@ -649,10 +651,6 @@ export const EN: Record<string, string> = {
   'Chạm vào cột để xem chi tiết từng ngày.': 'Tap a column to see that day\'s details.',
 
   // ── Ngôn ngữ tên danh mục ──
-  'Tên danh mục': 'Category names',
-  'Theo ngôn ngữ app': 'Same as app language',
-  'Chọn ngôn ngữ hiển thị tên danh mục; dữ liệu trong sổ không đổi. Sửa tên từng ngôn ngữ ở Cài đặt.': 'Choose the language for category names; your data stays the same. Edit each language’s names in Settings.',
-  'Ví dụ': 'Example',
 
   // ── Câu có chỗ chèn phần tử (Rich) ──
   'Mỗi khoản thu/chi: bấm {btn}, gõ số tiền (35k = 35,000), chọn danh mục, lưu.': 'For each income or expense: tap {btn}, type the amount (35k = 35,000), pick a category, save.',

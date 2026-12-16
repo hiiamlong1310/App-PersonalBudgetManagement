@@ -9,7 +9,7 @@ import { RowList } from '@/components/table/RowList';
 import { fmtDate } from '@/lib/domain/dates';
 import { fmt, parseAmount } from '@/lib/format';
 import { localeOf, t } from '@/lib/i18n';
-import { setVeilSec, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
+import { setVeilOn, setVeilSec, useVeilOn, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
 import { useApp } from '@/lib/storage/store';
 import { usePhone } from '@/lib/useMedia';
@@ -18,6 +18,7 @@ export default function SettingsPage() {
   const { config, demo, sync, data, today, refresh, flushNow, logout, lock, exportFiles, exportZip, patchSettings } = useApp();
   const phone = usePhone();
   const veilSec = useVeilSec();
+  const veilOn = useVeilOn();
   const [msg, setMsg] = useState('');
   const files = exportFiles();
   const names = Object.keys(files).sort();
@@ -48,6 +49,16 @@ export default function SettingsPage() {
       </Link>
 
       <Card title={t('Màn hình chờ khi chuyển tab')} icon={Timer} className="mb-3 sm:mb-4" hint={t('Thời gian hiện màn hình chờ mỗi lần đổi tab, kèm một câu trích dẫn về tiền bạc. Mặc định 2 giây; muốn đọc kỹ hơn thì chọn lâu hơn. Lưu riêng trên thiết bị này.')}>
+        <button
+          type="button" role="switch" aria-checked={veilOn} aria-label={t('Màn hình chờ khi chuyển tab')} data-veil-switch="" onClick={() => setVeilOn(!veilOn)}
+          className="mb-3 flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-2xl bg-white/60 px-3 text-left ring-1 ring-slate-900/10 transition active:scale-[.99]"
+        >
+          <span className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{veilOn ? t('Đang bật') : t('Đang tắt')}</span>
+          <span aria-hidden="true" className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 ${veilOn ? 'bg-brand-600' : 'bg-slate-300'}`}>
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-[left] duration-300 ${veilOn ? 'left-[22px]' : 'left-0.5'}`} />
+          </span>
+        </button>
+        {veilOn && (<>
         <div role="radiogroup" aria-label={t('Màn hình chờ khi chuyển tab')} data-veil-setting="" className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {Array.from({ length: VEIL_MAX - VEIL_MIN + 1 }, (_, i) => VEIL_MIN + i).map((n) => {
             const on = veilSec === n;
@@ -63,6 +74,7 @@ export default function SettingsPage() {
           })}
         </div>
         <p className="mt-2 text-[12.5px] text-faint">{veilSec === 2 ? t('Đang dùng mặc định: 2 giây.') : t('Đang chọn {n} giây (mặc định 2 giây).', { n: veilSec })}</p>
+        </>)}
       </Card>
 
       <CategoryNamesCard />

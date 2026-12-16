@@ -1,10 +1,9 @@
 'use client';
-import { Check, Languages, Palette, Tags, X } from 'lucide-react';
+import { Check, Languages, Palette, X } from 'lucide-react';
 import { PopPanel } from '@/components/PopPanel';
 import { IconAction } from '@/components/ui';
 import { t } from '@/lib/i18n';
-import { cn } from '@/lib/i18n';
-import { LANG_TAG, setCatLang, setLang, setTheme, useCatLang, useLang, useTheme, type CatLang, type Lang, type Theme } from '@/lib/prefs';
+import { LANG_TAG, setLang, setTheme, useLang, useTheme, type Lang, type Theme } from '@/lib/prefs';
 
 /** Ô xem trước theme: màu cố định của từng theme (không phụ thuộc theme đang bật). */
 const THEME_OPTS: { id: Theme; name: string; desc: string; sw: [string, string, string]; bg: string }[] = [
@@ -17,10 +16,6 @@ const LANG_OPTS: { id: Lang; name: string; flag: string }[] = [
   { id: 'ko', name: '한국어', flag: 'KO' },
   { id: 'zh', name: '中文', flag: 'ZH' },
 ];
-/** Ngôn ngữ tên danh mục (ngoài “theo app”): tên gọi bằng chính ngôn ngữ đó. */
-const CAT_OPTS = LANG_OPTS.map((o) => ({ id: o.id as CatLang, name: o.name }));
-/** Ví dụ xem trước cho phần Tên danh mục. */
-const CAT_SAMPLE = 'Sinh hoạt & cá nhân';
 
 /**
  * Cửa sổ nổi “Giao diện & ngôn ngữ”: mở từ nút bảng màu ở thanh trên (mọi tab đều thấy).
@@ -29,7 +24,6 @@ const CAT_SAMPLE = 'Sinh hoạt & cá nhân';
 export function LookPanel({ onClose }: { onClose: () => void }) {
   const theme = useTheme();
   const lang = useLang();
-  const catLang = useCatLang();
   return (
     <PopPanel label="Giao diện & ngôn ngữ" onClose={onClose} className="desk:w-[25rem]!" data-look-panel="">
       <header data-grab="" className="flex touch-none items-center gap-2 px-4 pb-2 pt-3">
@@ -79,28 +73,6 @@ export function LookPanel({ onClose }: { onClose: () => void }) {
               );
             })}
           </div>
-        </fieldset>
-
-        <fieldset>
-          <legend className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-ink-2"><Tags size={15} aria-hidden="true" />{t('Tên danh mục')}</legend>
-          <p className="mb-2 text-[12.5px] leading-snug text-faint">{t('Chọn ngôn ngữ hiển thị tên danh mục; dữ liệu trong sổ không đổi. Sửa tên từng ngôn ngữ ở Cài đặt.')}</p>
-          <div role="radiogroup" aria-label={t('Tên danh mục')} data-cat-lang="" className="grid grid-cols-2 gap-2">
-            {[{ id: 'auto' as CatLang, name: t('Theo ngôn ngữ app') }, ...CAT_OPTS].map((o) => {
-              const on = catLang === o.id;
-              return (
-                <button
-                  key={o.id} type="button" role="radio" aria-checked={on} data-cat-opt={o.id} lang={o.id === 'auto' ? undefined : LANG_TAG[o.id]} onClick={() => setCatLang(o.id)}
-                  className={`relative flex min-h-11 touch-manipulation items-center justify-center rounded-xl bg-white/70 px-2 py-1.5 text-center font-display text-[13.5px] font-bold leading-tight text-ink transition-[box-shadow,transform,background-color] duration-300 active:scale-[.97] ${o.id === 'auto' ? 'col-span-2' : ''} ${on ? 'bg-white shadow-[0_10px_24px_-14px_var(--glow)] ring-2 ring-brand-500' : 'ring-1 ring-slate-900/10 hover:bg-white'}`}
-                >
-                  {o.name}
-                  {on && <span className="pop absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-300 text-brand-950 ring-2 ring-white" aria-hidden="true"><Check size={10} strokeWidth={3.2} /></span>}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-2 rounded-xl bg-slate-900/[.04] px-3 py-2 text-[13px] text-ink-2">
-            <span className="text-faint">{t('Ví dụ')}: </span>{CAT_SAMPLE} → <b data-cat-sample="">{cn(CAT_SAMPLE)}</b>
-          </p>
         </fieldset>
 
         <p className="text-[12.5px] text-faint">{t('Lưu riêng trên thiết bị này. Mở lại app vẫn giữ lựa chọn.')}</p>

@@ -9,7 +9,7 @@ import { adviceReadKey } from '@/lib/domain/notice';
 import { periodLabel, periodOf } from '@/lib/domain/period';
 import { buildToday } from '@/lib/domain/today';
 import { t } from '@/lib/i18n';
-import { getVeilSec, markRead } from '@/lib/prefs';
+import { getVeilOn, getVeilSec, markRead } from '@/lib/prefs';
 import { useApp } from '@/lib/storage/store';
 import { AdviceDetail } from './AdviceDetail';
 import { LookPanel } from './LookPanel';
@@ -95,7 +95,7 @@ export function Shell({ children }: { children: ReactNode }) {
     const from = navIdx(lastPath.current), to = navIdx(path);
     setVeilDir(from < 0 || to < 0 || from === to ? 0 : to > from ? 1 : -1);
     lastPath.current = path;
-    const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? getVeilSec() * 1000;
+    const ms = (window as unknown as { __veilMs?: number }).__veilMs ?? (getVeilOn() ? getVeilSec() * 1000 : 0);
     if (ms <= 0) { setVeil(0); return; }
     setVeil(ms);
     const id = window.setTimeout(() => setVeil(0), ms);

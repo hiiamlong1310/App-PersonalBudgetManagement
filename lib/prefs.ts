@@ -19,7 +19,7 @@ export const DEFAULT_CAT_LANG: CatLang = 'auto';
 /** Màu thanh trạng thái trình duyệt (khớp --bg). */
 export const THEME_COLOR: Record<Theme, string> = { light: '#f1f5f6', purple: '#f4f0fb' };
 
-const KEY = { theme: 'pref.theme', lang: 'pref.lang', catLang: 'pref.catlang' } as const;
+const KEY = { theme: 'pref.theme', lang: 'pref.lang' } as const;
 const EVENT = 'prefs-change';
 
 function read<T extends string>(key: string, allowed: readonly T[], def: T): T {
@@ -36,19 +36,19 @@ function write(key: string, value: string) {
 
 let theme: Theme | null = null;
 let lang: Lang | null = null;
-let catLang: CatLang | null = null;
 const getTheme = () => (theme ??= read(KEY.theme, THEMES, DEFAULT_THEME));
 const getLang = () => (lang ??= read(KEY.lang, LANGS, DEFAULT_LANG));
-const getCatLang = () => (catLang ??= read(KEY.catLang, CAT_LANGS, DEFAULT_CAT_LANG));
+/** Tên danh mục luôn theo ngôn ngữ app (đã bỏ lựa chọn riêng; giá trị cũ lưu trong máy bị bỏ qua). */
+const getCatLang = (): CatLang => DEFAULT_CAT_LANG;
 
 function subscribe(cb: () => void) {
   const onStorage = (e: StorageEvent) => {
     if (e.key === QUICK_KEY) quick = null;
     else if (e.key === READ_KEY) readList = null;
     else if (e.key === VEIL_KEY) veil = null;
+    else if (e.key === VEIL_ON_KEY) veilOn = null;
     else if (e.key === KEY.theme) theme = null;
     else if (e.key === KEY.lang) lang = null;
-    else if (e.key === KEY.catLang) catLang = null;
     else if (e.key === NAMES_KEY) catNames = null;
     else return;
     cb();
@@ -78,11 +78,6 @@ export function setLang(l: Lang) {
   lang = l;
   write(KEY.lang, l);
   document.documentElement.lang = LANG_TAG[l];
-  window.dispatchEvent(new Event(EVENT));
-}
-export function setCatLang(l: CatLang) {
-  catLang = l;
-  write(KEY.catLang, l);
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -145,6 +140,21 @@ export function setVeilSec(n: number) {
   write(VEIL_KEY, String(veil));
   window.dispatchEvent(new Event(EVENT));
 }
+// Bật / tắt màn hình chờ (mặc định bật).
+const VEIL_ON_KEY = 'pref.veilOn';
+let veilOn: boolean | null = null;
+export function getVeilOn(): boolean {
+  if (veilOn !== null) return veilOn;
+  let on = true;
+  try { on = window.localStorage.getItem(VEIL_ON_KEY) !== '0'; } catch { /* dùng mặc định */ }
+  return (veilOn = on);
+}
+export function setVeilOn(on: boolean) {
+  veilOn = on;
+  write(VEIL_ON_KEY, on ? '1' : '0');
+  window.dispatchEvent(new Event(EVENT));
+}
+export const useVeilOn = () => useSyncExternalStore(subscribe, getVeilOn, () => true);
 export const useVeilSec = () => useSyncExternalStore(subscribe, getVeilSec, () => VEIL_DEFAULT);
 
 // Thứ tự danh mục trong Nhập nhanh (riêng từng thiết bị). Lưu mã `order` của danh mục (không đổi khi đổi tên).
