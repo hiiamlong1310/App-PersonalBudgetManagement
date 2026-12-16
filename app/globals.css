@@ -412,8 +412,9 @@ p, dd, li, label { text-wrap-style: pretty; }
 .page > *:nth-child(n+8) { animation-delay: 340ms; }
 
 /* Đổi tab khi tắt màn hình chờ: trang trượt vào từ phía của tab mới */
-.page-r { animation: page-in-r .3s var(--ease-out-quint) both; }
-.page-l { animation: page-in-l .3s var(--ease-out-quint) both; }
+/* `backwards` (không `both`): giữ trạng thái cuối (translate: 0 0) làm trang thành khung chứa của mọi phần tử `fixed` bên trong → cửa sổ nổi bị lệch xuống đáy trang dài */
+.page-r { animation: page-in-r .3s var(--ease-out-quint) backwards; }
+.page-l { animation: page-in-l .3s var(--ease-out-quint) backwards; }
 .swap { animation: swap-in .45s var(--ease-out-quint) both; }
 .fade-in { animation: fade-in .25s ease-out both; }
 .fade-out { animation: fade-out .2s ease-in both; }

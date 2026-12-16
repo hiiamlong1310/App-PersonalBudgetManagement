@@ -562,6 +562,21 @@ if (await page.evaluate(() => window.innerWidth < 768)) {
     const padH = await page.locator('[data-hold-pad]').evaluate((e) => e.offsetHeight);
     ok(padH === 0, `Điện thoại: cuộn lên khỏi vùng cần đệm → đệm tự bỏ (${padH}px)`);
   }
+  // Chuyển tab bằng thanh dưới rồi mở cửa sổ nổi: hiệu ứng trượt trang không được giữ trang làm "khung chứa" của phần tử fixed (cửa sổ bị lệch xuống đáy trang dài, chỉ thấy một dải)
+  {
+    await page.locator('nav[aria-label].fixed a[title="Báo cáo"]').click();
+    await page.waitForSelector('h1:has-text("Báo cáo")');
+    await page.waitForTimeout(1200);
+    await page.locator('[data-flow-table-btn]').click();
+    await page.waitForTimeout(900);
+    const dr = await page.getByRole('dialog', { name: /Dòng tiền/ }).evaluate((d) => { const r = d.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: window.innerHeight }; });
+    ok(dr.top >= -1 && dr.top < dr.vh * 0.4 && dr.bottom <= dr.vh + 1, `Điện thoại: sau khi chuyển tab, cửa sổ nổi nằm trọn trong màn hình (đỉnh ${Math.round(dr.top)}, đáy ${Math.round(dr.bottom)} / ${dr.vh})`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    await page.locator('nav[aria-label].fixed a[title="Hôm nay"]').click();
+    await page.waitForSelector('h1:has-text("Hôm nay")');
+    await page.waitForTimeout(800);
+  }
 }
 const strip = page.locator('[data-tl-scroll]');
 const inView = () => strip.evaluate((el) => {
