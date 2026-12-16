@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
 import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import { useSheetSwipe, useSwipeDismiss } from '@/components/useTabSwipe';
 import { toneClass, type Tone } from '@/lib/domain/tone';
@@ -138,20 +138,52 @@ export function Fold({ title, icon: Icon, summary, children, className = '', hin
 export function Seg<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Viên trắng trượt tới nút đang chọn (đo vị trí thật nên đúng cả khi chữ xuống dòng / đổi ngôn ngữ)
+  const [thumb, setThumb] = useState<{ x: number; w: number; ready: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const b = el.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (!b) { setThumb(null); return; }
+      setThumb((p) => (p && p.x === b.offsetLeft && p.w === b.offsetWidth ? p : { x: b.offsetLeft, w: b.offsetWidth, ready: p !== null }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value, options.length]);
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full rounded-full bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+    <div ref={box} role="radiogroup" aria-label={label} className="relative inline-flex max-w-full rounded-full bg-slate-900/[.05] p-1 ring-1 ring-inset ring-slate-900/[.04]">
+      {thumb && <span aria-hidden="true" data-seg-thumb="" className={`seg-thumb ${thumb.ready ? 'ready' : ''}`} style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }} />}
       {options.map((o) => {
         const on = o.id === value;
         return (
           <button
             key={o.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.id)}
-            className={`min-h-9 min-w-0 flex-auto rounded-full px-2 text-[12.5px] font-semibold leading-tight sm:whitespace-nowrap sm:px-3 sm:text-[13px] transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,.12)]' : 'text-muted hover:text-ink'}`}
+            className={`relative min-h-9 min-w-0 flex-auto rounded-full px-2 text-[12.5px] font-semibold leading-tight sm:whitespace-nowrap sm:px-3 sm:text-[13px] transition-[background-color,color,box-shadow] duration-200 ${on ? `text-ink ${thumb ? '' : 'bg-white shadow-[0_1px_3px_rgba(15,23,42,.12)]'}` : 'text-muted hover:text-ink'}`}
           >
             {o.label}
           </button>
         );
       })}
     </div>
+  );
+}
+
+/** Nút gạt bật / tắt: cả hàng là một nút (vùng chạm ≥44px), viên tròn trượt có độ nảy. */
+export function Switch({ checked, onChange, label, children, ...rest }: {
+  checked: boolean; onChange: (v: boolean) => void; label: string; children?: ReactNode;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'role' | 'children'>) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} {...rest}
+      className={`sw flex min-h-11 w-full touch-manipulation select-none items-center gap-3 rounded-2xl bg-white/60 px-3 text-left ring-1 ring-slate-900/10 transition active:scale-[.99] ${rest.className ?? ''}`}
+    >
+      <span className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{children}</span>
+      <span aria-hidden="true" className="sw-track"><span className="sw-thumb" /></span>
+    </button>
   );
 }
 

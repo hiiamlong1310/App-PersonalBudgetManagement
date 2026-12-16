@@ -275,7 +275,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </header>
 
           <main className="mx-auto min-w-0 max-w-[1440px] px-3 pb-[calc(env(safe-area-inset-bottom)+84px)] pt-3 sm:px-5 sm:pt-4 desk:px-7 desk:pb-12 desk:pt-1 short:pl-3! short:pr-[calc(env(safe-area-inset-right)+12px)]! short:pt-3! short:pb-[calc(env(safe-area-inset-bottom)+20px)]!">
-            {veil > 0 ? <RouteVeil key={path} ms={veil} dir={veilDir} /> : <div key={path} className="page">{children}</div>}
+            {veil > 0 ? <RouteVeil key={path} ms={veil} dir={veilDir} /> : <div key={path} className={`page ${veilDir > 0 ? 'page-r' : veilDir < 0 ? 'page-l' : ''}`}>{children}</div>}
           </main>
 
           {/* ── Thanh dưới nổi (điện thoại): chỉ biểu tượng, thuôn; nút Nhập nhanh nằm giữa ── */}

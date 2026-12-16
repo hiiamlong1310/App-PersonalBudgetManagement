@@ -46,6 +46,9 @@
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Mọi `transition` mặc định: giảm tốc êm (ease-out) thay vì ease-in-out; nhấn nhanh, nhả mềm (xem :active bên dưới) */
+  --default-transition-duration: 220ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
@@ -190,6 +193,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 @keyframes drift-b { from { transform: translate3d(0, 0, 0) scale(1.05); } to { transform: translate3d(-7vw, 9vh, 0) scale(0.95); } }
 @keyframes drift-c { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(6vw, -8vh, 0) scale(1.1); } }
 
+/* Nhấn: phản hồi gần như tức thì (90ms), nhả ra thì chậm và mềm theo thời gian chuyển của từng nút */
+:where(button, a, [role=radio], [role=tab], [role=switch], summary):active { transition-duration: 90ms; }
+
 /* Đổi theme: màu chuyển mượt */
 html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
   transition: background-color .45s ease, border-color .45s ease, color .35s ease, fill .45s ease, stroke .45s ease, box-shadow .45s ease !important;
@@ -197,6 +203,17 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 
 /* ───────── Bề mặt kính ───────── */
 @layer components {
+  /* Nút gạt: viên tròn trượt có độ nảy, bóp giãn nhẹ khi nhấn giữ; trạng thái đọc từ aria-checked */
+  .sw-track { position: relative; display: block; height: 28px; width: 48px; flex-shrink: 0; border-radius: 9999px; background: rgb(148 163 184 / .55); transition: background-color .3s ease; }
+  .sw[aria-checked=true] .sw-track { background: var(--color-brand-600); }
+  .sw-thumb { position: absolute; left: 2px; top: 2px; height: 24px; width: 24px; border-radius: 9999px; background: #fff; box-shadow: 0 2px 6px rgb(15 23 42 / .28); transition: transform .42s var(--ease-spring), width .18s ease-out; will-change: transform; }
+  .sw[aria-checked=true] .sw-thumb { transform: translateX(20px); }
+  .sw:active .sw-thumb { width: 30px; }
+  .sw[aria-checked=true]:active .sw-thumb { transform: translateX(14px); }
+  /* Thanh trượt của nhóm nút chọn (Seg) */
+  .seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 9999px; background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / .12); pointer-events: none; will-change: transform, width; }
+  .seg-thumb.ready { transition: transform .42s var(--ease-spring), width .3s var(--ease-out-quint); }
+
   .glass {
     background: rgb(255 255 255 / 0.6);
     -webkit-backdrop-filter: blur(18px);
@@ -362,6 +379,8 @@ p, dd, li, label { text-wrap-style: pretty; }
 @keyframes sheet-down { from { transform: none; } to { transform: translate3d(0, 100%, 0); } }
 @keyframes pop-in { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.965); } to { opacity: 1; transform: none; } }
 @keyframes pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.98); } }
+@keyframes page-in-r { from { opacity: 0; translate: 22px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes page-in-l { from { opacity: 0; translate: -22px 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
@@ -388,6 +407,9 @@ p, dd, li, label { text-wrap-style: pretty; }
 .page > *:nth-child(7) { animation-delay: 300ms; }
 .page > *:nth-child(n+8) { animation-delay: 340ms; }
 
+/* Đổi tab khi tắt màn hình chờ: trang trượt vào từ phía của tab mới */
+.page-r { animation: page-in-r .3s var(--ease-out-quint) both; }
+.page-l { animation: page-in-l .3s var(--ease-out-quint) both; }
 .swap { animation: swap-in .45s var(--ease-out-quint) both; }
 .fade-in { animation: fade-in .25s ease-out both; }
 .fade-out { animation: fade-out .2s ease-in both; }
