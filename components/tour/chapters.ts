@@ -2,7 +2,7 @@
 // Chữ ở đây là khoá dịch (tiếng Việt) – hiển thị qua t(). **chữ** = in đậm.
 import { BookOpen, ChartPie, Compass, Palette, PencilLine, Settings, Sun, Wallet, Bell, type LucideIcon } from 'lucide-react';
 import { parseAmount } from '@/lib/format';
-import { vis } from '@/lib/tour/dom';
+import { onTop, qv, vis } from '@/lib/tour/dom';
 import { currentLang, t } from '@/lib/i18n';
 import type { useApp } from '@/lib/storage/store';
 import type { ChapterId } from '@/lib/tour/store';
@@ -66,6 +66,26 @@ let langStart = '';
 /** Chữ trên thanh chọn kỳ của Báo cáo (đổi khi sang kỳ khác; nút "Kỳ này" ở đó luôn hiện nên không dùng nó để nhận biết). */
 const navText = (c: Ctx) => c.q('[data-period-nav]')?.textContent ?? '';
 const flowBtn = (c: Ctx) => c.q('[data-quick-flow] button:last-of-type');
+/** Ô đánh dấu của Lịch chi đang thật sự nhìn thấy: bảng tự cuộn tới hàng hôm nay nên các hàng đầu kỳ bị hàng ghim (Kỳ, tiêu đề cột) che. */
+const calBox = (c: Ctx): HTMLElement | null => {
+  const sheet = c.q('[data-cal-sheet]');
+  if (!sheet) return null;
+  const vh = window.visualViewport?.height ?? window.innerHeight;
+  const boxes = [...sheet.querySelectorAll<HTMLElement>('input[type="checkbox"]')].filter(vis);
+  return boxes.find((e) => e.getBoundingClientRect().bottom <= vh - 20 && onTop(e)) ?? boxes[0] ?? null;
+};
+/** Ô ngày của Time-Line đang nằm trọn trong khung nhìn (dải ngày tự cuộn tới hôm nay nên ô đầu kỳ thường bị khuất bên trái) và chưa được chọn. */
+const tlDay = (): HTMLElement | null => {
+  const box = qv('[data-tl-scroll]');
+  if (!box) return null;
+  const b = box.getBoundingClientRect();
+  const days = [...box.querySelectorAll<HTMLElement>('[data-tl-day]')].filter((e) => {
+    if (!vis(e)) return false;
+    const r = e.getBoundingClientRect();
+    return r.left >= Math.max(0, b.left - 1) && r.right <= Math.min(window.innerWidth, b.right + 1);
+  });
+  return days.find((e) => e.getAttribute('aria-pressed') !== 'true') ?? days[0] ?? null;
+};
 
 export const CHAPTERS: Chapter[] = [
   // ─────────────────────────────────────────────────────────────── 1. GIAO DIỆN
@@ -125,7 +145,7 @@ export const CHAPTERS: Chapter[] = [
       { id: 'quick.income', kind: 'tap', target: flowBtn, text: 'Chạm **Tiền thu** để ghi lương, thưởng, tiền được cho.', until: (c) => flowBtn(c)?.getAttribute('aria-pressed') === 'true', ensure: (k, c) => { if (!quickOpen(c)) k.openQuick('tx'); } },
       { id: 'quick.lend', kind: 'info', text: 'Cho người khác mượn tiền: ghi vào **Gửi tiết kiệm**. Khi họ trả lại: ghi vào **Rút tiết kiệm**. Hai khoản này không phải chi tiêu.' },
       { id: 'quick.cal', kind: 'tap', target: '[data-sheet-tab="cal"]', text: 'Chạm thẻ **Lịch chi** (hình lịch). Ở đây bạn đánh dấu ngày định chi cho Hẹn hò, Xe, Bạn bè.', until: (c) => !!c.q('[data-cal-sheet]'), ensure: (k, c) => { if (!quickOpen(c) && !c.q('[data-cal-sheet]')) k.openQuick('cal'); } },
-      { id: 'quick.mark', kind: 'tap', target: (c) => c.q('[data-cal-sheet] input[type="checkbox"]'), text: 'Chạm một ô để **đánh dấu / bỏ đánh dấu** ngày chi. Các khoản **Theo lịch** sẽ chia ngân sách theo những ngày này.', ensure: (k) => k.openQuick('cal') },
+      { id: 'quick.mark', kind: 'tap', target: (c) => calBox(c), text: 'Chạm một ô để **đánh dấu / bỏ đánh dấu** ngày chi. Các khoản **Theo lịch** sẽ chia ngân sách theo những ngày này.', ensure: (k) => k.openQuick('cal') },
       { id: 'quick.swipe', kind: 'swipe', dir: 'ltr', only: 'phone', text: 'Trong cửa sổ này cũng **vuốt ngang** được: vuốt từ **trái sang phải** để quay về **Tiền chi / Tiền thu**.', until: (c) => !c.q('[data-cal-sheet]'), ensure: (k) => k.openQuick('cal') },
       { id: 'quick.end', kind: 'info', text: 'Bạn đã biết cách ghi, sửa, xoá khoản chi và đánh dấu lịch chi.', ensure: (k) => k.closeAll() },
     ],
@@ -143,7 +163,7 @@ export const CHAPTERS: Chapter[] = [
       { id: 'today.cats', kind: 'info', look: true, target: (c) => card(c.q(aria('Hạng mục hiển thị'))), text: '**Theo danh mục**: mỗi thanh cho biết hôm nay còn được chi bao nhiêu cho từng danh mục.' },
       { id: 'today.seg', kind: 'tap', target: aria('Hạng mục hiển thị'), text: 'Chạm **Tất cả** để xem cả những danh mục hôm nay chưa được chi.' },
       { id: 'today.timeline', kind: 'info', look: true, target: (c) => card(c.q('[data-tl-scroll]')), text: '**Time-Line**: các ngày trong kỳ. Chấm là ngày có khoản dự định chi hoặc sự kiện.' },
-      { id: 'today.day', kind: 'tap', target: '[data-tl-day]', text: 'Chạm một ngày để xem chi tiết ngày đó ngay bên dưới.' },
+      { id: 'today.day', kind: 'tap', target: () => tlDay(), text: 'Chạm một ngày để xem chi tiết ngày đó ngay bên dưới.' },
       { id: 'today.colors', kind: 'info', text: 'App chỉ dùng **hai màu cảnh báo**: **Đỏ** = vượt ngân sách / hết quỹ; **Vàng** = sắp hết, sắp tới sự kiện. **Không màu** = ổn.' },
       { id: 'today.table', kind: 'info', look: true, target: (c) => card(c.q(aria('Nhóm danh mục'))), text: '**Chi tiết từng danh mục**: ngân sách kỳ và phần đã chi, lọc theo nhóm Cố định / Linh động / Trả nợ.' },
     ],

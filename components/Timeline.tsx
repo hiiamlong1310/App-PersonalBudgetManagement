@@ -97,7 +97,7 @@ export function Timeline({ d, today }: { d: TodayReport; today: ISODate }) {
                   data-dots={`${x.spend.length ? 1 : 0}${x.event ? 1 : 0}`}
                   className={`group relative flex h-full w-full touch-manipulation flex-col items-center rounded-xl px-0.5 pb-2 pt-1 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-brand-600 ${x.isToday ? 'bg-amber-50' : ''} ${on ? 'bg-brand-600/10 ring-2 ring-inset ring-brand-500/60' : 'hover:bg-slate-900/[.04]'}`}
                 >
-                  <span className={`h-4 whitespace-nowrap text-[10.5px] font-semibold italic leading-4 ${x.isToday ? 'text-blue-700' : 'text-faint not-italic'}`}>
+                  <span className={`h-4 max-w-full whitespace-nowrap text-[10px] font-semibold italic leading-4 tracking-tight ${x.isToday ? 'text-blue-700' : 'text-faint not-italic'}`}>
                     {x.isToday ? t('Hôm nay') : mon ? pick(`th ${Number(x.date.slice(5, 7))}`, MONTH_EN[Number(x.date.slice(5, 7)) - 1], `${Number(x.date.slice(5, 7))}월`, `${Number(x.date.slice(5, 7))}月`) : ''}
                   </span>
                   <span className="relative mt-0.5 inline-flex h-9 items-center justify-center px-2">

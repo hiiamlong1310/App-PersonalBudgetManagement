@@ -126,14 +126,20 @@ function Session({ run }: { run: Run }) {
     const t0 = performance.now();
     let el: HTMLElement | null = null;
     let last = 0, ensuredAt = -1e9, scrolled = false, raf = 0, stop = false, seen = false;
-    const resolve = (): HTMLElement | null => {
+    let resolvedAt = -1e9;
+    const resolve = (now: number): HTMLElement | null => {
       const tg = step.target;
       if (!tg) return null;
-      if (el && el.isConnected && vis(el)) return el;
+      const alive = !!el && el.isConnected && vis(el);
+      // Đích dạng hàm phụ thuộc cuộn/bố cục (ô nào đang nhìn thấy…; bảng tự cuộn sau khi cửa sổ trượt lên) nên tính lại ~150ms một lần.
+      // Đã chạm rồi thì giữ nguyên để vòng sáng không nhảy sang ô khác lúc đang chuyển bước.
+      if (alive && (typeof tg === 'string' || clickedRef.current || now - resolvedAt < 150)) return el;
+      resolvedAt = now;
       const c = { ...ctxRef.current, mem: memRef.current };
       const found = typeof tg === 'string' ? qv(tg) : tg(c);
-      el = found && vis(found) ? found : null;
-      scrolled = false;
+      const next = found && vis(found) ? found : null;
+      if (next !== el) scrolled = false;
+      el = next;
       return el;
     };
     const onClick = (e: MouseEvent) => {
@@ -144,7 +150,7 @@ function Session({ run }: { run: Run }) {
 
     const frame = (now: number) => {
       if (stop) return;
-      const target = resolve();
+      const target = resolve(now);
       place(target, now);
       if (now - last > 110) {
         last = now;
@@ -344,9 +350,13 @@ const NOOP = { closeAll() {}, openQuick() {}, openLook() {}, openNotice() {} };
 function scrollIn(el: HTMLElement) {
   const r = el.getBoundingClientRect();
   const vh = window.visualViewport?.height ?? window.innerHeight;
-  if (r.top >= 70 && r.bottom <= vh - 30) return;
-  if (r.height > vh * 0.7) { el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); return; }
-  el.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+  const hOk = r.left >= 0 && r.right <= window.innerWidth; // cả chiều ngang: ô nằm trong dải cuộn ngang (Time-Line, bảng) có thể đang bị khuất
+  const vOk = r.top >= 70 && r.bottom <= vh - 30;
+  if (hOk && vOk) return;
+  const behavior = reduced() ? 'auto' : 'smooth';
+  if (vOk) { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior }); return; }
+  if (r.height > vh * 0.7) { el.scrollIntoView({ block: 'start', inline: 'nearest', behavior }); return; }
+  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior });
 }
 
 function EndCard({ title, nextTitle, first, lastChapter, onNext, onLater }: { title: string; nextTitle: string | null; first: boolean; lastChapter: boolean; onNext: () => void; onLater: () => void }) {

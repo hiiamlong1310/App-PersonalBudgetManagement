@@ -20,7 +20,8 @@ const INIT = () => {
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const errs = [];
 
-async function newPhone(w = 330, h = 660) {
+const VP = (process.env.VP || '330x660').split('x').map(Number); // đổi cỡ điện thoại: VP=390x844
+async function newPhone(w = VP[0], h = VP[1]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await ctx.addInitScript(INIT);
   const page = await ctx.newPage();
@@ -59,7 +60,16 @@ function player(page, ctx, { phone }) {
     const b = r.getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height };
   });
-  const tapAt = async (x, y) => { if (phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
+  const bad = [];   // lỗi cứng: vòng sáng sai hình học
+  const warn = [];  // nghi vấn: ngón tay chạm ngoài vòng sáng của bước đang chạy
+  let curStep = null, curKind = null;
+  const tapAt = async (x, y) => {
+    if (curKind === 'tap') {
+      const r = await ringCenter().catch(() => null);
+      if (r && (Math.abs(x - r.x) > r.w / 2 + 6 || Math.abs(y - r.y) > r.h / 2 + 6)) warn.push(`${curStep}: chạm (${Math.round(x)},${Math.round(y)}) ngoài vòng sáng (tâm ${Math.round(r.x)},${Math.round(r.y)} rộng ${Math.round(r.w)}×${Math.round(r.h)})`);
+    }
+    if (phone) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
+  };
   /** Chờ vòng sáng đứng yên (đang trượt/ trang đang hoạt ảnh) rồi chạm giữa vòng. */
   const tapRing = async () => {
     let prev = null, c = null;
@@ -141,7 +151,7 @@ function player(page, ctx, { phone }) {
     'quick.cat': () => tapEl('[data-quick-cats] button'),
     'quick.journal': () => tapEl('a[href$="/nhat-ky/"]'),
     'quick.edit': () => tapEl('main tr.clickable, [data-tx-row]'),
-    'quick.mark': () => tapEl('[data-cal-sheet] input[type="checkbox"]'),
+    'quick.mark': () => tapRing(),
     'quick.swipe': () => swipe(60, H() * 0.4, W() - 50, H() * 0.4),
     'quick.income': () => tapEl('[data-quick-flow] button:last-of-type'),
     'quick.cal': () => tapEl('[data-sheet-tab="cal"]'),
@@ -153,7 +163,7 @@ function player(page, ctx, { phone }) {
       const g = [...document.querySelectorAll('[aria-label="Hạng mục hiển thị"]')].find((e) => window.__vis(e));
       [...g.querySelectorAll('button')].pop().click();
     }),
-    'today.day': () => tapEl('[data-tl-day]'),
+    'today.day': () => tapRing(),
     'report.prev': () => tapEl('main [aria-label="Kỳ trước"]'),
     'report.close': () => tapEl('[aria-modal="true"] button[aria-label]'),
     'plan.cell': async () => { await typeInto('[data-plan-table] input[aria-label^="Kế hoạch"]', '1500000'); await page.keyboard.press('Enter'); },
@@ -207,6 +217,17 @@ function player(page, ctx, { phone }) {
         }, null, { timeout: kind === 'swipe' ? 300 : 3000 }).catch(() => {});
       }
       await page.waitForTimeout(450); // MIN_MS + cho vòng sáng trượt tới nơi
+      curStep = id; curKind = kind;
+      {
+        const g = await page.evaluate(() => {
+          const r = document.querySelector('[data-tour-root] .tour-ring');
+          if (!r || getComputedStyle(r).display === 'none') return null;
+          const b = r.getBoundingClientRect();
+          return { x: b.left, y: b.top, w: b.width, h: b.height, vw: window.innerWidth, vh: window.innerHeight };
+        });
+        // vòng sáng phải đủ lớn và nằm trọn trong màn hình (đích nằm ngoài màn hình sẽ bị kẹp thành một vệt hẹp ở mép)
+        if (g && (g.w < 24 || g.h < 20 || g.x < -1 || g.y < -1 || g.x + g.w > g.vw + 1 || g.y + g.h > g.vh + 1)) bad.push(`${id}: vòng sáng ${Math.round(g.w)}×${Math.round(g.h)} tại (${Math.round(g.x)},${Math.round(g.y)}) trong màn ${g.vw}×${g.vh}`);
+      }
       if (process.env.SHOT) { await page.waitForTimeout(500); await page.screenshot({ path: `shots/tour-${process.env.SHOT}-${String(seen.length).padStart(2, '0')}-${id}.png` }); }
       try {
         if (A[id]) {
@@ -230,7 +251,7 @@ function player(page, ctx, { phone }) {
       }
     }
   }
-  return { play, stepId, seen, tapRing, ringCenter };
+  return { play, stepId, seen, tapRing, ringCenter, bad, warn };
 }
 
 const PART = process.env.PART ?? '123';
@@ -292,8 +313,10 @@ if (PART.includes('2')) {
   let res;
   try { res = await p.play(); } catch (e) { ok(false, 'Học trọn bộ (điện thoại): ' + e.message); res = null; }
   console.log('   các bước đã qua:', p.seen.length);
+  ok(p.bad.length === 0, `Điện thoại: vòng sáng luôn đủ lớn và nằm trọn trong màn hình (${p.bad.slice(0, 4).join(' | ') || 'ok'})`);
+  ok(p.warn.length === 0, `Điện thoại: ngón tay luôn chạm đúng chỗ đang sáng (${p.warn.slice(0, 4).join(' | ') || 'ok'})`);
   if (res) {
-    ok(res === 'finished', `Học trọn bộ 330×660: đi hết ${p.seen.length} bước / 9 chương`);
+    ok(res === 'finished', `Học trọn bộ ${VP[0]}×${VP[1]}: đi hết ${p.seen.length} bước / 9 chương`);
     await page.waitForTimeout(500);
     const f = await flags(page);
     ok(f.pending === null, 'Học xong: xoá cờ tour.pending');
@@ -320,6 +343,8 @@ if (PART.includes('3')) {
   try {
     const res = await p.play();
     ok(res === 'finished', `Học trọn bộ trên máy tính 1280×800: ${p.seen.length} bước`);
+    ok(p.bad.length === 0, `Máy tính: vòng sáng luôn đủ lớn và nằm trọn trong màn hình (${p.bad.slice(0, 4).join(' | ') || 'ok'})`);
+    ok(p.warn.length === 0, `Máy tính: chuột luôn bấm đúng chỗ đang sáng (${p.warn.slice(0, 4).join(' | ') || 'ok'})`);
   } catch (e) { ok(false, 'Học trọn bộ (máy tính): ' + e.message); }
   await ctx.close();
 }
