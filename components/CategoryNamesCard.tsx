@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { RotateCcw, Tags } from 'lucide-react';
-import { Btn, Card, inputCls, Seg } from '@/components/ui';
+import { Btn, Fold, inputCls, Seg } from '@/components/ui';
 import type { Category } from '@/lib/domain/types';
 import { t } from '@/lib/i18n';
 import { DEFAULT_BY_ORDER, type NameLang } from '@/lib/i18n-cat';
@@ -16,8 +16,11 @@ const LANG_OPTS: { id: Lang; label: string }[] = [
 ];
 /** Nhớ ngôn ngữ đang sửa: đổi tên xong PrefsRoot vẽ lại cả cây nên state cục bộ sẽ mất. */
 let lastLang: Lang | null = null;
+/** Lưu / đặt lại tên làm PrefsRoot vẽ lại cả cây (thẻ dựng lại): đánh dấu để thẻ mới mở sẵn, còn vào trang lần sau vẫn thu gọn. */
+let reopen = false;
+const keepOpen = () => { reopen = true; };
 
-function NameRow({ c, lang, custom }: { c: Category; lang: Lang; custom: string | undefined }) {
+function NameRow({ c, lang, custom, en }: { c: Category; lang: Lang; custom: string | undefined; en: string }) {
   const { renameCategory } = useApp();
   const def = lang === 'vi' ? c.name : (DEFAULT_BY_ORDER[c.order]?.[lang] ?? c.name);
   const shown = lang === 'vi' ? c.name : (custom || def);
@@ -28,7 +31,7 @@ function NameRow({ c, lang, custom }: { c: Category; lang: Lang; custom: string 
   const dirty = next !== '' && next !== shown;
   const save = async () => {
     if (!dirty || busy) return;
-    if (lang !== 'vi') { setCatName(lang, c.order, next === def ? null : next); return; }
+    if (lang !== 'vi') { keepOpen(); setCatName(lang, c.order, next === def ? null : next); return; }
     // Tiếng Việt là tên gốc trong dữ liệu: đổi tên cho mọi giao dịch, ngân sách, ghi chú trong một commit
     if (!confirm(t('Đổi tên "{a}" thành "{b}"?\nTên mới được áp dụng cho mọi giao dịch, ngân sách và ghi chú trong một commit.', { a: c.name, b: next }))) return;
     setBusy(true); setErr('');
@@ -47,12 +50,14 @@ function NameRow({ c, lang, custom }: { c: Category; lang: Lang; custom: string 
         {dirty && <Btn small kind="primary" className="fade-in" disabled={busy} onClick={() => void save()} data-catname-save="">{busy ? t('Đang đổi…') : t('Đổi tên')}</Btn>}
         {lang !== 'vi' && custom && !dirty && (
           <button
-            type="button" onClick={() => setCatName(lang, c.order, null)} data-catname-reset={c.order}
+            type="button" onClick={() => { keepOpen(); setCatName(lang, c.order, null); }} data-catname-reset={c.order}
             aria-label={t('Đặt lại tên mặc định')} title={t('Đặt lại tên mặc định')}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90"
           ><RotateCcw size={17} aria-hidden="true" /></button>
         )}
       </div>
+      {/* Tiếng Anh làm chuẩn để đối chiếu (hiện ở mọi ngôn ngữ, trừ khi đang sửa chính tiếng Anh) */}
+      {lang !== 'en' && <p lang="en" data-catname-en={c.order} className="mt-0.5 pl-5 text-[12px] leading-snug text-muted">EN · {en}</p>}
       {err && <p className="mt-1 pl-5 text-xs font-semibold text-red-600">{t(err)}</p>}
     </li>
   );
@@ -67,29 +72,34 @@ export function CategoryNamesCard() {
   const appLang = useLang();
   const catLang = useCatLang();
   const names = useCatNames();
+  const [startOpen] = useState(() => { const v = reopen; reopen = false; return v; });
   const [lang, setLangState] = useState<Lang>(lastLang ?? (catLang === 'auto' ? appLang : catLang));
   const setLang = (l: Lang) => { lastLang = l; setLangState(l); };
   const mine = lang === 'vi' ? undefined : names[lang as NameLang];
   const has = !!mine && Object.keys(mine).length > 0;
   return (
-    <Card
-      className="mb-3 sm:mb-4" title={t('Tên danh mục theo ngôn ngữ')} icon={Tags}
+    <Fold
+      className="mb-3 sm:mb-4" anchor="catnames" defaultOpen={startOpen} title={t('Tên danh mục theo ngôn ngữ')} icon={Tags}
       hint={t('Mỗi ngôn ngữ có tên riêng. Tên mặc định có sẵn theo ngôn ngữ; bạn có thể sửa lại cho hợp ý. Lưu riêng trên thiết bị này.')}
-      right={lang === 'vi' ? undefined : (
-        <button
-          type="button" onClick={() => resetCatNames(lang as NameLang)} disabled={!has} data-catname-reset-all=""
-          aria-label={t('Đặt lại tất cả')} title={t('Đặt lại tất cả')}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-800 ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-90 disabled:opacity-40"
-        ><RotateCcw size={18} aria-hidden="true" /></button>
-      )}
     >
       <div data-catnames-card="">
-        <Seg label={t('Ngôn ngữ')} value={lang} onChange={setLang} options={LANG_OPTS} />
-        {lang === 'vi' && <p className="mt-2 text-[12.5px] text-faint">{t('Tên tiếng Việt là tên gốc trong sổ: đổi tên sẽ áp dụng cho mọi giao dịch, ngân sách và ghi chú.')}</p>}
+        {/* Nút bấm nằm về lề phải (tay phải cầm điện thoại) */}
+        <div className="flex justify-end"><Seg label={t('Ngôn ngữ')} value={lang} onChange={setLang} options={LANG_OPTS} /></div>
+        {lang === 'vi' ? (
+          <p className="mt-2 text-right text-[12.5px] text-faint">{t('Tên tiếng Việt là tên gốc trong sổ: đổi tên sẽ áp dụng cho mọi giao dịch, ngân sách và ghi chú.')}</p>
+        ) : (
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button" onClick={() => { keepOpen(); resetCatNames(lang as NameLang); }} disabled={!has} data-catname-reset-all=""
+              aria-label={t('Đặt lại tất cả')} title={t('Đặt lại tất cả')}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-800 ring-1 ring-slate-900/10 transition hover:bg-slate-50 active:scale-90 disabled:opacity-40"
+            ><RotateCcw size={18} aria-hidden="true" /></button>
+          </div>
+        )}
         <ul className="mt-2.5 divide-y divide-slate-900/[.06] overflow-hidden rounded-2xl bg-white/75 ring-1 ring-slate-900/[.06]">
-          {data.categories.map((c) => <NameRow key={`${lang}:${c.order}`} c={c} lang={lang} custom={mine?.[c.order]} />)}
+          {data.categories.map((c) => <NameRow key={`${lang}:${c.order}`} c={c} lang={lang} custom={mine?.[c.order]} en={names.en?.[c.order] || DEFAULT_BY_ORDER[c.order]?.en || c.name} />)}
         </ul>
       </div>
-    </Card>
+    </Fold>
   );
 }

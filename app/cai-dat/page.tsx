@@ -1,20 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronRight, CloudUpload, Database, Download, FileDown, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, SlidersHorizontal, UserRound } from 'lucide-react';
-import { Btn, Card, Field, IconAction, inputCls, KV, PageTitle, Switch } from '@/components/ui';
+import { BookOpen, ChevronDown, ChevronRight, CloudUpload, Database, Download, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, Upload, UserRound } from 'lucide-react';
+import { Btn, Card, Collapse, Field, IconAction, inputCls, KV, PageTitle, Switch } from '@/components/ui';
 import { RestoreZip } from '@/components/RestoreZip';
 import { CategoryNamesCard } from '@/components/CategoryNamesCard';
-import { DataTable } from '@/components/table/DataTable';
-import { RowList } from '@/components/table/RowList';
-import { fmtDate } from '@/lib/domain/dates';
-import { fmt, parseAmount } from '@/lib/format';
 import { localeOf, t } from '@/lib/i18n';
 import { setVeilOn, setVeilSec, useVeilOn, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
 import { isCloud } from '@/lib/storage/persist';
 import { useApp } from '@/lib/storage/store';
-import { usePhone } from '@/lib/useMedia';
 
 /** Đổi mật khẩu của tài khoản đang đăng nhập. */
 function ChangePassword() {
@@ -49,21 +44,18 @@ function ChangePassword() {
 }
 
 export default function SettingsPage() {
-  const { config, demo, sync, data, today, refresh, flushNow, logout, lock, exportFiles, exportZip, patchSettings } = useApp();
-  const phone = usePhone();
+  const { config, demo, sync, today, refresh, flushNow, logout, lock, exportFiles, exportZip } = useApp();
   const veilSec = useVeilSec();
   const veilOn = useVeilOn();
   const [msg, setMsg] = useState('');
   const cloud = isCloud(config);
-  const files = exportFiles();
-  const names = Object.keys(files).sort();
-  const [opening, setOpening] = useState<string | null>(null);
+  const [detail, setDetail] = useState(false);
+  const detailId = useId();
 
   const zip = () => {
     downloadBlob(`finance-data-${today}.zip`, exportZip() as BlobPart, 'application/zip');
-    setMsg(t('Đã tải finance-data-{d}.zip ({n} file).', { d: today, n: names.length }));
+    setMsg(t('Đã tải finance-data-{d}.zip ({n} file).', { d: today, n: Object.keys(exportFiles()).length }));
   };
-  const one = (p: string) => downloadBlob(p.split('/').pop()!, files[p].startsWith('﻿') || !p.endsWith('.csv') ? files[p] : '﻿' + files[p], p.endsWith('.json') ? 'application/json' : 'text/csv;charset=utf-8');
 
   const status: Record<string, string> = { idle: 'Đã đồng bộ', syncing: 'Đang đồng bộ…', offline: 'Mất mạng (sẽ tự đẩy khi có mạng)', error: 'Lỗi', 'auth-error': cloud ? 'Phiên đăng nhập hết hạn' : 'Token lỗi / hết hạn' };
 
@@ -110,35 +102,6 @@ export default function SettingsPage() {
 
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
         <Card
-          title={cloud ? t('Tài khoản') : t('Kết nối GitHub')} icon={cloud ? UserRound : KeyRound}
-          right={
-            <div className="flex gap-2">
-              {!demo && <IconAction label={t('Khoá ngay')} onClick={() => void lock()}><Lock size={19} aria-hidden="true" /></IconAction>}
-              <IconAction label={cloud ? t('Đăng xuất') : t('Đăng xuất / xoá token')} kind="danger" onClick={() => { if (confirm(cloud ? t('Đăng xuất khỏi thiết bị này? Thao tác chưa đồng bộ sẽ mất.') : t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
-                <LogOut size={19} aria-hidden="true" />
-              </IconAction>
-            </div>
-          }
-          hint={<>{!demo && <p className="mb-2">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}<p>{cloud ? t('Mất điện thoại: đổi mật khẩu ở đây để các thiết bị khác phải đăng nhập lại.') : t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p></>}
-        >
-          {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : isCloud(config) ? (
-            <>
-              <dl className="space-y-0.5 text-[13.5px]">
-                <KV k="Email" v={<span className="break-all">{config.email}</span>} />
-                <KV k={t('Đăng nhập')} v={t('đã mã hoá bằng PIN trên thiết bị này')} />
-              </dl>
-              <ChangePassword />
-            </>
-          ) : config && !isCloud(config) ? (
-            <dl className="space-y-0.5 text-[13.5px]">
-              <KV k={t('Repo dữ liệu')} v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
-              <KV k={t('Nhánh')} v={config?.branch} />
-              <KV k="Token" v={t('đã mã hoá bằng PIN trên thiết bị này')} />
-            </dl>
-          ) : null}
-        </Card>
-
-        <Card
           title={t('Đồng bộ')} icon={RefreshCw}
           right={
             <div className="flex gap-2">
@@ -155,55 +118,62 @@ export default function SettingsPage() {
           {sync.error && <p role="alert" className="fade-in mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13.5px] font-semibold text-red-700 ring-1 ring-red-200">{t(sync.error)}</p>}
         </Card>
 
-        <Card title={t('Số liệu gốc')} icon={SlidersHorizontal}>
-          <dl className="space-y-0.5 text-[13.5px]">
-            <KV k={t('Kỳ đầu tiên')} v={data.settings.first_period} />
-            <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 sm:py-1.5">
-              <dt className="min-w-0 text-muted">{t('Số dư đầu kỳ đầu tiên')}</dt>
-              <dd>
-                <input
-                  inputMode="numeric"
-                  className="input-cell w-[7.5rem] rounded-xl border border-amber-300/60 px-2.5 py-2 text-right text-[15px] sm:w-40 sm:px-3 font-semibold tabular outline-none transition focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15"
-                  value={opening ?? fmt(data.settings.opening_balance, '0')}
-                  onFocus={(e) => { setOpening(String(data.settings.opening_balance)); e.currentTarget.select(); }}
-                  onChange={(e) => setOpening(e.target.value)}
-                  onBlur={() => { if (opening !== null) { const n = parseAmount(opening); if (Number.isFinite(n) && n !== data.settings.opening_balance) patchSettings({ opening_balance: n }); setOpening(null); } }}
-                  aria-label={t('Số dư đầu kỳ đầu tiên')}
-                />
-              </dd>
-            </div>
-            <KV k={t('Ngày nhận lương (đầu kỳ)')} v={data.settings.pay_day} />
-            <KV k={t('Hôm nay')} v={fmtDate(today)} />
-          </dl>
-        </Card>
-
-        <Card
-          title={t('Xuất dữ liệu / backup')} icon={Database}
-          hint={cloud ? t('Dữ liệu nằm trên tài khoản của bạn. Nên thỉnh thoảng tải file .zip về máy để có bản sao lưu riêng. CSV mở được bằng Excel (UTF-8 có BOM).') : t('Repo {r} trên GitHub là bản backup đầy đủ (mỗi lần lưu là một commit, có lịch sử). Có thể dùng “Download ZIP” trên GitHub hoặc git clone. CSV mở được bằng Excel (UTF-8 có BOM).', { r: config && !isCloud(config) ? config.repo : 'finance-data' })}
-          right={<IconAction label={t('Tải toàn bộ (.zip)')} kind="primary" onClick={zip}><Download size={19} aria-hidden="true" /></IconAction>}
-        >
-          {msg && <p className="fade-in mt-1 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
-          {!demo && <div className="mt-3"><div className="mb-1.5 text-[13px] font-semibold text-ink-2">{t('Khôi phục từ bản sao lưu')}</div><RestoreZip replace onDone={() => setMsg(t('Đã khôi phục dữ liệu từ bản sao lưu.'))} /></div>}
+        <Card title={t('Sao lưu / Nhập dữ liệu')} icon={Database}>
+          {msg && <p role="status" className="fade-in mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-[13.5px] font-medium text-emerald-800 ring-1 ring-emerald-200">{msg}</p>}
+          {demo ? (
+            <div className="flex justify-end"><Btn kind="primary" onClick={zip} data-backup=""><Download size={17} aria-hidden="true" />{t('Sao lưu')}</Btn></div>
+          ) : (
+            <RestoreZip
+              replace label={t('Nhập dữ liệu')} icon={<Upload size={17} aria-hidden="true" />}
+              lead={<Btn kind="primary" className="flex-1" onClick={zip} data-backup=""><Download size={17} aria-hidden="true" />{t('Sao lưu')}</Btn>}
+              onDone={() => setMsg(t('Đã khôi phục dữ liệu từ bản sao lưu.'))}
+            />
+          )}
         </Card>
       </div>
 
-      <Card title={t('Tải từng file ({n})', { n: names.length })} icon={FileDown} className="mt-3 sm:mt-4">
-        {phone ? (
-          <RowList
-            flat interactiveValue rows={names} rowKey={(n) => n}
-            title={(n) => <code className="break-all text-[12.5px] font-medium text-ink-2">{n}</code>}
-            sub={(n) => `${fmt(new TextEncoder().encode(files[n]).length)} B`}
-            value={(n) => <IconAction label={`${t('Tải')} ${n}`} onClick={() => one(n)}><Download size={18} aria-hidden="true" /></IconAction>}
-          />
-        ) : (
-        <DataTable
-          rows={names} rowKey={(n) => n} maxHeight="50vh"
-          cols={[
-            { key: 'n', header: t('File'), sticky: true, render: (n) => <code className="text-[13px] text-ink-2">{n}</code> },
-            { key: 's', header: t('Kích thước'), num: true, render: (n) => <span className="text-muted">{fmt(new TextEncoder().encode(files[n]).length)} B</span> },
-            { key: 'd', header: '', render: (n) => <IconAction label={`${t('Tải')} ${n}`} onClick={() => one(n)}><Download size={18} aria-hidden="true" /></IconAction> },
-          ]}
-        />
+      <Card
+        className="mt-3 sm:mt-4"
+        title={cloud ? t('Tài khoản') : t('Kết nối GitHub')} icon={cloud ? UserRound : KeyRound}
+        right={
+          <div className="flex gap-2">
+            {!demo && <IconAction label={t('Khoá ngay')} onClick={() => void lock()}><Lock size={19} aria-hidden="true" /></IconAction>}
+            <IconAction label={cloud ? t('Đăng xuất') : t('Đăng xuất / xoá token')} kind="danger" onClick={() => { if (confirm(cloud ? t('Đăng xuất khỏi thiết bị này? Thao tác chưa đồng bộ sẽ mất.') : t('Đăng xuất và xoá token + bản lưu tạm trên thiết bị này?\nDữ liệu trên GitHub không bị xoá. Thao tác chưa đồng bộ sẽ mất.'))) void logout(); }}>
+              <LogOut size={19} aria-hidden="true" />
+            </IconAction>
+          </div>
+        }
+        hint={<>{!demo && <p className="mb-2">{t('Mở lại app trong vòng 10 phút kể từ lần dùng gần nhất thì không cần nhập PIN. Muốn khoá ngay (ví dụ khi đưa máy cho người khác), bấm Khoá ngay.')}</p>}<p>{cloud ? t('Mất điện thoại: đổi mật khẩu ở đây để các thiết bị khác phải đăng nhập lại.') : t('Mất điện thoại: thu hồi token đó ngay trong GitHub → Settings → Developer settings → Fine-grained tokens.')}</p></>}
+      >
+        {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : (
+          <>
+            <button
+              type="button" onClick={() => setDetail((o) => !o)} aria-expanded={detail} aria-controls={detailId} data-conn-toggle=""
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl px-2 text-left text-[13.5px] font-semibold text-ink-2 transition-colors hover:bg-white/50"
+            >
+              <span>{detail ? t('Ẩn chi tiết') : t('Xem chi tiết')}</span>
+              <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-faint transition-transform duration-300 ${detail ? 'rotate-180' : ''}`} />
+            </button>
+            <Collapse open={detail} id={detailId}>
+              <div className="pt-1">
+              {isCloud(config) ? (
+                <>
+                  <dl className="space-y-0.5 text-[13.5px]">
+                    <KV k="Email" v={<span className="break-all">{config.email}</span>} />
+                    <KV k={t('Đăng nhập')} v={t('đã mã hoá bằng PIN trên thiết bị này')} />
+                  </dl>
+                  <ChangePassword />
+                </>
+              ) : config && !isCloud(config) ? (
+                <dl className="space-y-0.5 text-[13.5px]">
+                  <KV k={t('Repo dữ liệu')} v={<span className="break-all">{config?.owner}/{config?.repo}</span>} />
+                  <KV k={t('Nhánh')} v={config?.branch} />
+                  <KV k="Token" v={t('đã mã hoá bằng PIN trên thiết bị này')} />
+                </dl>
+              ) : null}
+              </div>
+            </Collapse>
+          </>
         )}
       </Card>
     </>

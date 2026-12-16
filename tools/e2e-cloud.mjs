@@ -174,6 +174,8 @@ await page.goto(`${BASE}/cai-dat/${Q}`);
 await page.waitForSelector('h1:has-text("Cài đặt"), main');
 await page.waitForSelector('[data-change-pw]');
 ok((await body()).includes('a@x.vn') && !(await body()).includes('Kết nối GitHub'), 'Cài đặt: thẻ Tài khoản hiện email (không còn thẻ GitHub)');
+await page.locator('[data-conn-toggle]').click(); // chi tiết tài khoản mặc định ẩn
+await page.waitForTimeout(500);
 await page.getByRole('button', { name: 'Đổi mật khẩu', exact: true }).click();
 await page.getByLabel('Mật khẩu mới').fill('ngan');
 await page.getByRole('button', { name: 'Lưu mật khẩu', exact: true }).click();
@@ -183,7 +185,7 @@ await page.getByLabel('Nhập lại mật khẩu').fill('matkhau-moi-456');
 await page.getByRole('button', { name: 'Lưu mật khẩu', exact: true }).click();
 await page.waitForSelector('text=Đã đổi mật khẩu.');
 ok(true, 'Đổi mật khẩu thành công');
-const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tải toàn bộ (.zip)' }).click()]);
+const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Sao lưu', exact: true }).click()]);
 const zipPath = 'shots/_cloud-backup.zip';
 await dl.saveAs(zipPath);
 ok(fs.statSync(zipPath).size > 200, 'Tải được bản sao lưu .zip');

@@ -29,7 +29,7 @@ function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value:
   return (
     <input
       inputMode="numeric" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
-      onFocus={(e) => { setV(value === undefined ? '' : String(value)); e.currentTarget.select(); }}
+      onFocus={(e) => { const el = e.currentTarget; setV(value === undefined ? '' : String(value)); window.setTimeout(() => el.select(), 0); /* chọn hết SAU khi ô vẽ lại số thô, kẻo gõ số mới bị nối vào số cũ */ }}
       onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-8 w-[5.4rem] px-1 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
     />
@@ -59,7 +59,7 @@ type Row =
   | { k: 'closing'; label: string; short?: string };
 
 export default function BudgetPage() {
-  const { model, data, today, setBudget, setClosing, copyBudget, applyBudget } = useApp();
+  const { model, data, today, setBudget, setClosing, copyBudget, applyBudget, patchSettings } = useApp();
   const first = data.settings.first_period;
   const phone = usePhone();
   const curP = periodOf(today);
@@ -151,6 +151,8 @@ export default function BudgetPage() {
   const planCell = (r: Row): ReactNode => {
     if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${cn(r.name)}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
     if (r.k === 'closing') return <NumCell compact={phone} allowEmpty label={t(r.label)} value={model.closing(p)} onCommit={(n) => setClosing(p, n)} />;
+    // Kỳ đầu tiên: số dư chuyển sang chính là số dư đầu kỳ do bạn nhập; các kỳ sau tự tính từ kỳ trước
+    if (r.k === 'calc' && r.item === 'Số dư chuyển sang' && p <= first) return <NumCell compact={phone} label={t('Số dư chuyển sang')} value={model.carry(p)} onCommit={(n) => patchSettings({ opening_balance: n ?? 0 })} />;
     if (r.k === 'calc') {
       const v = r.plan(plan);
       return <span className={`${r.tone ? `amt-${r.tone}` : ''} ${r.label.startsWith('Tỷ lệ trả nợ') ? debtTone(v) : ''}`}>{r.pct ? fmtPct(v, 1) : fmt(v, '–')}</span>;

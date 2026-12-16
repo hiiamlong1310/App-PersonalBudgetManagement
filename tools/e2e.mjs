@@ -301,15 +301,22 @@ await page.waitForTimeout(300);
 // Sửa tên danh mục theo từng ngôn ngữ (Cài đặt): tên mặc định cứng trong code, tên tự sửa lưu ở thiết bị
 {
   const card = page.locator('[data-catnames-card]');
+  const foldBtn = page.locator('#catnames > h2 > button');
+  const openFold = async () => { if ((await foldBtn.getAttribute('aria-expanded')) !== 'true') await foldBtn.click(); await card.waitFor(); await page.waitForTimeout(400); };
   const openLook = async () => { if (!(await lookPanel.count())) { await lookBtn.click(); await lookPanel.waitFor(); } };
   const langRadio = (re) => lookPanel.locator('[data-lang-group]').getByRole('radio', { name: re });
   const main = async () => page.locator('main').innerText();
+  ok(await foldBtn.getAttribute('aria-expanded') === 'false' && await card.count() === 0, 'Tên danh mục theo ngôn ngữ: mặc định thu gọn, chưa hiện danh sách');
+  await openFold();
   await card.scrollIntoViewIfNeeded();
-  ok(await card.count() === 1 && await card.getByRole('radio').count() === 4, 'Cài đặt: có mục sửa tên danh mục theo 4 ngôn ngữ');
+  ok(await foldBtn.getAttribute('aria-expanded') === 'true' && await card.count() === 1 && await card.getByRole('radio').count() === 4, 'Cài đặt: bấm vào thì xổ ra mục sửa tên danh mục theo 4 ngôn ngữ');
+  ok(await card.locator('[data-catname-en="6"]').innerText() === 'EN · Food & drink', 'Tên danh mục (Tiếng Việt): có dòng tiếng Anh “EN · Food & drink” để đối chiếu');
+  ok(await card.evaluate((c) => { const g = c.querySelector('[role=radiogroup]').getBoundingClientRect(), u = c.querySelector('ul').getBoundingClientRect(); return Math.abs(g.right - u.right) <= 2; }), 'Tên danh mục: nhóm nút ngôn ngữ nằm sát lề phải');
   ok(await card.locator('[data-catname="6"]').inputValue() === 'Ăn uống', 'Sửa tên danh mục: tab Tiếng Việt hiện tên gốc trong dữ liệu');
   await card.getByRole('radio', { name: 'English' }).click();
   await page.waitForTimeout(700);
   ok(await card.evaluate((c) => { const t = c.querySelector('[data-seg-thumb]'), b = c.querySelector('[aria-checked="true"]'); return !!t && !!b && Math.abs(new DOMMatrix(getComputedStyle(t).transform).m41 - b.offsetLeft) < 1.5 && Math.abs(t.offsetWidth - b.offsetWidth) < 1.5; }), 'Nhóm nút chọn: viên trắng trượt đúng tới nút đang chọn');
+  ok(await card.locator('[data-catname-en]').count() === 0, 'Tên danh mục: đang sửa English thì không lặp lại dòng EN');
   ok(await card.locator('[data-catname="6"]').inputValue() === 'Food & drink' && await card.locator('[data-catname-reset]').count() === 0, 'Sửa tên danh mục: English hiện tên mặc định (cứng trong code), chưa có nút đặt lại');
   await card.locator('[data-catname="6"]').fill('Meals');
   await card.locator('[data-catname-save]').click();
@@ -329,12 +336,14 @@ await page.waitForTimeout(300);
   ok((await main()).includes('Meals'), 'Tải lại: tên tự sửa vẫn còn (lưu ở thiết bị)');
   await page.locator('nav a[aria-label="Settings"]').click();
   await page.waitForSelector('h1:has-text("Settings")');
+  await openFold();
   ok(await card.getByRole('radio', { name: 'English', checked: true }).count() === 1, 'Sửa tên danh mục: mở lại tự chọn ngôn ngữ đang dùng cho tên danh mục');
   await card.locator('[data-catname-reset="6"]').click();
   await page.waitForTimeout(400);
   ok(await card.locator('[data-catname="6"]').inputValue() === 'Food & drink' && await card.locator('[data-catname-reset]').count() === 0, 'Đặt lại tên mặc định: về “Food & drink”');
   await card.getByRole('radio', { name: '한국어' }).click();
   ok(await card.locator('[data-catname="6"]').inputValue() === '식비', 'Sửa tên danh mục: 한국어 hiện tên mặc định 식비');
+  ok(await card.locator('[data-catname-en="6"]').innerText() === 'EN · Food & drink', 'Tên danh mục (한국어): dòng EN dùng tên English hiện hành (đã đặt lại → Food & drink)');
   await card.locator('[data-catname="6"]').fill('밥');
   await card.locator('[data-catname="6"]').press('Enter');
   await page.waitForTimeout(500);
@@ -349,6 +358,25 @@ await page.waitForTimeout(300);
   await page.waitForSelector('h1:has-text("Cài đặt")');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
+}
+// Cài đặt: thẻ kết nối nằm cuối, ẩn chi tiết (chỉ Khoá PIN + Đăng xuất); Sao lưu / Nhập dữ liệu gọn; bỏ Số liệu gốc và Tải từng file
+{
+  const txt = await page.locator('main').innerText();
+  ok(!/Số liệu gốc|Tải từng file|Xuất dữ liệu/.test(txt), 'Cài đặt: đã bỏ mục Số liệu gốc, Tải từng file, Xuất dữ liệu');
+  const heads = await page.locator('main h2').allInnerTexts();
+  ok(/Kết nối GitHub/.test(heads.at(-1)) && heads.some((h) => /Sao lưu \/ Nhập dữ liệu/.test(h)), `Cài đặt: thẻ Kết nối GitHub nằm cuối cùng (${heads.join(' | ')})`);
+  const tg = page.locator('[data-conn-toggle]');
+  ok(await tg.getAttribute('aria-expanded') === 'false' && await page.locator('[data-conn-toggle] + div[inert]').count() === 1, 'Kết nối GitHub: mặc định ẩn chi tiết (repo, nhánh, token)');
+  ok(await page.getByRole('button', { name: 'Khoá ngay' }).isVisible() && await page.getByRole('button', { name: /Đăng xuất/ }).isVisible(), 'Kết nối GitHub: mặc định chỉ thấy nút Khoá PIN và Đăng xuất');
+  await tg.click();
+  await page.waitForTimeout(500);
+  ok(await page.locator('[data-conn-toggle] + div[inert]').count() === 0 && await page.getByText('Repo dữ liệu').isVisible(), 'Kết nối GitHub: bấm “Xem chi tiết” thì hiện repo, nhánh, token');
+  await tg.click();
+  const bk = page.getByRole('button', { name: 'Sao lưu', exact: true }), im = page.getByRole('button', { name: 'Nhập dữ liệu', exact: true });
+  const bb = await bk.boundingBox(), ib = await im.boundingBox(), cb = await page.locator('main section:has(h2:has-text("Sao lưu / Nhập dữ liệu"))').boundingBox();
+  ok(bb && ib && ib.x > bb.x && Math.abs(ib.x + ib.width - (cb.x + cb.width)) <= 16 && bb.height >= 40, `Sao lưu / Nhập dữ liệu: hai nút cùng hàng, nút Nhập ở lề phải (${Math.round(bb.width)}px + ${Math.round(ib.width)}px)`);
+  const [dl] = await Promise.all([page.waitForEvent('download'), bk.click()]);
+  ok(/^finance-data-.*\.zip$/.test(dl.suggestedFilename()), 'Sao lưu: tải được file .zip');
 }
 await page.getByRole('button', { name: 'Khoá ngay' }).click();
 await page.waitForSelector('text=Nhập PIN');
@@ -386,6 +414,31 @@ const budgetTxt = await page.locator('main').innerText();
 ok(!/Mục tiêu năm|Mục tiêu tiết kiệm|Lộ trình mục tiêu|Chênh lệch so với mục tiêu|Tiết kiệm kế hoạch cộng dồn|Kế hoạch mỗi kỳ|Tổng 12 kỳ/.test(budgetTxt), 'Ngân sách: đã bỏ Mục tiêu năm, lộ trình, tiết kiệm cộng dồn, kế hoạch mỗi kỳ');
 const nRows = await page.locator('[data-plan-table] tbody tr[data-row]').count(), nIn = await page.locator('[data-plan-table] tbody input[inputmode=numeric]').count();
 ok(nRows >= 20 && nIn > 10, `Ngân sách: một bảng theo kỳ, ô kế hoạch sửa ngay trong bảng (${nRows} dòng, ${nIn} ô nhập)`);
+// Dư chuyển sang: kỳ đầu tiên nhập được (chính là số dư đầu kỳ), kỳ sau tự tính
+{
+  const carryRow = page.locator('[data-plan-table] tbody tr[data-row]').filter({ hasText: 'chuyển sang' }).first();
+  const carryIn = carryRow.locator('input[inputmode=numeric]');
+  const was = await carryIn.inputValue();
+  const srcRow = page.locator('[data-plan-table] tbody tr[data-row]').filter({ hasText: 'Tổng nguồn tiền' }).first().locator('td').nth(1);
+  const srcBefore = (await srcRow.innerText()).trim();
+  await carryIn.click();
+  await page.waitForTimeout(150);
+  await page.keyboard.type('12345000'); // chạm vào ô là chọn hết: gõ số mới thay số cũ
+  await carryIn.press('Enter');
+  await page.waitForTimeout(500);
+  ok(await carryIn.inputValue() === '12,345,000' && (await srcRow.innerText()).trim() !== srcBefore, `Ngân sách: nhập Dư chuyển sang của kỳ đầu tiên (${was} → 12,345,000), Tổng nguồn tiền cập nhật theo`);
+  await carryIn.click();
+  await page.waitForTimeout(150);
+  await page.keyboard.type(was.replace(/,/g, ''));
+  await carryIn.press('Enter');
+  await page.waitForTimeout(500);
+  ok(await carryIn.inputValue() === was, 'Ngân sách: trả lại số dư chuyển sang ban đầu');
+  await planSel.selectOption('2026-12');
+  await page.waitForTimeout(400);
+  ok(await page.locator('[data-plan-table] tbody tr[data-row]').filter({ hasText: 'chuyển sang' }).first().locator('input').count() === 0, 'Ngân sách: kỳ sau thì Dư chuyển sang tự tính, không nhập tay');
+  await planSel.selectOption('2026-11');
+  await page.waitForTimeout(300);
+}
 for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(400);
