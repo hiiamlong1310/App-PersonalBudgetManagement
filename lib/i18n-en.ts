@@ -582,6 +582,7 @@ export const EN: Record<string, string> = {
   'Thu nhập {a}; chi tiêu {b}, trả nợ {c}, tiết kiệm {e}; còn dư {d}': 'Income {a}; spending {b}, repayments {c}, savings {e}; left over {d}',
   'Cột trái: thu nhập (Lương + Tăng ca & thưởng + Thu khác). Cột phải: chi tiêu + trả nợ + tiết kiệm (gửi − rút tiết kiệm). Khung nét đứt: xanh = thu nhập còn dư; đỏ = đã chi, trả nợ và tiết kiệm nhiều hơn thu nhập (phần này lấy từ số dư đầu kỳ hoặc tiền vay). "Chênh lệch" ở góc = thu − chi & trả nợ: xanh khi thu vẫn nhiều hơn, còn lại đỏ.': 'Left: income (Salary + Overtime & bonus + Other income). Right: spending + repayments + savings (deposits − withdrawals). Dashed box: green = income left over; red = spending, repayments and savings exceed income (the extra came from the opening balance or loans). "Gap" in the corner = income − spending & repayments: green while income is higher, red otherwise.',
   'Cột trái: thu nhập (Lương + Tăng ca & thưởng + Thu khác). Cột phải: chi tiêu + trả nợ + tiết kiệm (gửi − rút tiết kiệm). Khung nét đứt: xanh = thu nhập còn dư; đỏ = đã chi, trả nợ và tiết kiệm nhiều hơn thu nhập (phần này lấy từ số dư đầu kỳ hoặc tiền vay). "Chênh lệch" ở góc = thu − chi & trả nợ: xanh khi thu vẫn nhiều hơn, còn lại đỏ. Chạm vào một khúc cột để xem lịch sử các khoản theo ngày.': 'Left: income (Salary + Overtime & bonus + Other income). Right: spending + repayments + savings (deposits − withdrawals). Dashed box: green = income left over; red = spending, repayments and savings exceed income (the extra came from the opening balance or loans). "Gap" in the corner = income − spending & repayments: green while income is higher, red otherwise. Tap a bar segment to see its transactions day by day.',
+  'Xem lịch sử {n} theo ngày': 'View {n} history by day',
   'Xem lịch sử {n} theo ngày, {v}': 'View {n} history by day, {v}',
   'Chạm vào một khúc cột để xem lịch sử theo ngày': 'Tap a bar segment to see its history by day',
   'Lịch sử theo ngày': 'History by day',
@@ -640,6 +641,9 @@ export const EN: Record<string, string> = {
   'Đã đọc hết': 'All read',
   'Xem chi tiết là đã đọc.': 'Opening the details marks it as read.',
   'Tắt thông báo': 'Turn off notifications',
+  'Chạm vào khối màu để xem lịch sử khoản đó, chạm chỗ trống trong cột để xem chi tiết ngày.': 'Tap a colored block to see that item\'s history, or empty space in the column for that day\'s details.',
+  'Lịch sử': 'History',
+  'Chạm vào cột để xem lịch sử theo ngày.': 'Tap a column to see its history by day.',
   'Chạm vào cột để xem chi tiết từng ngày.': 'Tap a column to see that day\'s details.',
 
   // ── Ngôn ngữ tên danh mục ──

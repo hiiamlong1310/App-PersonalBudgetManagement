@@ -5,6 +5,7 @@ import { FIXED_ORDERS, FLEX_ORDERS } from '@/lib/domain/categories';
 import type { DailyPoint } from '@/lib/domain/daily';
 import type { Model } from '@/lib/domain/model';
 import type { DayRow } from '@/lib/domain/report';
+import type { HistKey } from '@/components/InOutHistory';
 import { IconAction } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { DailyChart, type Range } from './DailyChart';
@@ -14,9 +15,11 @@ export { lastWeek, type Range } from './DailyChart';
 export type DailySel = 'flex' | 'fixed' | `c${number}`;
 
 /** Báo cáo: biểu đồ chi theo ngày; chọn danh mục để xem riêng một khoản. */
-export function ParetoDaily({ days, model, period, range, onRange, sel, onSel, onTable }: {
+export function ParetoDaily({ days, model, period, range, onRange, sel, onSel, onTable, onHist }: {
   days: DayRow[]; model: Model; period: string; range: Range; onRange: (r: Range) => void;
   sel: DailySel; onSel: (s: DailySel) => void; onTable: () => void;
+  /** Mở lịch sử theo ngày: một khối màu của cột → danh mục đó; nút "Lịch sử" → phạm vi đang chọn. */
+  onHist?: (k: HistKey) => void;
 }) {
   const order = sel.startsWith('c') ? Number(sel.slice(1)) : null;
   const flexGroup = sel === 'flex' || (order !== null && (FLEX_ORDERS as readonly number[]).includes(order));
@@ -73,6 +76,7 @@ export function ParetoDaily({ days, model, period, range, onRange, sel, onSel, o
     <DailyChart
       points={points} orders={orders} model={model} range={range} onRange={onRange} title={t('Chi theo ngày')}
       extra={<>{select}{tableBtn}</>}
+      onPick={onHist && ((o) => onHist(`c${o}`))} onSummary={onHist && (() => onHist(sel))}
     />
   );
 }

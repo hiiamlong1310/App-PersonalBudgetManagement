@@ -14,7 +14,7 @@ export interface Col<T> {
 
 /** Bảng thống nhất: nền trắng mờ, tiêu đề dính trên, cột đầu dính trái, cuộn trong khung. */
 export function DataTable<T>({
-  cols, rows, footer, rowKey, rowClass, rowStyle, maxHeight, onRowClick, flat, compact, fixed, swapKey,
+  cols, rows, footer, rowKey, rowClass, rowStyle, maxHeight, onRowClick, flat, compact, fixed, swapKey, rowCan,
 }: {
   cols: Col<T>[]; rows: T[]; footer?: ReactNode; rowKey: (r: T, i: number) => string;
   rowClass?: (r: T, i: number) => string | undefined; rowStyle?: (r: T, i: number) => CSSProperties | undefined;
@@ -27,6 +27,8 @@ export function DataTable<T>({
   fixed?: boolean;
   /** Đổi giá trị này (vd. nhóm đang lọc) thì phần thân bảng mờ vào nhẹ thay vì đổi cái rụp. Bỏ trống = không hiệu ứng. */
   swapKey?: string;
+  /** Dòng nào bấm được (mặc định: tất cả khi có `onRowClick`). */
+  rowCan?: (r: T) => boolean;
 }) {
   return (
     <div
@@ -44,8 +46,10 @@ export function DataTable<T>({
         <tbody key={swapKey} className={swapKey ? 'tbl-swap' : undefined}>
           {rows.map((r, i) => (
             <tr
-              key={rowKey(r, i)} className={`${rowClass?.(r, i) ?? ''} ${onRowClick ? 'clickable' : ''}`} style={rowStyle?.(r, i)}
-              onClick={onRowClick ? () => onRowClick(r) : undefined}
+              key={rowKey(r, i)} className={`${rowClass?.(r, i) ?? ''} ${onRowClick && (rowCan?.(r) ?? true) ? 'clickable' : ''}`} style={rowStyle?.(r, i)}
+              onClick={onRowClick && (rowCan?.(r) ?? true) ? () => onRowClick(r) : undefined}
+              tabIndex={onRowClick && (rowCan?.(r) ?? true) ? 0 : undefined}
+              onKeyDown={onRowClick && (rowCan?.(r) ?? true) ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(r); } } : undefined}
             >
               {cols.map((c) => (
                 <td key={c.key} className={`${c.num ? 'num' : ''} ${c.sticky ? 'sticky-col' : ''} ${c.className?.(r, i) ?? ''}`} style={c.style?.(r, i)}>

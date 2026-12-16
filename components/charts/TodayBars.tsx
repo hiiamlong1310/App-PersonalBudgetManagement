@@ -11,12 +11,12 @@ const clip = (s: string, n = 9) => (s.length > n ? `${s.slice(0, n - 1)}…` : s
  * Hôm nay theo danh mục: khung nét đứt = được chi, cột màu = đã chi (số ở đáy cột).
  * Dưới tên danh mục là số còn được chi (đỏ khi đã vượt, "—" khi hôm nay không có lịch).
  */
-export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) {
+export function TodayBars({ rows, slim, onPick }: { rows: TodayRow[]; slim?: boolean; onPick?: (name: string) => void }) {
   // Khoản chi bất cứ lúc nào: khung = ngân sách còn lại của cả kỳ (đầu ngày), số dưới tên = còn trong kỳ
   const data = rows.map((r) => {
     const any = r.kind === 'anytime';
     return {
-      name: shortCat(cn(r.name)), allowed: any ? Math.max(0, Math.round(r.Er)) : Math.round(r.H), spent: r.I, color: r.color,
+      cat: r.name, name: shortCat(cn(r.name)), allowed: any ? Math.max(0, Math.round(r.Er)) : Math.round(r.H), spent: r.I, color: r.color,
       left: any ? Math.round(r.Er - r.I) : Math.round(r.J), idle: any ? r.C === 0 : r.H === 0 && r.I === 0,
     };
   });
@@ -41,10 +41,15 @@ export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) 
   return (
     <>
       <ChartBox height={slim ? 180 : 224}>
-        <BarChart data={data} barGap={-30} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+        <BarChart
+          data={data} barGap={-30} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}
+          // Chạm vào cột (hoặc chỗ trống phía trên cột) → lịch sử theo ngày của danh mục đó
+          onClick={onPick ? (s) => { const i = Number((s as unknown as { activeIndex?: string | number | null }).activeIndex); const d = Number.isInteger(i) ? data[i] : undefined; if (d) onPick(d.cat); } : undefined}
+          style={onPick ? { cursor: 'pointer' } : undefined}
+        >
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="name" interval={0} tick={Tick} tickLine={false} axisLine={false} height={38} />
-          <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'allowed' ? t('Được chi') : t('Đã chi')]} />
+          {!onPick && <Tooltip {...TIP} formatter={(v, n) => [fmt(Number(v)), n === 'allowed' ? t('Được chi') : t('Đã chi')]} />}
           <Bar dataKey="allowed" barSize={30} radius={[8, 8, 2, 2]} {...DASH} {...A} />
           <Bar dataKey="spent" barSize={30} radius={[8, 8, 2, 2]} {...A} animationBegin={150}>
             {data.map((d) => <Cell key={d.name} fill={d.color} />)}
@@ -53,6 +58,7 @@ export function TodayBars({ rows, slim }: { rows: TodayRow[]; slim?: boolean }) 
         </BarChart>
       </ChartBox>
       <Legend items={[{ label: 'Được chi', box: 'dashed' }, { label: 'Đã chi', color: 'var(--color-brand-500)' }, ...(slim ? [] : [{ label: 'Số dưới tên: còn được chi' }, ...(hasAny ? [{ label: 'Sinh hoạt, Khác…: tính cả kỳ' }] : [])])]} />
+      {onPick && <p className="mt-1.5 text-[12px] text-faint">{t('Chạm vào cột để xem lịch sử theo ngày.')}</p>}
     </>
   );
 }

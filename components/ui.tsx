@@ -268,6 +268,8 @@ function useIdleReady(on: boolean) {
 
 /** Đang mở khung: tạm dừng nền chuyển động để máy dồn sức cho hiệu ứng của khung. */
 let openModals = 0;
+/** Các cửa sổ đang mở, theo thứ tự mở (cuối = trên cùng). */
+const modalStack: symbol[] = [];
 const markModal = (d: 1 | -1) => {
   openModals = Math.max(0, openModals + d);
   document.documentElement.classList.toggle('modal-open', openModals > 0);
@@ -308,15 +310,20 @@ export function Modal({ open, onClose, title, children, footer, wide, keepMounte
   const panel = useRef<HTMLDivElement>(null);
   const warm = useIdleReady(!!keepMounted);
   const id = useId();
+  // Esc chỉ đóng cửa sổ trên cùng (mở sau cùng); onClose lấy qua ref để đổi hàm không làm cửa sổ đổi thứ tự trong chồng
+  const closeRef = useRef(onClose);
+  useLayoutEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const me = Symbol();
+    modalStack.push(me);
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape' && modalStack[modalStack.length - 1] === me) closeRef.current(); };
     window.addEventListener('keydown', h);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     markModal(1);
-    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; markModal(-1); };
-  }, [open, onClose]);
+    return () => { window.removeEventListener('keydown', h); modalStack.splice(modalStack.indexOf(me), 1); document.body.style.overflow = prev; markModal(-1); };
+  }, [open]);
   const hidden = !mounted;
   // Điện thoại: vuốt xuống từ thanh nắm / tiêu đề, hoặc vuốt từ trái sang phải để đóng. Cửa sổ đã dùng lướt ngang
   // (Nhập nhanh) thì vuốt phải chỉ đóng khi không còn mục trước đó để lùi.

@@ -29,7 +29,7 @@ function Dot({ color, className = '' }: { color: string; className?: string }) {
  * Time-Line của kỳ (tab Hôm nay): dải ngày cuộn ngang, mở sẵn từ hôm nay (7 ngày).
  * Chấm xanh = ngày có lịch chi, chấm cam = ngày có nhắc việc (có cả hai thì 2 chấm). Chạm một ngày để xem chi tiết.
  */
-export function Timeline({ d, today }: { d: TodayReport; today: ISODate }) {
+export function Timeline({ d, today, onPick }: { d: TodayReport; today: ISODate; onPick?: (order: number) => void }) {
   const { model } = useApp();
   const days = useMemo(() => periodTimeline(model, d), [model, d]);
   const [sel, setSel] = useState<ISODate>(d.date);
@@ -137,7 +137,9 @@ export function Timeline({ d, today }: { d: TodayReport; today: ISODate }) {
               <li key={s.order} className="flex items-center justify-between gap-2 text-[14px]">
                 <span className="inline-flex min-w-0 items-center gap-2 font-medium text-ink">
                   <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
-                  <span className="truncate">{cn(s.name)}</span>
+                  {onPick
+                    ? <button type="button" onClick={() => onPick(s.order)} data-tl-hist={s.order} title={t('Xem lịch sử {n} theo ngày', { n: cn(s.name) })} className="-my-1 inline-flex min-h-9 min-w-0 touch-manipulation items-center gap-0.5 rounded-lg px-1 py-1 transition active:bg-slate-900/[.06]"><span className="truncate">{cn(s.name)}</span><ChevronRight size={14} className="shrink-0 opacity-50" aria-hidden="true" /></button>
+                    : <span className="truncate">{cn(s.name)}</span>}
                   <span className="shrink-0 rounded-full bg-blue-600/10 px-2 py-0.5 text-[11.5px] font-semibold text-blue-800">{t('Lịch chi')}</span>
                 </span>
                 {s.per === undefined ? null : s.per > 0

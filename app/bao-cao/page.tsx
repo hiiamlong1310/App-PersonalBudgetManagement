@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowRightLeft, Table2 } from 'lucide-react';
+import { ArrowRightLeft, ChevronRight, Table2 } from 'lucide-react';
 import { InOutHistory, type HistKey } from '@/components/InOutHistory';
 import { ParetoDaily, type DailySel, type Range } from '@/components/charts/ParetoDaily';
 import { Waterfall } from '@/components/charts/Waterfall';
@@ -21,7 +21,7 @@ import { cn, t } from '@/lib/i18n';
 const shortCat = (n: string) => n.split(' & ')[0];
 
 /** Một dòng của bảng Thực tế – Kế hoạch. `good`: 1 = cao hơn kế hoạch là tốt (thu, tiết kiệm), −1 = thấp hơn là tốt (chi), 0 = không tô màu. */
-interface FlowRow { k: string; short?: string; a: number; p: number; color: string; good: 1 | -1 | 0; bold?: boolean; tone?: Tone | 'signed' }
+interface FlowRow { k: string; hk?: HistKey; short?: string; a: number; p: number; color: string; good: 1 | -1 | 0; bold?: boolean; tone?: Tone | 'signed' }
 
 export default function ReportPage() {
   const { model, today } = useApp();
@@ -36,13 +36,13 @@ export default function ReportPage() {
 
   const flowRows: FlowRow[] = [
     { k: 'Đầu kỳ (số dư chuyển sang)', short: 'Đầu kỳ', a: r.actual.open, p: r.plan.open, color: COLORS.balance, good: 0 },
-    { k: '+ Thu nhập', a: r.actual.income, p: r.plan.income, color: COLORS.income, good: 1, tone: 'in' },
-    { k: '+ Vay', a: r.actual.loan, p: r.plan.loan, color: COLORS.loan, good: 0, tone: 'loan' },
-    { k: '+ Rút tiết kiệm', a: r.actual.withdraw, p: r.plan.withdraw, color: COLORS.saving, good: 0, tone: 'in' },
-    { k: '− Chi cố định', a: r.actual.fixed, p: r.plan.fixed, color: COLORS.fixed, good: -1, tone: 'out' },
-    { k: '− Chi linh động', a: r.actual.flex, p: r.plan.flex, color: COLORS.flex, good: -1, tone: 'out' },
-    { k: '− Trả nợ', a: r.actual.repay, p: r.plan.repay, color: COLORS.debt, good: -1, tone: 'out' },
-    { k: '− Gửi tiết kiệm', a: r.actual.deposit, p: r.plan.deposit, color: COLORS.saving, good: 1, tone: 'save' },
+    { k: '+ Thu nhập', hk: 'income', a: r.actual.income, p: r.plan.income, color: COLORS.income, good: 1, tone: 'in' },
+    { k: '+ Vay', hk: 'loan', a: r.actual.loan, p: r.plan.loan, color: COLORS.loan, good: 0, tone: 'loan' },
+    { k: '+ Rút tiết kiệm', hk: 'withdraw', a: r.actual.withdraw, p: r.plan.withdraw, color: COLORS.saving, good: 0, tone: 'in' },
+    { k: '− Chi cố định', hk: 'fixed', a: r.actual.fixed, p: r.plan.fixed, color: COLORS.fixed, good: -1, tone: 'out' },
+    { k: '− Chi linh động', hk: 'flex', a: r.actual.flex, p: r.plan.flex, color: COLORS.flex, good: -1, tone: 'out' },
+    { k: '− Trả nợ', hk: 'repay', a: r.actual.repay, p: r.plan.repay, color: COLORS.debt, good: -1, tone: 'out' },
+    { k: '− Gửi tiết kiệm', hk: 'deposit', a: r.actual.deposit, p: r.plan.deposit, color: COLORS.saving, good: 1, tone: 'save' },
     { k: 'Số dư cuối kỳ (sổ sách)', short: 'Số dư cuối kỳ', a: r.actual.close, p: r.plan.close, color: COLORS.balance, good: 0, bold: true },
     { k: 'Kết quả kỳ (thu − chi − trả nợ)', short: 'Kết quả kỳ', a: r.actual.result, p: r.plan.result, color: COLORS.income, good: 1, bold: true, tone: 'signed' },
   ];
@@ -83,7 +83,7 @@ export default function ReportPage() {
     { key: 'w', header: t('Thứ'), render: (d) => <span className="text-muted">{t(WEEKDAY_LABEL[d.weekday])}</span> },
     ...SPEND_ORDERS.map((o): Col<DayRow> => ({
       key: `c${o}`, header: shortCat(model.label(o)), num: true,
-      render: (d) => fmt(d.flex[o] ?? d.fixed[o] ?? 0),
+      render: (d) => { const v = d.flex[o] ?? d.fixed[o] ?? 0; return v > 0 ? <button type="button" data-day-cat={o} onClick={() => setHist(`c${o}`)} aria-label={t('Xem lịch sử {n} theo ngày', { n: model.label(o) })} className="amt cursor-pointer rounded px-1 underline decoration-slate-400/60 decoration-dotted underline-offset-2 hover:bg-white/60">{fmt(v)}</button> : fmt(v); },
       style: (d) => {
         const v = d.flex[o] ?? d.fixed[o] ?? 0;
         return v > 0 ? { background: scaleBg(model.color(o), v, maxBy[o]) } : undefined;
@@ -113,7 +113,7 @@ export default function ReportPage() {
 
     {/* 2. Chi theo ngày: chọn danh mục; bảng số liệu nằm trong nút */}
     <Card className="mb-3">
-      <ParetoDaily days={r.daily} model={model} period={period} range={range} onRange={setRange} sel={sel} onSel={setSel} onTable={() => setDayOpen(true)} />
+      <ParetoDaily days={r.daily} model={model} period={period} range={range} onRange={setRange} sel={sel} onSel={setSel} onTable={() => setDayOpen(true)} onHist={setHist} />
     </Card>
   </Swap>
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,7 +132,7 @@ export default function ReportPage() {
       <Modal open={flowOpen} onClose={() => setFlowOpen(false)} wide title={t('Dòng tiền: thực tế và kế hoạch')}>
         <p className="mb-2.5 text-[13px] leading-snug text-muted">{t('Gap = Thực tế − Kế hoạch. Xanh: đúng hướng tốt (thu nhiều hơn, chi ít hơn kế hoạch); đỏ: ngược lại.')}</p>
         <div data-flow-table="">
-          <DataTable compact flat={false} rows={flowRows} rowKey={(x) => x.k} rowClass={(x) => (x.bold ? 'total' : '')} cols={flowCols} />
+          <DataTable compact flat={false} rows={flowRows} rowKey={(x) => x.k} rowClass={(x) => (x.bold ? 'total' : '')} cols={flowCols} onRowClick={(x) => x.hk && setHist(x.hk)} rowCan={(x) => !!x.hk} />
         </div>
       </Modal>
 
@@ -148,7 +148,7 @@ export default function ReportPage() {
               details={(d) => SPEND_ORDERS
                 .map((o) => [o, d.flex[o] ?? d.fixed[o] ?? 0] as const)
                 .filter(([, v]) => v > 0)
-                .map(([o, v]): [string, ReactNode] => [model.label(o), <Money key={o} v={v} tone="out" />])}
+                .map(([o, v]): [ReactNode, ReactNode] => [<button key={o} type="button" data-day-cat={o} onClick={() => setHist(`c${o}`)} aria-label={t('Xem lịch sử {n} theo ngày', { n: model.label(o) })} className="inline-flex min-h-8 cursor-pointer items-center gap-0.5 text-left font-medium text-ink underline decoration-slate-400/60 decoration-dotted underline-offset-2">{model.label(o)}<ChevronRight size={13} aria-hidden="true" className="text-faint" /></button>, <Money key={`m${o}`} v={v} tone="out" />])}
             />
           ) : (
             <DataTable

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Bar, CartesianGrid, ComposedChart, DefaultTooltipContent, Line, ReferenceLine, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { COLORS } from '@/lib/domain/categories';
@@ -25,13 +26,31 @@ export function lastWeek<T extends { isToday: boolean; isFuture: boolean }>(days
   return days.slice(end - 6, end + 1);
 }
 
+/** Dòng số chốt "Đã dùng … Nhịp đều …"; có `onClick` thì cả dòng là nút mở lịch sử theo ngày (mũi tên ở cuối dòng). */
+function SummaryRow({ onClick, children }: { onClick?: () => void; children: ReactNode }) {
+  const cls = 'mt-2 flex items-center gap-x-4 text-[13px] text-muted';
+  if (!onClick) return <div className={`${cls} flex-wrap gap-y-1`}>{children}</div>;
+  return (
+    <button
+      type="button" data-daily-hist="" onClick={onClick} aria-label={t('Lịch sử theo ngày')} title={t('Lịch sử theo ngày')}
+      className={`${cls} -mx-1.5 min-h-10 w-[calc(100%+12px)] cursor-pointer touch-manipulation rounded-xl px-1.5 text-left transition active:bg-slate-900/[.05] focus-visible:ring-2 focus-visible:ring-brand-500/50`}
+    >
+      {children}<ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-faint" />
+    </button>
+  );
+}
+
 /**
  * Pareto theo ngày: cột chồng theo danh mục (trái) + đường % luỹ kế so với ngân sách (phải)
  * + đường nhịp chi đều (nếu có). Dùng chung cho Báo cáo và chi tiết cảnh báo ở Hôm nay.
  */
-export function DailyChart({ points, orders, model, range, onRange, title, extra, heading = 'h2' }: {
+export function DailyChart({ points, orders, model, range, onRange, title, extra, heading = 'h2', onPick, onSummary }: {
   points: DailyPoint[]; orders: readonly number[]; model: Model; range: Range; onRange: (r: Range) => void;
   title: string; extra?: ReactNode; heading?: 'h2' | 'h3';
+  /** Chạm vào một khối màu của cột → lịch sử theo ngày của danh mục đó (chạm chỗ trống trong cột vẫn hiện chú thích của ngày). */
+  onPick?: (order: number) => void;
+  /** Chạm vào nút "Lịch sử" cạnh dòng "Đã dùng … Nhịp đều" → lịch sử theo ngày của phạm vi đang xem. */
+  onSummary?: () => void;
 }) {
   const week = range === '7';
   // 7 ngày: vẽ cả kỳ nhưng chỉ thấy 7 cột, cuộn ngang để xem thêm; mở sẵn ở 7 ngày gần nhất
@@ -114,7 +133,12 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
             labelFormatter={(l) => String(l).replace('|', ' ')}
             formatter={(v, n) => (n === 'cum' ? [`${(Number(v) * 100).toFixed(0)}%`, t('% luỹ kế')] : n === 'pace' ? [`${(Number(v) * 100).toFixed(0)}%`, t('Nhịp chi đều')] : n === 'total' ? [fmt(Number(v)), t('Tổng')] : [fmt(Number(v)), String(n)])}
           />
-          {orders.map((o) => <Bar key={o} yAxisId="l" dataKey={`c${o}`} name={model.label(o)} stackId="s" fill={model.color(o)} maxBarSize={44} {...BORDER} {...A} />)}
+          {orders.map((o) => (
+            <Bar
+              key={o} yAxisId="l" dataKey={`c${o}`} name={model.label(o)} stackId="s" fill={model.color(o)} maxBarSize={44} {...BORDER} {...A}
+              {...(onPick ? { cursor: 'pointer', onClick: (_: unknown, __: number, e: { stopPropagation?: () => void }) => { e?.stopPropagation?.(); setArmed(false); onPick(o); } } : {})}
+            />
+          ))}
           {week && (
             <Line
               yAxisId="l" dataKey="total" name="total" stroke="none" dot={false} activeDot={false} legendType="none" {...A}
@@ -137,10 +161,10 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
         {extra && <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto">{extra}</div>}
       </div>
       {last && (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+        <SummaryRow onClick={onSummary}>
           <span>{t('Đã dùng')} <b className={`amt font-display text-[15px] ${ahead || (last.cum ?? 0) > 1 ? 'amt-out' : 'text-ink'}`}>{Math.round((last.cum ?? 0) * 100)}%</b></span>
           {last.pace !== undefined && <span>{t('Nhịp đều')} <b className="amt font-display text-[15px] text-ink">{Math.round(last.pace * 100)}%</b></span>}
-        </div>
+        </SummaryRow>
       )}
       <div ref={wrapRef} data-daily-chart="" onClick={() => setArmed(true)} className="min-w-0">
       {week ? (
@@ -162,7 +186,7 @@ export function DailyChart({ points, orders, model, range, onRange, title, extra
         ...(hasPace ? [{ label: 'Nhịp chi đều', line: 'dotted' as const, color: '#94a3b8' }] : []),
         { label: 'Mốc 100%', line: 'dashed' as const, color: COLORS.red },
       ]} />
-      <p className="mt-1.5 text-[12px] text-faint">{t('Chạm vào cột để xem chi tiết từng ngày.')}</p>
+      <p className="mt-1.5 text-[12px] text-faint">{onPick ? t('Chạm vào khối màu để xem lịch sử khoản đó, chạm chỗ trống trong cột để xem chi tiết ngày.') : t('Chạm vào cột để xem chi tiết từng ngày.')}</p>
     </div>
   );
 }

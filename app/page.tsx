@@ -8,6 +8,7 @@ import { Timeline } from '@/components/Timeline';
 import { Card, Money, PageTitle, Seg } from '@/components/ui';
 import { DataTable, type Col } from '@/components/table/DataTable';
 import { useHoldHeight } from '@/components/useHoldHeight';
+import { InOutHistory, type HistKey } from '@/components/InOutHistory';
 import { usePhone } from '@/lib/useMedia';
 import { addDays, fmtDM, WEEKDAY_LABEL, weekday } from '@/lib/domain/dates';
 import { mixWhite } from '@/lib/domain/colorScale';
@@ -39,6 +40,9 @@ export default function TodayPage() {
   // Lịch sắp tới / nhắc việc luôn tính từ hôm nay thật, kể cả khi đang xem một ngày khác
   const dNow = useMemo(() => (D === today ? d : buildToday(model, today)), [model, D, today, d]);
   const [show, setShow] = useState<'can' | 'all'>('can');
+  // Chạm vào danh mục / cột / dòng bảng / số "Đã chi" → popup Lịch sử theo ngày (cả kỳ đang xem)
+  const [hist, setHist] = useState<HistKey | null>(null);
+  const openCat = (name: string) => { const o = model.byName.get(name)?.order; if (o !== undefined) setHist(`c${o}`); };
   // Chuyển ngày: nút ‹ › hoặc vuốt ngang trên thẻ chính
   const go = (n: number) => { const x = addDays(D, n); setPicked(x === today ? '' : x); };
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -135,7 +139,7 @@ export default function TodayPage() {
             </div>
             <div className={`mt-2.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[13px] font-medium sm:mt-3 ${hero.label}`}>
               <span>{t('Được chi')} <b className="amt font-display text-[15px] text-ink">{fmt(d.allowed, '0')}</b></span>
-              <span>{t('Đã chi')} <b className="font-display text-[15px]"><Money v={d.spent} tone="out" zero="0" /></b></span>
+              <button type="button" onClick={() => setHist('flex')} data-hist-open="flex" title={t('Xem lịch sử {n} theo ngày', { n: t('Chi linh động') })} className="-my-1 inline-flex min-h-9 touch-manipulation items-baseline gap-1 rounded-lg px-1.5 py-1 transition active:bg-white/50">{t('Đã chi')} <b className="font-display text-[15px]"><Money v={d.spent} tone="out" zero="0" /></b><ChevronRight size={14} className="self-center opacity-60" aria-hidden="true" /></button>
             </div>
           </section>
         </div>
@@ -144,11 +148,11 @@ export default function TodayPage() {
           title={t('Theo danh mục')} className="lg:h-full"
           right={<Seg label={t('Hạng mục hiển thị')} value={show} onChange={setShow} options={[{ id: 'can', label: t('Có thể chi') }, { id: 'all', label: t('Tất cả') }]} />}
         >
-          {barRows.length > 0 ? <TodayBars rows={barRows} slim={phone} /> : <p className="py-10 text-center text-[14px] text-faint">{t('Hôm nay chưa có khoản nào có thể chi.')}</p>}
+          {barRows.length > 0 ? <TodayBars rows={barRows} slim={phone} onPick={openCat} /> : <p className="py-10 text-center text-[14px] text-faint">{t('Hôm nay chưa có khoản nào có thể chi.')}</p>}
         </Card>
       </div>
 
-      <Timeline d={dNow} today={today} />
+      <Timeline d={dNow} today={today} onPick={(o) => setHist(`c${o}`)} />
 
       <div ref={hold.card} className={swapped ? 'no-grow' : undefined}>
       <Card
@@ -156,7 +160,7 @@ export default function TodayPage() {
           right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={pickGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
           hint={t('Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
         >
-            <DataTable compact flat={phone} fixed={phone} swapKey={swapped ? grp : undefined} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
+            <DataTable compact flat={phone} fixed={phone} onRowClick={(r) => openCat(r.name)} swapKey={swapped ? grp : undefined} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">
                 <td className="sticky-col">{t('Tổng')}</td>
                 <td className="num">{fmt(sumC)}</td>
@@ -165,6 +169,7 @@ export default function TodayPage() {
             } />
       </Card>
       </div>
+      <InOutHistory open={hist} onClose={() => setHist(null)} model={model} from={d.start} to={d.end} today={today} />
       <div ref={hold.pad} data-hold-pad="" aria-hidden="true" />
     </>
   );

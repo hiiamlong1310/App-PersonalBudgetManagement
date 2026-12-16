@@ -528,6 +528,46 @@ ok(await page.getByRole('heading', { name: 'Lịch chi sắp tới' }).count() =
 const tlY = await page.getByRole('heading', { name: 'Time-Line' }).boundingBox();
 const tbY = await page.getByRole('heading', { name: 'Chi tiết từng danh mục' }).boundingBox();
 ok(tlY && tbY && tlY.y < tbY.y, `Hôm nay: Time-Line nằm trên Chi tiết từng danh mục (${tlY && Math.round(tlY.y)} < ${tbY && Math.round(tbY.y)})`);
+// Hôm nay: chạm bất kỳ thành phần nào (thẻ chính, cột biểu đồ, tên khoản ở Time-Line, dòng của bảng) → lịch sử theo ngày
+{
+  const hd = page.getByRole('dialog', { name: /Lịch sử theo ngày/ });
+  const shut = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(450); };
+  const histOf = async () => {
+    await hd.waitFor();
+    await page.waitForTimeout(800);
+    const b = await hd.evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight }; });
+    return { txt: await hd.innerText(), inView: b.top >= -1 && b.bottom <= b.vh + 1, key: await hd.locator('[data-hist]').getAttribute('data-hist') };
+  };
+  await page.locator('[data-hist-open="flex"]').first().click();
+  let h = await histOf();
+  ok(h.key === 'flex' && /Chi linh động/.test(h.txt) && h.inView, 'Hôm nay: chạm “Đã chi” trên thẻ chính → lịch sử theo ngày của Chi linh động, nằm gọn trong màn hình');
+  await shut();
+  const barEl = page.locator('main .recharts-bar-rectangle path').first();
+  await barEl.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(900);
+  const bb = await barEl.boundingBox();
+  await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  h = await histOf();
+  ok(/^c\d+$/.test(h.key ?? '') && h.inView, `Hôm nay: chạm cột biểu đồ “Theo danh mục” → lịch sử theo ngày của riêng danh mục đó (${h.key})`);
+  await shut();
+  const tlDays = page.locator('[data-tl-day]');
+  for (let i = 0, n = await tlDays.count(); i < n && await page.locator('[data-tl-hist]').count() === 0; i++) { await tlDays.nth(i).click(); await page.waitForTimeout(100); }
+  const tlBtn = page.locator('[data-tl-hist]').first();
+  await tlBtn.scrollIntoViewIfNeeded();
+  await tlBtn.click();
+  h = await histOf();
+  ok(/^c\d+$/.test(h.key ?? '') && h.inView, 'Hôm nay: chạm tên khoản trong Lịch chi của Time-Line → lịch sử theo ngày của danh mục đó');
+  await shut();
+  const trow = page.locator('main table tbody tr.clickable').first();
+  await trow.scrollIntoViewIfNeeded();
+  const trName = (await trow.locator('td').first().innerText()).split('\n')[0].trim();
+  await trow.click();
+  h = await histOf();
+  ok(/^c\d+$/.test(h.key ?? '') && h.inView && h.txt.includes(trName), `Hôm nay: chạm dòng “${trName}” trong Chi tiết từng danh mục → lịch sử theo ngày của danh mục đó`);
+  await shut();
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForTimeout(200);
+}
 // Điện thoại (thuận tay phải): nút nằm sát lề phải thẻ, chú thích số dưới tên đã bỏ
 if (await page.evaluate(() => window.innerWidth < 768)) {
   const edge = async (sel) => page.locator(sel).first().evaluate((el) => { const c = el.closest('section').getBoundingClientRect(), r = el.getBoundingClientRect(); return Math.round(c.right - r.right); });
@@ -721,6 +761,15 @@ const incCells = (await page.locator('[data-flow-table] tbody tr').filter({ hasT
 ok(incCells[1][0] - incCells[1][1] === incCells[2][0], `Bảng Thực tế – Kế hoạch: Gap Thu nhập = thực tế − kế hoạch (${incCells[1].join('/')} → ${incCells[2][0]})`);
 const ftw = await page.locator('[data-flow-table] .tbl-wrap').evaluate((e) => [e.scrollWidth, e.clientWidth]);
 ok(ftw[0] <= ftw[1] + 1, `Bảng Thực tế – Kế hoạch: vừa khung, không cuộn ngang (${ftw.join('/')})`);
+// Chạm một dòng của bảng → lịch sử theo ngày của hạng mục đó, hiện chồng lên bảng (Đầu kỳ / Số dư cuối kỳ / Kết quả kỳ không bấm được)
+ok(await page.locator('[data-flow-table] tbody tr.clickable').count() === 7, 'Bảng Thực tế – Kế hoạch: 7 dòng chạm được (trừ Đầu kỳ, Số dư cuối kỳ, Kết quả kỳ)');
+await page.locator('[data-flow-table] tbody tr').filter({ hasText: 'Chi cố định' }).click();
+await hdlg.waitFor();
+await page.waitForTimeout(350);
+ok(/Chi cố định/.test(await hdlg.innerText()) && await page.locator('[data-flow-table]').count() === 1, 'Bảng Thực tế – Kế hoạch: chạm dòng “− Chi cố định” → lịch sử theo ngày hiện chồng lên, bảng vẫn còn bên dưới');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(450);
+ok(await hdlg.count() === 0 && await page.locator('[data-flow-table]').count() === 1, 'Nhấn Esc khi hai cửa sổ chồng nhau → chỉ đóng cửa sổ trên cùng');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 // Chi theo ngày: ô chọn Danh mục + nút bảng Số liệu theo ngày
@@ -737,6 +786,17 @@ await ddlg.waitFor();
 await page.waitForTimeout(350);
 const dtxt = await ddlg.innerText();
 ok(!/% LĐ|% CĐ|luỹ kế|Linh động/.test(dtxt) && await ddlg.locator('[data-day-table]').count() === 1, 'Số liệu theo ngày: bấm nút mới hiện, đã bỏ cột % LĐ luỹ kế, % CĐ luỹ kế, Linh động');
+// Mở một ngày → chạm tên danh mục → lịch sử theo ngày của danh mục đó (hiện chồng lên)
+await ddlg.locator('li button[aria-expanded]').first().click();
+await page.waitForTimeout(250);
+const dayCat = ddlg.locator('[data-day-cat]').first();
+const dayCatName = (await dayCat.innerText()).trim();
+await dayCat.click();
+await hdlg.waitFor();
+await page.waitForTimeout(350);
+ok(dayCatName.length > 0 && (await hdlg.innerText()).includes(dayCatName), `Số liệu theo ngày: chạm “${dayCatName}” → lịch sử theo ngày của riêng danh mục đó`);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(450);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 // Chú thích ngày: chỉ hiện khi nhấn vào cột, rê chuột / lướt qua thì không
@@ -745,7 +805,8 @@ const barPoint = await dailyCard.locator('[data-week-scroll]').evaluate((box) =>
   const r = box.getBoundingClientRect();
   const hits = [...box.querySelectorAll('.recharts-bar-rectangle path')].map((p) => p.getBoundingClientRect()).filter((b) => b.height > 6 && b.width > 6 && b.left > r.left + 4 && b.right < r.right - 4 && b.top > r.top && b.bottom < r.bottom);
   const b = hits.sort((x, y) => y.height - x.height)[0];
-  return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2, top: r.top + 20, bottom: r.bottom - 20, left: r.left + 10, right: r.right - 10 } : null;
+  const s = [...hits].sort((x, y) => x.height - y.height)[0];
+  return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2, tipX: s.left + s.width / 2, tipY: r.top + 30, top: r.top + 20, bottom: r.bottom - 20, left: r.left + 10, right: r.right - 10 } : null;
 });
 ok(barPoint !== null, 'Chi theo ngày: có cột để thử chú thích');
 await page.mouse.move(barPoint.left, barPoint.y);
@@ -753,7 +814,8 @@ for (let i = 0; i <= 10; i++) { await page.mouse.move(barPoint.left + ((barPoint
 await page.mouse.move(barPoint.x, barPoint.y);
 await page.waitForTimeout(500);
 ok(await dTip().count() === 0 || !(await dTip().first().isVisible()), 'Chi theo ngày: rê chuột / lướt qua biểu đồ → KHÔNG hiện chú thích');
-await page.mouse.click(barPoint.x, barPoint.y);
+// Chú thích ngày: chạm chỗ trống phía trên cột (chạm khối màu thì mở lịch sử)
+await page.mouse.click(barPoint.tipX, barPoint.tipY);
 await page.waitForTimeout(500);
 const tipTxt = await dTip().first().innerText().catch(() => '');
 ok(await dTip().count() === 1 && await dTip().first().isVisible() && /Tổng/.test(tipTxt) && /\d{1,3}(,\d{3})+/.test(tipTxt), `Chi theo ngày: nhấn vào cột → hiện chú thích của ngày đó (${tipTxt.replace(/\n/g, ' · ').slice(0, 90)})`);
@@ -763,6 +825,19 @@ await page.waitForTimeout(300);
 await page.mouse.click(5, 300);
 await page.waitForTimeout(400);
 ok(await dTip().count() === 0 || !(await dTip().first().isVisible()), 'Chi theo ngày: nhấn ra ngoài biểu đồ → ẩn chú thích');
+// Chạm vào khối màu của cột → lịch sử theo ngày của danh mục đó (không hiện chú thích); nút “Đã dùng … ›” → lịch sử của cả nhóm đang xem
+await page.mouse.click(barPoint.x, barPoint.y);
+await hdlg.waitFor();
+await page.waitForTimeout(350);
+ok(await hdlg.locator('[data-hist^="c"]').count() === 1 && (await dTip().count() === 0 || !(await dTip().first().isVisible())), 'Chi theo ngày: chạm khối màu của cột → lịch sử theo ngày của danh mục đó, không hiện chú thích');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(450);
+await page.locator('[data-daily-hist]').click();
+await hdlg.waitFor();
+await page.waitForTimeout(350);
+ok(/Chi linh động/.test(await hdlg.innerText()) && await hnm(hdlg.locator('[data-k="hist-total"]')) === flexTotal, 'Chi theo ngày: chạm dòng “Đã dùng … Nhịp đều …” → lịch sử theo ngày của cả nhóm Chi linh động');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(450);
 const ticks = () => page.locator('main .recharts-xAxis .recharts-cartesian-axis-tick').count();
 const scrollBox = page.locator('main [data-week-scroll]').first();
 const visibleTicks = () => scrollBox.evaluate((el) => {

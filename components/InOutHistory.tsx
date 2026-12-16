@@ -10,9 +10,11 @@ import type { Model } from '@/lib/domain/model';
 import { fmt } from '@/lib/format';
 import { cn, t } from '@/lib/i18n';
 
-export type HistKey = 'income' | 'loan' | 'withdraw' | 'fixed' | 'flex' | 'repay' | 'deposit';
+export type HistGroup = 'income' | 'loan' | 'withdraw' | 'fixed' | 'flex' | 'repay' | 'deposit';
+/** Một nhóm của biểu đồ Dòng tiền, hoặc MỘT danh mục (`c<order>`). */
+export type HistKey = HistGroup | `c${number}`;
 
-const GROUPS: Record<HistKey, { label: string; orders: readonly number[]; bar: string; tone: Tone }> = {
+const GROUPS: Record<HistGroup, { label: string; orders: readonly number[]; bar: string; tone: Tone }> = {
   income: { label: 'Thu nhập', orders: INCOME_ORDERS, bar: COLORS.income, tone: 'in' },
   loan: { label: 'Vay', orders: [ROLE.loanIn], bar: COLORS.loan, tone: 'loan' },
   withdraw: { label: 'Rút tiết kiệm', orders: [ROLE.withdraw], bar: COLORS.saving, tone: 'in' },
@@ -21,6 +23,15 @@ const GROUPS: Record<HistKey, { label: string; orders: readonly number[]; bar: s
   repay: { label: 'Trả nợ', orders: [ROLE.repay], bar: COLORS.debt, tone: 'out' },
   deposit: { label: 'Gửi tiết kiệm', orders: [ROLE.deposit], bar: COLORS.saving, tone: 'save' },
 };
+
+interface Spec { label: string; orders: readonly number[]; bar: string; tone: Tone }
+function spec(key: HistKey, model: Model): Spec {
+  if (key.startsWith('c')) {
+    const o = Number(key.slice(1));
+    return { label: model.label(o), orders: [o], bar: model.color(o), tone: (INCOME_ORDERS as readonly number[]).includes(o) ? 'in' : 'out' };
+  }
+  return GROUPS[key as HistGroup];
+}
 
 interface Row { id: string; name: string; color: string; note: string; v: number }
 interface Day { date: ISODate; total: number; rows: Row[] }
@@ -38,7 +49,7 @@ export function InOutHistory({ open, onClose, model, from, to, today }: {
   const key = open ?? last;
 
   const list = useMemo<Day[]>(() => {
-    const names = new Set(GROUPS[key].orders.map((o) => model.name(o)));
+    const names = new Set(spec(key, model).orders.map((o) => model.name(o)));
     const byDay = new Map<ISODate, Day>();
     for (const x of model.txs) {
       if (x.date < from) continue;
@@ -51,9 +62,9 @@ export function InOutHistory({ open, onClose, model, from, to, today }: {
       byDay.set(x.date, d);
     }
     return [...byDay.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
-  }, [model, from, to, key]);
+  }, [model, from, to, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const g = GROUPS[key];
+  const g = spec(key, model);
   const total = list.reduce((s, d) => s + d.total, 0);
   const count = list.reduce((s, d) => s + d.rows.length, 0);
   const peak = list.reduce<Day | null>((b, d) => (!b || d.total > b.total ? d : b), null);
@@ -61,7 +72,7 @@ export function InOutHistory({ open, onClose, model, from, to, today }: {
   const money = (v: number, cls = '') => <span className={`amt ${toneClass(v, g.tone)} ${cls}`}>{fmt(v, '0')}</span>;
 
   return (
-    <Modal open={!!open} onClose={onClose} wide fixedHeight title={`${t('Lịch sử theo ngày')} · ${t(g.label)}`}>
+    <Modal open={!!open} onClose={onClose} wide fixedHeight title={`${t('Lịch sử theo ngày')} · ${key.startsWith('c') ? g.label : t(g.label)}`}>
       <dl className="mt-3 grid grid-cols-3 gap-2" data-hist={key}>
         <div className="rounded-2xl bg-white/70 px-3 py-2 ring-1 ring-slate-900/[.05]">
           <dt className="text-[12px] font-medium text-muted">{t('Tổng kỳ')}</dt>
