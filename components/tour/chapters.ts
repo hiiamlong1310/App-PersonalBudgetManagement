@@ -44,7 +44,6 @@ export interface Step {
 export interface Chapter { id: ChapterId; icon: LucideIcon; title: string; blurb: string; route: string; steps: Step[] }
 
 const LOOK_BTN = '[data-look-btn],[data-look-btn-desk],[data-look-btn-rail]';
-const CLOSE_INPUT = `[data-plan-table] tr[data-row="${'Số dư thực tế khi chốt (tài khoản + ví)'}"] input`;
 const BELL = '[data-notice-bell],[data-notice-bell-desk],[data-notice-bell-rail]';
 const FAB = '[data-quick-fab],[data-quick-side]';
 const aria = (key: string, p?: Record<string, string>) => `[aria-label="${t(key, p)}"]`;
@@ -188,6 +187,7 @@ export const CHAPTERS: Chapter[] = [
       { id: 'plan.intro', kind: 'info', look: true, route: '/ngan-sach/', target: '[data-plan-table]', text: 'Đây là **kế hoạch từng kỳ lương**. Các **ô vàng** là ô bạn gõ số vào được; các số còn lại app tự tính.' },
       { id: 'plan.cell', kind: 'type', target: (c) => c.q(`[data-plan-table] input${ariaStart('Kế hoạch')}`), text: 'Gõ một **số mới** vào ô kế hoạch rồi chạm **Tiếp** (hoặc bấm Enter). Tổng chi bên dưới đổi theo.', enter: (c) => { c.mem.n = JSON.stringify(c.app.data.budgets); c.mem.v = (c.q(`[data-plan-table] input${ariaStart('Kế hoạch')}`) as HTMLInputElement | null)?.value ?? ''; }, until: (c) => JSON.stringify(c.app.data.budgets) !== c.mem.n || (c.q(`[data-plan-table] input${ariaStart('Kế hoạch')}`) as HTMLInputElement | null)?.value !== c.mem.v },
       { id: 'plan.carry', kind: 'info', look: true, target: `[data-plan-table] tr[data-row="${'Số dư chuyển sang'}"]`, text: '**Dư chuyển sang**: kỳ đầu tiên bạn tự nhập số dư hiện có; các kỳ sau app tự lấy số cuối kỳ trước.' },
+      { id: 'plan.fill', kind: 'info', look: true, target: '[data-actual-head]', text: 'Cột **Thực tế** là số đã chi của kỳ đang chọn. **Chạm một số** ở đó để đặt kế hoạch bằng đúng số này; nút **Lấy số chi thực tế** ở đầu bảng làm cả bảng một lượt.' },
       { id: 'plan.next', kind: 'tap', target: (c) => c.q(`[data-plan-picker] ${aria('Kỳ sau')}`), text: 'Chạm **›** để sang kỳ sau (chưa có kế hoạch).', until: (c) => !!c.q('[data-copy-prev]') },
       { id: 'plan.copy', kind: 'tap', target: '[data-copy-prev]', text: 'Chạm nút **Sao chép kỳ trước** để lấy luôn kế hoạch kỳ trước làm điểm xuất phát.', until: (c) => !c.q('[data-copy-prev]') },
       { id: 'plan.cur', kind: 'tap', target: (c) => c.q(`[data-plan-picker] ${aria('Kỳ này')}`), text: 'Chạm nút **Kỳ này** để quay về kỳ hiện tại.', until: (c) => !c.q(`[data-plan-picker] ${aria('Kỳ này')}`) },
@@ -195,9 +195,8 @@ export const CHAPTERS: Chapter[] = [
       { id: 'plan.preview', kind: 'info', look: true, target: '[data-avg-preview]', text: 'Đây là **bản xem trước**: số hiện tại → số đề xuất cho từng danh mục chi. Chưa lưu gì cho đến khi bạn bấm Áp dụng.' },
       { id: 'plan.apply', kind: 'tap', target: '[data-avg-apply]', text: 'Chạm **Áp dụng**.', until: (c) => !c.q('[data-avg-preview]') },
       { id: 'plan.undo', kind: 'tap', target: '[data-avg-undo] button', text: 'Không ưng thì chạm **Hoàn tác** để trả lại như cũ.', until: (c) => !c.q('[data-avg-undo]') },
-      { id: 'plan.close', kind: 'type', target: (c) => c.q(CLOSE_INPUT), text: '**Chốt kỳ**: cuối kỳ (ngày 24), đếm tiền thật trong ví và tài khoản rồi gõ vào ô này. Gõ một số rồi chạm **Tiếp**.', enter: (c) => { c.mem.v = (c.q(CLOSE_INPUT) as HTMLInputElement | null)?.value ?? ''; }, until: (c) => (c.q(CLOSE_INPUT) as HTMLInputElement | null)?.value !== c.mem.v },
       { id: 'plan.row', kind: 'tap', only: 'phone', target: '[data-plan-table] tr[data-row] button[aria-expanded]', text: 'Trên điện thoại, chạm tên một dòng để xem **các kỳ trước** và **ghi chú** của dòng đó.', until: (c) => !!c.q('[data-plan-table] tr[data-detail]') },
-      { id: 'plan.end', kind: 'info', text: 'Kế hoạch càng sát thực tế thì trang **Hôm nay** và **Thông báo** càng đúng. Ô **Chốt kỳ** giúp sổ khớp với tiền thật.' },
+      { id: 'plan.end', kind: 'info', text: 'Kế hoạch càng sát thực tế thì trang **Hôm nay** và **Thông báo** càng đúng.' },
     ],
   },
   // ─────────────────────────────────────────────────────────────── 8. THÔNG BÁO

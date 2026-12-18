@@ -445,15 +445,52 @@ for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680]]) {
   await page.waitForTimeout(400);
   const heads = await page.locator('[data-plan-table] thead th').allInnerTexts();
   const o = await overflow(page);
-  ok(heads.length === 3 && /TB 4 kỳ/.test(heads[2]) && o.doc <= 1 && o.inner === 0, `Ngân sách (${w}px): 3 cột gọn (${heads.join(' | ').replace(/\s+/g, ' ')}), không phải cuộn ngang (${o.doc}/${o.inner})`);
+  ok(heads.length === 3 && /Thực tế/.test(heads[2]) && o.doc <= 1 && o.inner === 0, `Ngân sách (${w}px): 3 cột gọn (${heads.join(' | ').replace(/\s+/g, ' ')}), không phải cuộn ngang (${o.doc}/${o.inner})`);
 }
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 const planRow = page.locator('[data-plan-table] tbody tr[data-row]').filter({ hasText: 'Ăn uống' }).first();
 await planRow.locator('button[aria-expanded]').click();
 const planDet = page.locator('[data-plan-table] [data-detail]').first();
-ok(await planDet.isVisible() && (await planDet.locator('.amt').count()) === 4 && /Ghi chú/.test(await planDet.innerText()), 'Ngân sách (điện thoại): chạm dòng → hiện 4 kỳ trước + ghi chú');
+ok(await planDet.isVisible() && (await planDet.locator('.amt').count()) === 5 && /Ghi chú/.test(await planDet.innerText()), 'Ngân sách (điện thoại): chạm dòng → hiện 4 kỳ trước + Trung bình 4 kỳ + ghi chú');
 await planRow.locator('button[aria-expanded]').click();
+// Đã bỏ "Số dư thực tế khi chốt" (chính là số dư chuyển sang); thêm cột Thực tế của kỳ đang nhập + nhập nhanh vào kế hoạch
+ok(await page.locator('[data-plan-table] tr[data-row^="Số dư thực tế"]').count() === 0 && !/CHỐT KỲ|khi chốt/.test(await page.locator('main').innerText()), 'Ngân sách: đã bỏ dòng “Số dư thực tế khi chốt” và nhóm CHỐT KỲ (đã là Số dư chuyển sang)');
+{
+  const planIn = planRow.locator('input[data-plan-in]');
+  const actBtn = planRow.locator('[data-fill-actual]');
+  const actTxt = (await planRow.locator('[data-actual]').innerText()).replace(/[^\d]/g, '');
+  const planWas = await planIn.inputValue();
+  ok(actTxt.length > 0 && await page.locator('[data-actual-head]').isVisible(), `Ngân sách: cột Thực tế của kỳ đang nhập hiện số đã chi (Ăn uống ${actTxt})`);
+  ok(await actBtn.count() === 1, 'Ngân sách: số Thực tế khác kế hoạch là nút chạm được');
+  await actBtn.click();
+  await page.waitForTimeout(500);
+  ok((await planIn.inputValue()).replace(/[^\d]/g, '') === actTxt && await page.locator('[data-avg-undo]').isVisible(), 'Ngân sách: chạm số Thực tế → kế hoạch danh mục = đúng số đó, hiện thanh Hoàn tác');
+  const tb = await page.locator('[data-avg-undo]').boundingBox();
+  ok(tb && tb.y + tb.height <= 844 && tb.y > 300, `Ngân sách: thanh Hoàn tác nổi sát đáy màn hình, không phải cuộn lên đầu trang (y=${Math.round(tb?.y ?? 0)})`);
+  await page.locator('[data-avg-undo] button').click();
+  await page.waitForTimeout(500);
+  ok(await planIn.inputValue() === planWas, 'Ngân sách: Hoàn tác trả lại kế hoạch cũ');
+  // Enter lưu ô này và nhảy sang ô kế hoạch kế tiếp
+  const ins = page.locator('[data-plan-table] input[data-plan-in]');
+  const firstLabel = await ins.nth(0).getAttribute('aria-label');
+  await ins.nth(0).click();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+  const nextLabel = await page.evaluate(() => (document.activeElement?.matches('input[data-plan-in]') ? document.activeElement.getAttribute('aria-label') : null));
+  ok(nextLabel !== null && nextLabel !== firstLabel, `Ngân sách: Enter → nhảy sang ô kế hoạch kế tiếp (${firstLabel} → ${nextLabel})`);
+  await page.evaluate(() => document.activeElement?.blur());
+  // Lấy số chi thực tế cho cả kỳ
+  await page.locator('[data-take-actual]').click();
+  await page.locator('[role=dialog] [data-actual-preview]').waitFor();
+  ok(await page.locator('[data-actual-preview] li').count() === 10, 'Ngân sách: “Lấy số chi thực tế” xem trước đủ 10 danh mục chi');
+  await page.locator('[data-actual-apply]').click();
+  await page.waitForTimeout(700);
+  ok(await page.locator('[data-fill-actual]').count() === 0, 'Ngân sách: áp dụng → mọi kế hoạch chi bằng số thực tế (không còn ô nào lệch)');
+  await page.locator('[data-avg-undo] button').click();
+  await page.waitForTimeout(700);
+  ok(await page.locator('[data-fill-actual]').count() > 0 && await planIn.inputValue() === planWas, 'Ngân sách: Hoàn tác “Lấy số chi thực tế” trả lại kế hoạch cũ');
+}
 await page.locator('[data-plan-picker] button[aria-label="Kỳ sau"]').click();
 ok(await planSel.inputValue() === '2026-12', 'Ngân sách: nút › sang kỳ sau');
 ok(/25\/12\s*–\s*24\/01/.test(await page.locator('[data-plan-table]').locator('xpath=ancestor::section').innerText()), 'Ngân sách: chọn kỳ khác → bảng chỉ hiện kế hoạch của kỳ đó (tiêu đề đổi sang 25/12 – 24/01; điện thoại chỉ hiện ngày)');
@@ -467,7 +504,7 @@ await page.waitForTimeout(500);
 const pw = await page.locator('[data-plan-table]').evaluate((b) => ({ box: b.clientWidth, scroll: b.scrollWidth, name: b.querySelector('[data-col-name]').getBoundingClientRect().width }));
 ok(pw.name <= pw.box * 0.46 && pw.scroll <= pw.box + 1, `Ngân sách (330px): cột Khoản mục rộng ${Math.round(pw.name)}px trên ${pw.box}px (${Math.round((pw.name / pw.box) * 100)}%, không chiếm nửa màn hình), bảng không cuộn ngang`);
 const longRow = await page.locator('[data-plan-table] tbody tr[data-row] td.sticky-col').filter({ hasText: 'Sinh hoạt' }).first().evaluate((td) => td.getBoundingClientRect().height);
-ok(longRow <= 48, `Ngân sách (330px): tên dài như “Sinh hoạt & cá nhân” gói gọn, dòng không thừa khoảng trống (cao ${Math.round(longRow)}px)`);
+ok(longRow <= 54, `Ngân sách (330px): tên dài như “Sinh hoạt & cá nhân” gói gọn, dòng không thừa khoảng trống (cao ${Math.round(longRow)}px)`);
 const oneLine = await page.locator('[data-plan-table] tbody tr[data-row] td.sticky-col button span').evaluateAll((es) => es.filter((e) => ['Lương', 'Nhà & điện nước', 'Tổng nguồn tiền', 'Tổng chi cố định', 'Tỷ lệ tiết kiệm'].includes(e.textContent.trim())).map((e) => [e.textContent.trim(), e.getClientRects().length === 1 && e.getBoundingClientRect().height < 20]));
 ok(oneLine.length === 5 && oneLine.every(([, x]) => x), `Ngân sách (330px): tên vừa cột nằm trên một dòng (${oneLine.map(([n, x]) => `${n}:${x ? '1 dòng' : 'xuống dòng'}`).join(', ')})`);
 const clipped = await page.locator('[data-plan-table] input').evaluateAll((es) => es.filter((e) => e.value && e.scrollWidth > e.clientWidth + 1).map((e) => e.value));
@@ -490,7 +527,7 @@ ok(priorHeads.length === 4 && priorHeads.join(',') === '09/26,10/26,11/26,12/26'
 const eatRow = page.locator('[data-plan-table] tbody tr[data-row]').filter({ hasText: 'Ăn uống' }).first();
 const eatAvg = Number(await eatRow.locator('[data-avg]').getAttribute('data-avg'));
 const eatCells = (await eatRow.locator('td.num').allInnerTexts()).map((x) => x.replace(/[^\d]/g, ''));
-ok(eatAvg > 0 && eatCells[3] !== '' && Math.abs(eatAvg - Number(eatCells[3]) / 2) <= 1, `Ngân sách (máy tính): trung bình Ăn uống = (kỳ 11/26 + kỳ 12/26) ÷ 2 (${eatAvg})`);
+ok(eatAvg > 0 && eatCells[5] !== '' && Math.abs(eatAvg - Number(eatCells[5]) / 2) <= 1, `Ngân sách (máy tính): trung bình Ăn uống = (kỳ 11/26 + kỳ 12/26) ÷ 2 (${eatAvg})`);
 const wasEat = (await fileText('budgets.csv')).match(/^2027-01,Ăn uống,(\d+)/m)?.[1];
 const wasSalary = (await fileText('budgets.csv')).match(/^2027-01,Lương,(\d+)/m)?.[1];
 const budgetPuts = async () => (await adminLog()).filter((l) => l.startsWith('PUT budgets.csv'));

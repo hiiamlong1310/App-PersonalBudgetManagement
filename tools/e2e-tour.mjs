@@ -169,7 +169,6 @@ function player(page, ctx, { phone }) {
     'plan.cell': async () => { await typeInto('[data-plan-table] input[aria-label^="Kế hoạch"]', '1500000'); await page.keyboard.press('Enter'); },
     'plan.next': () => tapEl('[data-plan-picker] [aria-label="Kỳ sau"]'),
     'plan.cur': () => tapEl('[data-plan-picker] [aria-label="Kỳ này"]'),
-    'plan.close': async () => { await typeInto('[data-plan-table] tr[data-row^="Số dư thực tế"] input', '1000000'); await page.keyboard.press('Enter'); },
     'plan.undo': () => tapEl('[data-avg-undo] button'),
     'plan.row': () => tapEl('[data-plan-table] tr[data-row] button[aria-expanded]'),
     'notice.advice': () => tapEl('[data-advice] button'),

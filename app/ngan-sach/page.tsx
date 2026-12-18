@@ -1,6 +1,6 @@
 'use client';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Copy, Sigma, Undo2, WalletCards } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowLeft, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Copy, Sigma, Undo2, WalletCards } from 'lucide-react';
 import { Btn, Card, Hint, IconAction, Modal, PageTitle } from '@/components/ui';
 import { AVG_N, AVG_ORDERS, averageSpend, hasActual, isCountedPeriod, priorPeriods, roundStep } from '@/lib/domain/average';
 import { COLORS, FIXED_ORDERS, FLEX_ORDERS, INCOME_ORDERS, ROLE } from '@/lib/domain/categories';
@@ -28,10 +28,19 @@ function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value:
   };
   return (
     <input
-      inputMode="numeric" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
+      inputMode="numeric" enterKeyHint="next" data-plan-in="" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
       onFocus={(e) => { const el = e.currentTarget; setV(value === undefined ? '' : String(value)); window.setTimeout(() => el.select(), 0); /* chọn hết SAU khi ô vẽ lại số thô, kẻo gõ số mới bị nối vào số cũ */ }}
-      onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-8 w-[5.4rem] px-1 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
+      onChange={(e) => setV(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter') return;
+        // Nhập nhanh: Enter lưu ô này và nhảy sang ô kế hoạch kế tiếp (ô cuối thì chỉ lưu)
+        const el = e.currentTarget;
+        const all = [...(el.closest('table')?.querySelectorAll<HTMLInputElement>('input[data-plan-in]') ?? [])];
+        const next = all[all.indexOf(el) + 1];
+        el.blur();
+        next?.focus();
+      }}
+      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-10 w-[5.4rem] px-1 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
     />
   );
 }
@@ -55,18 +64,24 @@ function NoteCell({ item, full }: { item: string; full?: boolean }) {
 type Row =
   | { k: 'group'; label: string; color: string; short?: string }
   | { k: 'cat'; order: number; name: string; color: string; tone?: Tone }
-  | { k: 'calc'; label: string; plan: (c: Plan) => number; actual: (q: string) => number; pct?: boolean; strong?: boolean; tone?: Tone; item?: string; avg?: boolean; short?: string }
-  | { k: 'closing'; label: string; short?: string };
+  | { k: 'calc'; label: string; plan: (c: Plan) => number; actual: (q: string) => number; pct?: boolean; strong?: boolean; tone?: Tone; item?: string; avg?: boolean; short?: string };
 
 export default function BudgetPage() {
-  const { model, data, today, setBudget, setClosing, copyBudget, applyBudget, patchSettings } = useApp();
+  const { model, data, today, setBudget, copyBudget, applyBudget, patchSettings } = useApp();
   const first = data.settings.first_period;
   const phone = usePhone();
   const curP = periodOf(today);
   const [p, setP] = useState(curP); // mặc định: kỳ của ngày hiện tại
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [confirm, setConfirm] = useState(false);
-  const [undo, setUndo] = useState<{ p: string; items: { item: string; amount: number }[] } | null>(null);
+  const [confirm, setConfirm] = useState(false); // cửa sổ xem trước đang mở
+  const [mode, setMode] = useState<'avg' | 'actual'>('avg'); // Take Average / Lấy số chi thực tế
+  const [undo, setUndo] = useState<{ p: string; msg: string; items: { item: string; amount: number }[] } | null>(null);
+  // Thanh Hoàn tác tự ẩn sau ít giây
+  useEffect(() => {
+    if (!undo) return;
+    const tm = window.setTimeout(() => setUndo(null), 15000);
+    return () => window.clearTimeout(tm);
+  }, [undo]);
 
   // Kỳ để chọn: từ kỳ đầu tiên của dữ liệu đến 12 kỳ sau kỳ hiện tại
   const choices = useMemo(() => {
@@ -108,19 +123,16 @@ export default function BudgetPage() {
     { k: 'calc', label: 'Tiết kiệm kế hoạch (nguồn tiền − chi − trả nợ)', plan: (c) => c.saving, actual: (q) => srcActual(q) - outActual(q), strong: true, tone: 'in', short: 'Tiết kiệm kế hoạch' },
     { k: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', short: 'Tỷ lệ tiết kiệm', pct: true, plan: (c) => c.savingRate, actual: (q) => (srcActual(q) ? (srcActual(q) - outActual(q)) / srcActual(q) : 0) },
     { k: 'calc', label: 'Tỷ lệ trả nợ / thu nhập (nên ≤ 30%)', short: 'Tỷ lệ trả nợ (≤ 30%)', pct: true, plan: (c) => c.repayRate, actual: (q) => (flowsOf(q).income ? flowsOf(q).repay / flowsOf(q).income : 0) },
-    { k: 'group', label: 'CHỐT KỲ · nhập vào ngày 24 (cuối kỳ)', color: COLORS.balance },
-    { k: 'closing', label: 'Số dư thực tế khi chốt (tài khoản + ví)', short: 'Số dư thực tế khi chốt' },
   ];
 
   const actualOf = (r: Row, q: string): number | undefined => {
     if (!hasActual(q, first, today)) return undefined;
     if (r.k === 'cat') return model.sum(r.order, periodStart(q), periodEnd(q));
     if (r.k === 'calc') return r.actual(q);
-    if (r.k === 'closing') return model.closing(q);
     return undefined;
   };
   const avgOf = (r: Row): number | undefined => {
-    if (!counted.length || (r.k === 'calc' && r.avg === false) || r.k === 'closing' || r.k === 'group') return undefined;
+    if (!counted.length || (r.k === 'calc' && r.avg === false) || r.k === 'group') return undefined;
     const vals = counted.map((q) => actualOf(r, q) ?? 0);
     return vals.reduce((s, x) => s + x, 0) / vals.length;
   };
@@ -136,21 +148,36 @@ export default function BudgetPage() {
     const next = avg === undefined ? now : roundStep(avg);
     return { order: o, name: model.name(o), color: data.categories.find((c) => c.order === o)?.color ?? '#999', now, next };
   }), [model, prior, first, today, p, data.categories]);
-  const changes = proposal.filter((x) => x.next !== x.now);
+  // Lấy số chi thực tế của kỳ đang chọn (kỳ đang chạy: tính đến hôm nay) làm kế hoạch, giữ nguyên số đồng
+  const canActual = hasActual(p, first, today);
+  const proposalActual = useMemo(() => AVG_ORDERS.map((o) => ({
+    order: o, name: model.name(o), color: data.categories.find((c) => c.order === o)?.color ?? '#999',
+    now: model.budget(p, o), next: canActual ? model.sum(o, periodStart(p), periodEnd(p)) : model.budget(p, o),
+  })), [model, p, canActual, data.categories]);
+  const list = mode === 'actual' ? proposalActual : proposal;
+  const changes = list.filter((x) => x.next !== x.now);
   const apply = () => {
-    setUndo({ p, items: changes.map((x) => ({ item: x.name, amount: x.now })) });
+    const msg = mode === 'actual' ? t('Đã đặt kế hoạch {p} bằng số chi thực tế.', { p: t(periodLabel(p)) }) : t('Đã áp dụng trung bình {n} kỳ cho {p}.', { n: counted.length, p: t(periodLabel(p)) });
+    setUndo({ p, msg, items: changes.map((x) => ({ item: x.name, amount: x.now })) });
     applyBudget(p, changes.map((x) => ({ item: x.name, amount: x.next })));
     setConfirm(false);
   };
+  /** Đặt kế hoạch của MỘT danh mục = số cho trước (chạm số thực tế / trung bình), có Hoàn tác. */
+  const fillOne = (r: Extract<Row, { k: 'cat' }>, v: number) => {
+    const now = model.budget(p, r.order);
+    if (v === now) return;
+    setUndo({ p, msg: t('Đã đặt kế hoạch {c} = {v}.', { c: cn(r.name), v: fmt(v, '0') }), items: [{ item: r.name, amount: now }] });
+    setBudget(p, r.name, v);
+  };
+  const isExpense = (r: Row) => r.k === 'cat' && AVG_ORDERS.includes(r.order);
 
-  const cols = phone ? 3 : 4 + AVG_N;
-  const noteOf = (r: Row) => (r.k === 'cat' ? r.name : r.k === 'calc' ? r.item : r.k === 'closing' ? r.label : undefined);
+  const cols = phone ? 3 : 6 + AVG_N;
+  const noteOf = (r: Row) => (r.k === 'cat' ? r.name : r.k === 'calc' ? r.item : undefined);
   const toggle = (key: string) => setOpen((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   const rowKey = (r: Row) => (r.k === 'cat' ? `c${r.order}` : r.label);
 
   const planCell = (r: Row): ReactNode => {
     if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${cn(r.name)}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
-    if (r.k === 'closing') return <NumCell compact={phone} allowEmpty label={t(r.label)} value={model.closing(p)} onCommit={(n) => setClosing(p, n)} />;
     // Kỳ đầu tiên: số dư chuyển sang chính là số dư đầu kỳ do bạn nhập; các kỳ sau tự tính từ kỳ trước
     if (r.k === 'calc' && r.item === 'Số dư chuyển sang' && p <= first) return <NumCell compact={phone} label={t('Số dư chuyển sang')} value={model.carry(p)} onCommit={(n) => patchSettings({ opening_balance: n ?? 0 })} />;
     if (r.k === 'calc') {
@@ -158,6 +185,38 @@ export default function BudgetPage() {
       return <span className={`${r.tone ? `amt-${r.tone}` : ''} ${r.label.startsWith('Tỷ lệ trả nợ') ? debtTone(v) : ''}`}>{r.pct ? fmtPct(v, 1) : fmt(v, '–')}</span>;
     }
     return null;
+  };
+
+  /** Ô "Thực tế" của kỳ đang chọn: danh mục chi chạm vào = đặt kế hoạch bằng đúng số này. */
+  const actualCell = (r: Row): ReactNode => {
+    const v = actualOf(r, p);
+    if (v === undefined) return <span className="text-faint">–</span>;
+    if (r.k === 'calc') {
+      if (r.item === 'Số dư chuyển sang') return <span className="amt text-muted">{fmt(v, '0')}</span>;
+      return <span className={`amt ${r.tone ? `amt-${r.tone}` : ''}`}>{show(r, v)}</span>;
+    }
+    if (r.k !== 'cat') return null;
+    const now = model.budget(p, r.order);
+    if (!isExpense(r)) return <span className="amt">{fmt(v, '–')}</span>;
+    if (v === 0 && now === 0) return <span className="text-faint">–</span>;
+    if (v === now) return <span className="amt inline-flex items-center justify-end gap-1 text-muted" title={t('Đã khớp kế hoạch')}>{!phone && <Check size={12} aria-hidden="true" />}{fmt(v, '0')}</span>;
+    const label = t('Đặt kế hoạch {c} = {v}', { c: cn(r.name), v: fmt(v, '0') });
+    return (
+      <button
+        type="button" onClick={() => fillOne(r, v)} aria-label={label} title={label} data-fill-actual=""
+        className={`amt inline-flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-end gap-1 rounded-lg bg-white/70 px-1 text-[12px] font-semibold ring-1 ring-inset ring-slate-900/10 transition hover:bg-brand-600/10 hover:ring-brand-600/30 active:scale-95 desk:min-h-8 desk:text-[13px] ${v > now ? 'text-[var(--money-out)]' : 'text-ink'}`}
+      >
+        {!phone && <ArrowLeft size={12} className="shrink-0 text-faint" aria-hidden="true" />}{fmt(v, '0')}
+      </button>
+    );
+  };
+  /** Máy tính: còn lại = kế hoạch − thực tế (đỏ khi đã vượt). */
+  const leftCell = (r: Row): ReactNode => {
+    const v = actualOf(r, p);
+    if (v === undefined || r.k !== 'cat' || !isExpense(r)) return <span className="text-faint">–</span>;
+    const d = model.budget(p, r.order) - v;
+    if (d === 0) return <span className="text-faint">–</span>;
+    return <span className={`amt font-semibold ${d < 0 ? 'amt-out' : 'text-ink-2'}`} data-left={d}>{d < 0 ? '−' : ''}{fmt(Math.abs(d))}</span>;
   };
 
   const periodPicker = (
@@ -189,8 +248,9 @@ export default function BudgetPage() {
       />
 
       {undo && (
-        <div role="status" data-avg-undo="" className="fade-in mb-3 flex items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-[13.5px] font-semibold text-emerald-900 ring-1 ring-emerald-200">
-          <span className="min-w-0">{t('Đã áp dụng trung bình {n} kỳ cho {p}.', { n: counted.length, p: t(periodLabel(undo.p)) })}</span>
+        // Thanh nổi sát đáy (trên thanh điều hướng): bấm một ô ở cuối bảng vẫn thấy ngay, không phải cuộn lên đầu trang
+        <div role="status" data-avg-undo="" className="fade-in fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-40 flex items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-[13.5px] font-semibold text-emerald-900 shadow-[0_8px_24px_-8px_rgba(15,23,42,.35)] ring-1 ring-emerald-200 desk:inset-x-auto desk:bottom-6 desk:right-6 desk:w-[26rem]">
+          <span className="min-w-0">{undo.msg}</span>
           <button type="button" onClick={() => { applyBudget(undo.p, undo.items); setUndo(null); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-emerald-800 ring-1 ring-emerald-300 transition active:scale-95"><Undo2 size={15} aria-hidden="true" />{t('Hoàn tác')}</button>
         </div>
       )}
@@ -201,8 +261,9 @@ export default function BudgetPage() {
         hint={t('Kết quả chi = số đã chi thực tế của từng kỳ. Trung bình tính trên các kỳ đã kết thúc trong {n} kỳ liền trước. Take Average đặt kế hoạch chi của kỳ đang chọn bằng trung bình đó, làm tròn 10,000đ.', { n: AVG_N })}
         right={(
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <IconAction label={t('Lấy số chi thực tế')} onClick={() => { setMode('actual'); setConfirm(true); }} disabled={!canActual} data-take-actual=""><ClipboardCheck size={19} aria-hidden="true" /></IconAction>
             {canCopy && <IconAction label={t('Sao chép kỳ trước')} onClick={() => copyBudget(prevPeriod(p), p)} data-copy-prev=""><Copy size={18} aria-hidden="true" /></IconAction>}
-            <IconAction label={t('Take Average')} kind="primary" onClick={() => setConfirm(true)} disabled={counted.length === 0} data-take-avg=""><Sigma size={19} aria-hidden="true" /></IconAction>
+            <IconAction label={t('Take Average')} kind="primary" onClick={() => { setMode('avg'); setConfirm(true); }} disabled={counted.length === 0} data-take-avg=""><Sigma size={19} aria-hidden="true" /></IconAction>
           </div>
         )}
       >
@@ -213,6 +274,8 @@ export default function BudgetPage() {
                 {/* Điện thoại: cột Khoản mục ≈45% (đủ cho phần lớn tên trên một dòng; tên dài chia đều hai dòng), hai cột số co theo nội dung */}
                 <th className="sticky-col text-left" style={phone ? { width: '45%' } : undefined} data-col-name="">{t('Khoản mục')}</th>
                 <th className="whitespace-normal md:whitespace-nowrap">{t('Kế hoạch')}</th>
+                <th className="whitespace-normal md:whitespace-nowrap" data-actual-head="">{phone ? t('Thực tế') : t('Thực tế kỳ này')}</th>
+                {!phone && <th className="whitespace-nowrap">{t('Còn lại')}</th>}
                 {!phone && prior.map((q) => {
                   const live = hasActual(q, first, today) && !isCountedPeriod(q, first, today);
                   return (
@@ -222,7 +285,7 @@ export default function BudgetPage() {
                     </th>
                   );
                 })}
-                <th className="whitespace-normal md:whitespace-nowrap" data-avg-head="">{phone ? t('TB {n} kỳ', { n: AVG_N }) : t('Trung bình {n} kỳ', { n: AVG_N })}</th>
+                {!phone && <th className="whitespace-nowrap" data-avg-head="">{t('Trung bình {n} kỳ', { n: AVG_N })}</th>}
                 {!phone && <th className="min-w-[14rem] text-left">{t('Ghi chú kế hoạch')}</th>}
               </tr>
             </thead>
@@ -231,7 +294,7 @@ export default function BudgetPage() {
                 if (r.k === 'group') {
                   return (
                     <tr key={r.label} className="group">
-                      <td colSpan={cols + (phone ? 0 : 1)} style={{ background: groupRowBg(r.color), color: groupRowText(r.color) }}><span className="sticky left-3 inline-block">{t(phone && r.short ? r.short : r.label)}</span></td>
+                      <td colSpan={cols} style={{ background: groupRowBg(r.color), color: groupRowText(r.color) }}><span className="sticky left-3 inline-block">{t(phone && r.short ? r.short : r.label)}</span></td>
                     </tr>
                   );
                 }
@@ -259,12 +322,14 @@ export default function BudgetPage() {
                         )}
                       </td>
                       <td className="num !px-1 !py-1">{planCell(r)}</td>
+                      <td className="num !px-1 !py-1" data-actual="">{actualCell(r)}</td>
+                      {!phone && <td className="num">{leftCell(r)}</td>}
                       {!phone && prior.map((q) => {
                         const v = actualOf(r, q);
                         const tone = r.k === 'calc' && r.tone ? `amt-${r.tone}` : '';
                         return <td key={q} className={`num ${tone} ${hasActual(q, first, today) && !isCountedPeriod(q, first, today) ? 'text-muted' : ''}`}>{show(r, v)}</td>;
                       })}
-                      <td className={`num font-semibold whitespace-nowrap! ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>
+                      {!phone && <td className={`num font-semibold whitespace-nowrap! ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>}
                       {!phone && <td>{noteItem ? <NoteCell item={noteItem} /> : null}</td>}
                     </tr>
                     {phone && isOpen && (
@@ -277,7 +342,23 @@ export default function BudgetPage() {
                                 <span className="amt font-semibold text-ink">{show(r, actualOf(r, q))}</span>
                               </div>
                             ))}
+                            <div className="col-span-2 flex items-baseline justify-between gap-2 border-t border-slate-900/[.06] pt-1.5">
+                              <span className="text-muted">{t('Trung bình {n} kỳ', { n: AVG_N })}</span>
+                              <span className="amt font-semibold text-ink">{show(r, avg)}</span>
+                            </div>
                           </div>
+                          {r.k === 'cat' && isExpense(r) && (() => {
+                            const act = actualOf(r, p);
+                            const avgV = avg === undefined ? undefined : roundStep(avg);
+                            const now = model.budget(p, r.order);
+                            const chip = 'inline-flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full bg-brand-600/10 px-3 text-[12.5px] font-semibold text-brand-800 ring-1 ring-inset ring-brand-600/15 transition active:scale-95 disabled:cursor-default disabled:opacity-40';
+                            return (
+                              <div className="mt-1.5 flex gap-2">
+                                <button type="button" className={chip} disabled={act === undefined || act === now} onClick={() => act !== undefined && fillOne(r, act)} data-fill-actual-row="">{t('Dùng số thực tế')}</button>
+                                <button type="button" className={chip} disabled={avgV === undefined || avgV === now} onClick={() => avgV !== undefined && fillOne(r, avgV)} data-fill-avg-row="">{t('Dùng trung bình')}</button>
+                              </div>
+                            );
+                          })()}
                           {noteItem && <div className="mt-1"><span className="text-[12px] text-muted">{t('Ghi chú kế hoạch')}</span><NoteCell item={noteItem} full /></div>}
                         </td>
                       </tr>
@@ -291,24 +372,27 @@ export default function BudgetPage() {
       </Card>
 
       <Hint>
-        {t('Số dư chuyển sang tự lấy số cuối kỳ trước (số thực tế nếu đã chốt, chưa chốt thì lấy sổ sách) và bằng 0 khi kỳ trước chưa kết thúc.')}{' '}
+        {t('Nhập nhanh: gõ 500k hoặc 1tr5, bấm Enter để lưu và sang ô kế hoạch kế tiếp. Chạm số ở cột Thực tế để đặt kế hoạch bằng đúng số đó.')}{' '}
+        {t('Số dư chuyển sang tự lấy số cuối kỳ trước và bằng 0 khi kỳ trước chưa kết thúc.')}{' '}
         {t('Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.')}
       </Hint>
 
       <Modal
-        open={confirm} onClose={() => setConfirm(false)} wide title={t('Take Average')}
+        open={confirm} onClose={() => setConfirm(false)} wide title={mode === 'actual' ? t('Lấy số chi thực tế') : t('Take Average')}
         footer={(
           <>
             <Btn className="flex-1" onClick={() => setConfirm(false)}>{t('Huỷ')}</Btn>
-            <Btn kind="primary" className="flex-[2]" onClick={apply} disabled={changes.length === 0} data-avg-apply="">{t('Áp dụng cho {p}', { p: t(periodLabel(p)) })}</Btn>
+            <Btn kind="primary" className="flex-[2]" onClick={apply} disabled={changes.length === 0} data-avg-apply={mode === 'avg' ? '' : undefined} data-actual-apply={mode === 'actual' ? '' : undefined}>{t('Áp dụng cho {p}', { p: t(periodLabel(p)) })}</Btn>
           </>
         )}
       >
         <p className="mb-3 text-[14px] leading-relaxed text-ink-2">
-          {t('Lấy trung bình chi {n} kỳ gần nhất ({a}) làm kế hoạch chi của {p}, làm tròn 10,000đ. Nguồn tiền và Chốt kỳ giữ nguyên.', { n: counted.length, a: counted.map(periodShort).join(', '), p: t(periodLabel(p)) })}
+          {mode === 'actual'
+            ? (p === curP ? t('Đặt kế hoạch chi của {p} bằng số đã chi thực tế đến hết hôm nay của từng danh mục. Kỳ chưa hết nên số còn có thể tăng thêm. Nguồn tiền giữ nguyên.', { p: t(periodLabel(p)) }) : t('Đặt kế hoạch chi của {p} bằng số đã chi thực tế của từng danh mục. Nguồn tiền giữ nguyên.', { p: t(periodLabel(p)) }))
+            : t('Lấy trung bình chi {n} kỳ gần nhất ({a}) làm kế hoạch chi của {p}, làm tròn 10,000đ. Nguồn tiền giữ nguyên.', { n: counted.length, a: counted.map(periodShort).join(', '), p: t(periodLabel(p)) })}
         </p>
-        <ul className="divide-y divide-slate-900/[.06] overflow-hidden rounded-2xl bg-white/75 ring-1 ring-slate-900/[.06]" data-avg-preview="">
-          {proposal.map((x) => (
+        <ul className="divide-y divide-slate-900/[.06] overflow-hidden rounded-2xl bg-white/75 ring-1 ring-slate-900/[.06]" data-avg-preview={mode === 'avg' ? '' : undefined} data-actual-preview={mode === 'actual' ? '' : undefined}>
+          {list.map((x) => (
             <li key={x.order} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-2 text-[13.5px]">
               <span className="flex min-w-[9rem] flex-1 items-center gap-2.5">
                 <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: x.color }} aria-hidden="true" />
@@ -322,7 +406,7 @@ export default function BudgetPage() {
             </li>
           ))}
         </ul>
-        {changes.length === 0 && <p className="mt-3 text-center text-[13.5px] text-faint">{t('Kế hoạch đã đúng bằng trung bình, không có gì để đổi.')}</p>}
+        {changes.length === 0 && <p className="mt-3 text-center text-[13.5px] text-faint">{mode === 'actual' ? t('Kế hoạch đã đúng bằng số chi thực tế, không có gì để đổi.') : t('Kế hoạch đã đúng bằng trung bình, không có gì để đổi.')}</p>}
       </Modal>
     </>
   );
