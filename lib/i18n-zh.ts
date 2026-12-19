@@ -58,6 +58,7 @@ export const ZH: Record<string, string> = {
   'Dùng để mở khoá token trên thiết bị này': '用于在此设备上解锁令牌',
   'Ẩn': '隐藏',
   'Nâng cao': '高级',
+  'Kết nối bằng GitHub (nâng cao)': '使用 GitHub 连接（高级）',
   'API URL (để trống = https://api.github.com)': 'API URL（留空 = https://api.github.com）',
   'Đang kiểm tra…': '检查中…',
   'Kết nối': '连接',

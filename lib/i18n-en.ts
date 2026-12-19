@@ -66,6 +66,7 @@ export const EN: Record<string, string> = {
   'Dùng để mở khoá token trên thiết bị này': 'Used to unlock the token on this device',
   'Ẩn': 'Hide',
   'Nâng cao': 'Advanced',
+  'Kết nối bằng GitHub (nâng cao)': 'Connect with GitHub (advanced)',
   'API URL (để trống = https://api.github.com)': 'API URL (blank = https://api.github.com)',
   'Đang kiểm tra…': 'Checking…',
   'Kết nối': 'Connect',

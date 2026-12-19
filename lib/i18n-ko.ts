@@ -58,6 +58,7 @@ export const KO: Record<string, string> = {
   'Dùng để mở khoá token trên thiết bị này': '이 기기에서 토큰 잠금을 해제하는 데 사용합니다',
   'Ẩn': '숨기기',
   'Nâng cao': '고급',
+  'Kết nối bằng GitHub (nâng cao)': 'GitHub로 연결(고급)',
   'API URL (để trống = https://api.github.com)': 'API URL (비워 두면 https://api.github.com)',
   'Đang kiểm tra…': '확인 중…',
   'Kết nối': '연결',

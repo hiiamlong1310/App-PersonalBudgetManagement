@@ -91,7 +91,7 @@ function Unlock() {
 }
 
 /** Kết nối repo GitHub bằng token (chế độ cũ / nâng cao). */
-export function Setup() {
+export function Setup({ demo = true }: { demo?: boolean }) {
   const { setup, startDemo } = useApp();
   const [f, setF] = useState({ owner: '', repo: 'finance-data', branch: 'main', token: '', pin: '', apiBase: '' });
   const [adv, setAdv] = useState(false);
@@ -132,7 +132,7 @@ export function Setup() {
           {busy && <LoaderCircle size={17} className="animate-spin" />}{busy ? t('Đang kiểm tra…') : t('Kết nối')}
         </Btn>
       </form>
-      <Btn className="mt-3 !h-auto min-h-11 w-full !whitespace-normal py-2.5 text-center" onClick={startDemo}><FlaskConical size={16} />{t('Dùng thử với dữ liệu giả (không lưu GitHub)')}</Btn>
+      {demo && <Btn className="mt-3 !h-auto min-h-11 w-full !whitespace-normal py-2.5 text-center" onClick={startDemo}><FlaskConical size={16} />{t('Dùng thử với dữ liệu giả (không lưu GitHub)')}</Btn>}
     </>
   );
 }
@@ -199,6 +199,7 @@ function AccountFlow() {
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [gh, setGh] = useState(false);
   const [cool, setCool] = useState(0);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
@@ -349,6 +350,14 @@ function AccountFlow() {
   return (
     <>
       {body}
+      {step.s === 'main' && (
+        <>
+          <button type="button" className="mt-3 inline-flex w-full items-center justify-center gap-1 text-[13px] font-semibold text-faint transition hover:text-ink" onClick={() => setGh(!gh)} aria-expanded={gh}>
+            {t('Kết nối bằng GitHub (nâng cao)')}<ChevronDown size={15} className={`transition-transform duration-300 ${gh ? 'rotate-180' : ''}`} />
+          </button>
+          {gh && <div className="fade-in mt-3"><Setup demo={false} /></div>}
+        </>
+      )}
     </>
   );
 }
