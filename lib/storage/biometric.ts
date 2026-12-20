@@ -30,12 +30,28 @@ const rand = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 // Các kiểu DOM yêu cầu BufferSource thuần: ép kiểu một chỗ cho gọn.
 const buf = (u: Uint8Array) => u as unknown as BufferSource;
 
-/** Thiết bị có trình xác thực tích hợp (vân tay / khuôn mặt / Windows Hello) không. */
-export async function bioSupported(): Promise<boolean> {
-  try {
-    if (typeof window === 'undefined' || !window.isSecureContext || typeof PublicKeyCredential === 'undefined') return false;
-    return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-  } catch { return false; }
+export interface BioSupport {
+  /** Trình duyệt có WebAuthn trên trang https → cho phép thử bật. */
+  ok: boolean;
+  /** Trình duyệt báo có trình xác thực tích hợp (vân tay / khuôn mặt)? Một số trình duyệt báo sai là false nên KHÔNG dùng để chặn. */
+  platform: boolean | null;
+  /** Thông tin kỹ thuật ngắn để chẩn đoán khi không bật được. */
+  diag: string;
+}
+
+/** Kiểm tra mức hỗ trợ. Chỉ chặn khi trình duyệt hoàn toàn không có WebAuthn; còn lại để lần bật thử quyết định. */
+export async function bioSupport(): Promise<BioSupport> {
+  if (typeof window === 'undefined') return { ok: false, platform: null, diag: '' };
+  const secure = window.isSecureContext;
+  const api = typeof PublicKeyCredential !== 'undefined';
+  let platform: boolean | null = null;
+  if (api) { try { platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { platform = null; } }
+  const ua = navigator.userAgent;
+  const os = ua.match(/Android [\d.]+|Windows NT [\d.]+|iPhone OS [\d_]+|iPad|Mac OS X [\d_]+|Linux/)?.[0] ?? '?';
+  const br = ua.match(/(SamsungBrowser|EdgA|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Safari|Zalo|FBAN|FBAV|Instagram)[/ ]?[\d.]*/)?.[0] ?? '?';
+  const wv = /; wv\)|Version\/[\d.]+ Chrome/.test(ua) ? ' · webview' : '';
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches ? ' · installed-app' : '';
+  return { ok: secure && api, platform, diag: `https=${secure} · webauthn=${api} · platform=${platform} · ${os} · ${br}${wv}${standalone}` };
 }
 
 /** Đã bật cho cấu hình đăng nhập hiện tại chưa. */
@@ -96,6 +112,7 @@ export async function bioEnable(pin: string, cfgSalt: string, label: string): Pr
     if (!c) throw new BioCancelled();
     cred = c as PublicKeyCredential;
   } catch (e) {
+    if (e instanceof DOMException && e.name === 'NotSupportedError') throw new Error('Trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.');
     if (isCancel(e)) throw new BioCancelled();
     throw e;
   }

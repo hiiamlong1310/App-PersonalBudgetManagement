@@ -4,7 +4,7 @@ import { ArrowLeft, BookPlus, ChevronDown, Eye, EyeOff, Fingerprint, FlaskConica
 import { Btn, Field, inputCls } from './ui';
 import { RestoreZip } from './RestoreZip';
 import { CloudError } from '@/lib/storage/cloud';
-import { BioCancelled, bioEnabled, bioSupported } from '@/lib/storage/biometric';
+import { BioCancelled, bioEnabled } from '@/lib/storage/biometric';
 import { isCloud } from '@/lib/storage/persist';
 import { parseAmount } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
@@ -80,7 +80,7 @@ function Unlock() {
     if (!salt) { setBio(false); return; }
     let alive = true;
     (async () => {
-      const on = (await bioSupported()) && (await bioEnabled(salt));
+      const on = await bioEnabled(salt); // đã bật được nghĩa là máy hỗ trợ
       if (!alive) return;
       setBio(on);
       if (on) void tryBio();

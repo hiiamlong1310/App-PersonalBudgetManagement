@@ -8,7 +8,7 @@ import { CategoryNamesCard } from '@/components/CategoryNamesCard';
 import { localeOf, t } from '@/lib/i18n';
 import { setVeilOn, setVeilSec, useVeilOn, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
-import { BioCancelled, bioDisable, bioEnable, bioEnabled, bioSupported } from '@/lib/storage/biometric';
+import { BioCancelled, bioDisable, bioEnable, bioEnabled, bioSupport, type BioSupport } from '@/lib/storage/biometric';
 import { isCloud } from '@/lib/storage/persist';
 import { useApp } from '@/lib/storage/store';
 
@@ -47,7 +47,7 @@ function ChangePassword() {
 /** Bật/tắt mở khoá bằng vân tay / khuôn mặt. Bật cần nhập PIN một lần để app cất PIN (đã mã hoá) trên thiết bị này. */
 function BiometricRow() {
   const { config, verifyPin } = useApp();
-  const [sup, setSup] = useState<boolean | null>(null);
+  const [sup, setSup] = useState<BioSupport | null>(null);
   const [on, setOn] = useState(false);
   const [ask, setAsk] = useState(false);
   const [pin, setPin] = useState('');
@@ -56,14 +56,15 @@ function BiometricRow() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const s = await bioSupported();
-      const e = s && config ? await bioEnabled(config.salt) : false;
+      const s = await bioSupport();
+      const e = s.ok && config ? await bioEnabled(config.salt) : false;
       if (alive) { setSup(s); setOn(e); }
     })();
     return () => { alive = false; };
   }, [config]);
   if (sup === null || !config) return null;
-  if (!sup) return <p className="mb-3 text-[13px] text-faint" data-bio-unsupported="">{t('Thiết bị hoặc trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.')}</p>;
+  const diag = <span className="mt-0.5 block break-all text-[11.5px] opacity-80" data-bio-diag="">{t('Thông tin kỹ thuật: {x}', { x: sup.diag })}</span>;
+  if (!sup.ok) return <p className="mb-3 text-[13px] text-faint" data-bio-unsupported="">{t('Thiết bị hoặc trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.')}{diag}</p>;
   const enable = async () => {
     if (!config) return;
     setMsg(null); setBusy(true);
@@ -73,7 +74,7 @@ function BiometricRow() {
       setOn(true); setAsk(false); setPin('');
       setMsg({ ok: true, text: t('Đã bật. Lần mở khoá sau, app sẽ hỏi vân tay / khuôn mặt.') });
     } catch (x) {
-      if (!(x instanceof BioCancelled)) setMsg({ ok: false, text: t(x instanceof Error ? x.message : 'Lỗi') });
+      setMsg({ ok: false, text: x instanceof BioCancelled ? t('Chưa bật được: bạn đã huỷ, hoặc máy chưa cài vân tay / khuôn mặt / khoá màn hình, hoặc trình duyệt chưa hỗ trợ.') : t(x instanceof Error ? x.message : 'Lỗi') });
     }
     setBusy(false);
   };
@@ -99,7 +100,7 @@ function BiometricRow() {
           </div>
         </div>
       )}
-      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`fade-in mt-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold ring-1 ${msg.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-red-50 text-red-700 ring-red-200'}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`fade-in mt-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold ring-1 ${msg.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-red-50 text-red-700 ring-red-200'}`}>{msg.text}{!msg.ok && diag}</p>}
     </div>
   );
 }

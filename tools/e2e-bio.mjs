@@ -136,23 +136,25 @@ for (const [name, hasPrf, expect] of [['PRF', true, 'prf'], ['không PRF (gate)'
   await ctx.close();
 }
 
-// Trình duyệt không có thiết bị xác thực → báo không hỗ trợ
-console.log('\n── Không có thiết bị xác thực ──');
-{
+// Máy không hỗ trợ: (a) trình duyệt không có WebAuthn → báo không hỗ trợ; (b) có WebAuthn nhưng báo "chưa có trình xác thực" và không có thiết bị → vẫn cho thử, lỗi thì báo rõ
+for (const [name, initJs, email] of [
+  ['(a) không có WebAuthn', 'try { delete window.PublicKeyCredential; } catch {}', 'none-a@x.vn'],
+  ['(b) trình duyệt báo chưa có trình xác thực', 'try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false; navigator.credentials.create = async () => { throw new DOMException("no authenticator", "NotAllowedError"); }; } catch {}', 'none-b@x.vn'],
+]) {
+  console.log(`\n── ${name} ──`);
   await admin('reset');
   const ctx = await browser.newContext({ viewport: { width: 330, height: 670 } });
-  await ctx.addInitScript(([url]) => { window.__noTour = true; window.__veilMs = 0; try { localStorage.setItem('dev.cloud', JSON.stringify({ url, key: 'anon' })); } catch {}
-    try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false; } catch {} }, [API]);
+  await ctx.addInitScript(([url, js]) => { window.__noTour = true; window.__veilMs = 0; try { localStorage.setItem('dev.cloud', JSON.stringify({ url, key: 'anon' })); } catch {} new Function(js)(); }, [API, initJs]);
   const page = await ctx.newPage();
   await page.goto(`${BASE}/${Q}`);
   await page.getByRole('tab', { name: 'Tạo tài khoản', exact: true }).click();
-  await page.getByLabel('Email').fill('none@x.vn');
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Mật khẩu', { exact: true }).fill('matkhau123');
   await page.getByLabel('Nhập lại mật khẩu').fill('matkhau123');
   await page.getByLabel('Mã mời').fill('MA-MOI');
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).last().click();
   await page.waitForSelector('text=Nhập mã từ email');
-  await page.getByLabel('Mã xác nhận').fill(await otp('none@x.vn'));
+  await page.getByLabel('Mã xác nhận').fill(await otp(email));
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await page.waitForSelector('text=Đặt PIN cho thiết bị này');
   await page.getByLabel('PIN mới (≥ 4 ký tự)').fill('1234');
@@ -161,8 +163,22 @@ console.log('\n── Không có thiết bị xác thực ──');
   await page.getByRole('button', { name: 'Tạo sổ mới', exact: true }).click();
   await page.waitForSelector('h1:has-text("Hôm nay")');
   await page.goto(`${BASE}/cai-dat/${Q}`);
-  await page.waitForSelector('[data-bio-unsupported]');
-  ok(await page.getByRole('switch', { name: 'Mở khoá bằng vân tay / khuôn mặt' }).count() === 0, 'Máy không hỗ trợ: hiện thông báo, không có công tắc');
+  const sw = page.getByRole('switch', { name: 'Mở khoá bằng vân tay / khuôn mặt' });
+  if (name.startsWith('(a)')) {
+    await page.waitForSelector('[data-bio-unsupported]');
+    ok(await sw.count() === 0, 'Không có WebAuthn: báo không hỗ trợ, không có công tắc');
+    ok(/webauthn=false/.test(await page.locator('[data-bio-diag]').innerText()), 'Có dòng thông tin kỹ thuật để chẩn đoán');
+  } else {
+    await sw.waitFor();
+    ok(await page.locator('[data-bio-unsupported]').count() === 0, 'Có WebAuthn: vẫn cho thử bật dù trình duyệt báo chưa có trình xác thực');
+    await sw.click();
+    await page.locator('[data-bio-pin]').fill('1234');
+    await page.locator('[data-bio-enable]').click();
+    await page.waitForSelector('p[role=alert]');
+    const m = await page.locator('p[role=alert]').innerText();
+    ok(/Chưa bật được/.test(m) && /platform=false/.test(m), 'Bật không được: báo rõ nguyên nhân kèm thông tin kỹ thuật');
+    ok(await bioMode(page) === null, 'Bật lỗi: không lưu gì');
+  }
   await ctx.close();
 }
 
