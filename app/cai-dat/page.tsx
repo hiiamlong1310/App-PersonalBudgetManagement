@@ -74,7 +74,7 @@ function BiometricRow() {
       setOn(true); setAsk(false); setPin('');
       setMsg({ ok: true, text: t('Đã bật. Lần mở khoá sau, app sẽ hỏi vân tay / khuôn mặt.') });
     } catch (x) {
-      setMsg({ ok: false, text: x instanceof BioCancelled ? t('Chưa bật được: bạn đã huỷ, hoặc máy chưa cài vân tay / khuôn mặt / khoá màn hình, hoặc trình duyệt chưa hỗ trợ.') : t(x instanceof Error ? x.message : 'Lỗi') });
+      setMsg({ ok: false, text: x instanceof BioCancelled ? (sup.platform === false ? t('Chưa bật được: trình duyệt báo máy chưa sẵn sàng cho vân tay. Cần đặt khoá màn hình, đăng ký vân tay, đăng nhập tài khoản Google trên điện thoại, và cập nhật Chrome / Google Play Services.') : t('Chưa bật được: bạn đã huỷ, hoặc máy chưa cài vân tay / khuôn mặt / khoá màn hình, hoặc trình duyệt chưa hỗ trợ.')) : t(x instanceof Error ? x.message : 'Lỗi') });
     }
     setBusy(false);
   };

@@ -47,11 +47,20 @@ export async function bioSupport(): Promise<BioSupport> {
   let platform: boolean | null = null;
   if (api) { try { platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { platform = null; } }
   const ua = navigator.userAgent;
-  const os = ua.match(/Android [\d.]+|Windows NT [\d.]+|iPhone OS [\d_]+|iPad|Mac OS X [\d_]+|Linux/)?.[0] ?? '?';
+  const os = ua.match(/Android [\d.]+/)?.[0] ?? ua.match(/Windows NT [\d.]+|iPhone OS [\d_]+|iPad|Mac OS X [\d_]+|CrOS|Linux/)?.[0] ?? '?';
   const br = ua.match(/(SamsungBrowser|EdgA|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Safari|Zalo|FBAN|FBAV|Instagram)[/ ]?[\d.]*/)?.[0] ?? '?';
+  let caps = '';
+  try {
+    const gc = (PublicKeyCredential as unknown as { getClientCapabilities?: () => Promise<Record<string, boolean>> }).getClientCapabilities;
+    if (api && typeof gc === 'function') {
+      const c = await gc.call(PublicKeyCredential);
+      caps = ' · ' + (['userVerifyingPlatformAuthenticator', 'passkeyPlatformAuthenticator', 'hybridTransport'] as const).map((k) => `${k.replace(/Authenticator|Transport/, '')}=${c?.[k]}`).join(',');
+    }
+  } catch { /* trình duyệt cũ: bỏ qua */ }
+  const mobile = (navigator as unknown as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile;
   const wv = /; wv\)|Version\/[\d.]+ Chrome/.test(ua) ? ' · webview' : '';
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches ? ' · installed-app' : '';
-  return { ok: secure && api, platform, diag: `https=${secure} · webauthn=${api} · platform=${platform} · ${os} · ${br}${wv}${standalone}` };
+  return { ok: secure && api, platform, diag: `https=${secure} · webauthn=${api} · platform=${platform} · ${os} · ${br}${wv}${standalone}${caps}${mobile === undefined ? '' : ` · mobile=${mobile}`}` };
 }
 
 /** Đã bật cho cấu hình đăng nhập hiện tại chưa. */

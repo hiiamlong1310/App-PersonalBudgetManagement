@@ -58,6 +58,7 @@ export const ZH: Record<string, string> = {
   'Dùng để mở khoá token trên thiết bị này': '用于在此设备上解锁令牌',
   'Ẩn': '隐藏',
   'Nâng cao': '高级',
+  'Chưa bật được: trình duyệt báo máy chưa sẵn sàng cho vân tay. Cần đặt khoá màn hình, đăng ký vân tay, đăng nhập tài khoản Google trên điện thoại, và cập nhật Chrome / Google Play Services.': '无法开启：浏览器提示此设备尚未准备好使用指纹。需要设置锁屏、录入指纹、在手机上登录 Google 账号，并更新 Chrome / Google Play 服务。',
   'Chưa bật được: bạn đã huỷ, hoặc máy chưa cài vân tay / khuôn mặt / khoá màn hình, hoặc trình duyệt chưa hỗ trợ.': '无法开启：您已取消，或设备未设置指纹/面容/锁屏，或浏览器不支持。',
   'Thông tin kỹ thuật: {x}': '技术信息：{x}',
   'Trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.': '此浏览器不支持指纹/面容解锁。',

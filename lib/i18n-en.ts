@@ -66,6 +66,7 @@ export const EN: Record<string, string> = {
   'Dùng để mở khoá token trên thiết bị này': 'Used to unlock the token on this device',
   'Ẩn': 'Hide',
   'Nâng cao': 'Advanced',
+  'Chưa bật được: trình duyệt báo máy chưa sẵn sàng cho vân tay. Cần đặt khoá màn hình, đăng ký vân tay, đăng nhập tài khoản Google trên điện thoại, và cập nhật Chrome / Google Play Services.': 'Could not turn on: the browser says this device is not ready for fingerprint. You need a screen lock, an enrolled fingerprint, a Google account signed in on the phone, and updated Chrome / Google Play Services.',
   'Chưa bật được: bạn đã huỷ, hoặc máy chưa cài vân tay / khuôn mặt / khoá màn hình, hoặc trình duyệt chưa hỗ trợ.': 'Could not turn on: you cancelled, or this device has no fingerprint / face / screen lock set up, or the browser does not support it.',
   'Thông tin kỹ thuật: {x}': 'Technical info: {x}',
   'Trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.': 'This browser does not support fingerprint / face unlock.',

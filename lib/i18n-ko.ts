@@ -58,6 +58,7 @@ export const KO: Record<string, string> = {
   'Dùng để mở khoá token trên thiết bị này': '이 기기에서 토큰 잠금을 해제하는 데 사용합니다',
   'Ẩn': '숨기기',
   'Nâng cao': '고급',
+  'Chưa bật được: trình duyệt báo máy chưa sẵn sàng cho vân tay. Cần đặt khoá màn hình, đăng ký vân tay, đăng nhập tài khoản Google trên điện thoại, và cập nhật Chrome / Google Play Services.': '켤 수 없습니다. 브라우저가 이 기기가 지문 인식 준비가 안 됐다고 알립니다. 화면 잠금, 등록된 지문, 휴대폰에 로그인된 Google 계정, 최신 Chrome / Google Play 서비스가 필요합니다.',
   'Chưa bật được: bạn đã huỷ, hoặc máy chưa cài vân tay / khuôn mặt / khoá màn hình, hoặc trình duyệt chưa hỗ trợ.': '켤 수 없습니다. 취소했거나, 기기에 지문/얼굴/화면 잠금이 설정되지 않았거나, 브라우저가 지원하지 않습니다.',
   'Thông tin kỹ thuật: {x}': '기술 정보: {x}',
   'Trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.': '이 브라우저는 지문/얼굴 잠금 해제를 지원하지 않습니다.',
