@@ -8,6 +8,7 @@ import { setCategoryIndex } from '@/lib/i18n';
 import { AuthError, isDataPath, MemoryBackend, NetworkError, type Backend } from './backend';
 import { CloudAuth, CloudBackend, cloudCfg, type OtpType, type Session } from './cloud';
 import { decryptText, deriveKey, encryptText, newSalt } from './crypto';
+import { bioGetPin } from './biometric';
 import { GitHubBackend } from './github';
 import { clearAll, clearSession, idbPersist, isCloud, loadConfig, loadSession, MemoryPersist, saveConfig, saveSession, touchSession, type CloudConfig, type StoredConfig } from './persist';
 import { starterFiles } from './starter';
@@ -47,6 +48,10 @@ interface AppCtx {
   /** Thay toàn bộ dữ liệu bằng các file đọc từ bản sao lưu. */
   importFiles(files: Record<string, string>): Promise<void>;
   unlock(pin: string): Promise<void>;
+  /** Mở khoá bằng vân tay / khuôn mặt (đã bật trước đó). */
+  unlockBio(): Promise<void>;
+  /** Kiểm tra PIN có đúng không (không mở khoá). */
+  verifyPin(pin: string): Promise<boolean>;
   startDemo(): void;
   /** Sổ tập cho phần Hướng dẫn: mọi thao tác chạy trên dữ liệu giả trong bộ nhớ, sổ thật không bị đụng tới. */
   practice: boolean;
@@ -223,6 +228,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     boot(new GitHubBackend({ owner: c.owner, repo: c.repo, branch: c.branch, token, apiBase: c.apiBase }), idbPersist(key));
   }, [config, boot, bootCloud]);
 
+  const unlockBio = useCallback(async () => {
+    const c = config ?? (await loadConfig());
+    if (!c) throw new Error('Chưa cấu hình');
+    await unlock(await bioGetPin(c.salt));
+  }, [config, unlock]);
+
+  const verifyPin = useCallback(async (pin: string) => {
+    const c = config ?? (await loadConfig());
+    if (!c) return false;
+    try { await decryptText(await deriveKey(pin, c.salt), isCloud(c) ? c.authEnc : c.tokenEnc); return true; } catch { return false; }
+  }, [config]);
+
   const setup = useCallback(async (f: SetupForm) => {
     if (f.pin.length < 4) throw new Error('PIN tối thiểu 4 ký tự');
     const backend = new GitHubBackend({ owner: f.owner.trim(), repo: f.repo.trim(), branch: f.branch.trim() || 'main', token: f.token.trim(), apiBase: f.apiBase?.trim() || undefined });
@@ -340,7 +357,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [active]);
 
   const ctx: AppCtx = useMemo(() => ({
-    phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock,
+    phase, demo, config, sync, data, model, today, setup, unlock, unlockBio, verifyPin, startDemo, logout, lock,
     practice: !!practiceEngine, startPractice, stopPractice,
     cloudAvailable, needsOnboard, cloudSetPin,
     cloudSignUp: (email, password, invite) => getAuth().signUp(email, password, invite),
@@ -386,7 +403,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!engine) throw new Error('Chưa kết nối');
       await engine.putRaw(path, text, sha, message);
     },
-  }), [phase, demo, config, sync, data, model, today, setup, unlock, startDemo, logout, lock, engine, active, practiceEngine, startPractice, stopPractice, act, cloudAvailable, needsOnboard, cloudSetPin, getAuth]);
+  }), [phase, demo, config, sync, data, model, today, setup, unlock, unlockBio, verifyPin, startDemo, logout, lock, engine, active, practiceEngine, startPractice, stopPractice, act, cloudAvailable, needsOnboard, cloudSetPin, getAuth]);
 
   return <Ctx.Provider value={ctx}>{children}</Ctx.Provider>;
 }

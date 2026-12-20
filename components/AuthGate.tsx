@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, BookPlus, ChevronDown, Eye, EyeOff, FlaskConical, KeyRound, LoaderCircle, Lock, MailCheck, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, BookPlus, ChevronDown, Eye, EyeOff, Fingerprint, FlaskConical, KeyRound, LoaderCircle, Lock, MailCheck, ShieldCheck, UserRound } from 'lucide-react';
 import { Btn, Field, inputCls } from './ui';
 import { RestoreZip } from './RestoreZip';
 import { CloudError } from '@/lib/storage/cloud';
+import { BioCancelled, bioEnabled, bioSupported } from '@/lib/storage/biometric';
 import { isCloud } from '@/lib/storage/persist';
 import { parseAmount } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
@@ -61,10 +62,32 @@ function ErrorLine({ children }: { children: ReactNode }) {
 }
 
 function Unlock() {
-  const { unlock, logout, config } = useApp();
+  const { unlock, unlockBio, logout, config } = useApp();
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bio, setBio] = useState<boolean | null>(null); // null = đang kiểm tra
+  const [showPin, setShowPin] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false); // tách riêng để lúc chờ vân tay vẫn nhập PIN được
+  // Sinh trắc học thất bại / bị huỷ → mới hiện ô nhập PIN
+  const tryBio = async () => {
+    setBioBusy(true); setErr('');
+    try { await unlockBio(); } catch (x) { if (!(x instanceof BioCancelled)) setErr(x instanceof Error ? x.message : 'Lỗi'); setShowPin(true); setBioBusy(false); }
+  };
+  // Đã bật sinh trắc học: tự hỏi ngay khi mở màn hình khoá (huỷ thì nhập PIN như cũ)
+  const salt = config?.salt;
+  useEffect(() => {
+    if (!salt) { setBio(false); return; }
+    let alive = true;
+    (async () => {
+      const on = (await bioSupported()) && (await bioEnabled(salt));
+      if (!alive) return;
+      setBio(on);
+      if (on) void tryBio();
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salt]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr('');
@@ -76,6 +99,15 @@ function Unlock() {
         <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-600/10 text-brand-700"><Lock size={19} /></span>
         <div className="font-display text-[17px] font-bold text-ink">{t('Mở khoá')}</div>
       </div>
+      {bio && (
+        <>
+          <Btn kind="primary" className="mb-3 w-full" type="button" onClick={() => void tryBio()} data-bio-unlock="">
+            {bioBusy ? <LoaderCircle size={18} className="animate-spin" /> : <Fingerprint size={18} />}{t('Mở bằng vân tay / khuôn mặt')}
+          </Btn>
+          {!showPin && <button type="button" className="mb-1 w-full py-1 text-center text-[13px] text-faint underline decoration-slate-300 underline-offset-4 transition hover:text-ink-2" onClick={() => setShowPin(true)} data-bio-usepin="">{t('hoặc nhập PIN')}</button>}
+        </>
+      )}
+      {bio !== null && (bio === false || showPin) && (<>
       <Field label={t('Nhập PIN để mở')} hint={<>{config && <>{isCloud(config) ? t('Tài khoản: {x}', { x: config.email }) : t('Kho dữ liệu: {x}', { x: `${config.owner}/${config.repo}` })}<br /></>}{t('Sau khi mở, quay lại trong vòng 10 phút sẽ không phải nhập PIN.')}</>}>
         <input className={`${inputCls} text-center !text-[22px] tracking-[0.4em]`} type="password" inputMode="numeric" autoComplete="current-password" autoFocus value={pin} onChange={(e) => setPin(e.target.value)} />
       </Field>
@@ -83,6 +115,8 @@ function Unlock() {
       <Btn kind="primary" className="w-full" type="submit" disabled={busy || !pin}>
         {busy && <LoaderCircle size={17} className="animate-spin" />}{busy ? t('Đang mở…') : t('Mở')}
       </Btn>
+      </>)}
+      {err && !showPin && bio && <ErrorLine>{t(err)}</ErrorLine>}
       <button type="button" className="mt-4 w-full text-center text-[13px] text-faint underline decoration-slate-300 underline-offset-4 transition hover:text-ink-2" onClick={() => { if (confirm(isCloud(config) ? t('Đăng xuất khỏi thiết bị này? Thao tác chưa đồng bộ sẽ mất.') : t('Xoá token và dữ liệu đã lưu trên thiết bị này?'))) void logout(); }}>
         {isCloud(config) ? t('Quên PIN? Đăng nhập lại bằng mật khẩu') : t('Quên PIN? Xoá token trên thiết bị này')}
       </button>

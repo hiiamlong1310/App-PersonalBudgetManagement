@@ -50,7 +50,7 @@ export type StoredConfig = GithubConfig | CloudConfig;
 export const isCloud = (c: StoredConfig | null | undefined): c is CloudConfig => c?.kind === 'cloud';
 export const loadConfig = () => get<StoredConfig>(CONFIG_KEY);
 export const saveConfig = (c: StoredConfig) => set(CONFIG_KEY, c);
-export async function clearAll() { await Promise.all([del(CONFIG_KEY), del(CACHE_KEY), del(SESSION_KEY)]); }
+export async function clearAll() { await Promise.all([del(CONFIG_KEY), del(CACHE_KEY), del(SESSION_KEY), del('fin.bio.v1')]); }
 
 // ── Phiên mở khoá: quay lại trong vòng 10 phút kể từ lần dùng gần nhất thì không hỏi PIN ──
 // Lưu chính khoá AES đã dẫn xuất từ PIN (CryptoKey không xuất ra được: không đọc được byte khoá,

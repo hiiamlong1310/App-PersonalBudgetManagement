@@ -1,13 +1,14 @@
 'use client';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronDown, ChevronRight, CloudUpload, Database, Download, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, Upload, UserRound } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, CloudUpload, Database, Download, Fingerprint, KeyRound, Lock, LogOut, RefreshCw, Timer, RotateCw, Upload, UserRound } from 'lucide-react';
 import { Btn, Card, Collapse, Field, IconAction, inputCls, KV, PageTitle, Switch } from '@/components/ui';
 import { RestoreZip } from '@/components/RestoreZip';
 import { CategoryNamesCard } from '@/components/CategoryNamesCard';
 import { localeOf, t } from '@/lib/i18n';
 import { setVeilOn, setVeilSec, useVeilOn, useVeilSec, VEIL_MAX, VEIL_MIN } from '@/lib/prefs';
 import { downloadBlob } from '@/lib/storage/exportZip';
+import { BioCancelled, bioDisable, bioEnable, bioEnabled, bioSupported } from '@/lib/storage/biometric';
 import { isCloud } from '@/lib/storage/persist';
 import { useApp } from '@/lib/storage/store';
 
@@ -36,6 +37,66 @@ function ChangePassword() {
           <Field label={t('Mật khẩu mới')} hint={t('Ít nhất 8 ký tự')}><input className={inputCls} type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
           <Field label={t('Nhập lại mật khẩu')}><input className={inputCls} type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
           <div className="flex gap-2"><Btn kind="primary" className="flex-1" onClick={() => void save()} disabled={busy}>{t('Lưu mật khẩu')}</Btn><Btn onClick={() => { setOpen(false); setPw(''); setPw2(''); }}>{t('Huỷ')}</Btn></div>
+        </div>
+      )}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`fade-in mt-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold ring-1 ${msg.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-red-50 text-red-700 ring-red-200'}`}>{msg.text}</p>}
+    </div>
+  );
+}
+
+/** Bật/tắt mở khoá bằng vân tay / khuôn mặt. Bật cần nhập PIN một lần để app cất PIN (đã mã hoá) trên thiết bị này. */
+function BiometricRow() {
+  const { config, verifyPin } = useApp();
+  const [sup, setSup] = useState<boolean | null>(null);
+  const [on, setOn] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [pin, setPin] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const s = await bioSupported();
+      const e = s && config ? await bioEnabled(config.salt) : false;
+      if (alive) { setSup(s); setOn(e); }
+    })();
+    return () => { alive = false; };
+  }, [config]);
+  if (sup === null || !config) return null;
+  if (!sup) return <p className="mb-3 text-[13px] text-faint" data-bio-unsupported="">{t('Thiết bị hoặc trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.')}</p>;
+  const enable = async () => {
+    if (!config) return;
+    setMsg(null); setBusy(true);
+    try {
+      if (!(await verifyPin(pin))) throw new Error('Sai PIN');
+      await bioEnable(pin, config.salt, isCloud(config) ? config.email : `${config.owner}/${config.repo}`);
+      setOn(true); setAsk(false); setPin('');
+      setMsg({ ok: true, text: t('Đã bật. Lần mở khoá sau, app sẽ hỏi vân tay / khuôn mặt.') });
+    } catch (x) {
+      if (!(x instanceof BioCancelled)) setMsg({ ok: false, text: t(x instanceof Error ? x.message : 'Lỗi') });
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="mb-3" data-bio="">
+      <Switch
+        label={t('Mở khoá bằng vân tay / khuôn mặt')} checked={on || ask} data-bio-switch=""
+        onChange={(v) => {
+          setMsg(null);
+          if (v) { setAsk(true); return; }
+          setAsk(false); setPin('');
+          if (on) { void bioDisable(); setOn(false); setMsg({ ok: true, text: t('Đã tắt. Từ giờ mở khoá bằng PIN.') }); }
+        }}
+      ><span className="inline-flex items-center gap-2"><Fingerprint size={18} aria-hidden="true" />{t('Mở khoá bằng vân tay / khuôn mặt')}</span></Switch>
+      {ask && !on && (
+        <div className="fade-in mt-2">
+          <Field label={t('Nhập PIN để bật')} hint={t('Chỉ hỏi một lần. Vân tay / khuôn mặt chỉ nằm trong máy bạn, app không lưu.')}>
+            <input className={`${inputCls} text-center tracking-[0.3em]`} type="password" inputMode="numeric" autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} data-bio-pin="" />
+          </Field>
+          <div className="flex gap-2">
+            <Btn kind="primary" className="flex-1" onClick={() => void enable()} disabled={busy || !pin} data-bio-enable="">{t('Bật')}</Btn>
+            <Btn onClick={() => { setAsk(false); setPin(''); setMsg(null); }}>{t('Huỷ')}</Btn>
+          </div>
         </div>
       )}
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`fade-in mt-2 rounded-xl px-3 py-2 text-[13.5px] font-semibold ring-1 ${msg.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-red-50 text-red-700 ring-red-200'}`}>{msg.text}</p>}
@@ -147,6 +208,7 @@ export default function SettingsPage() {
       >
         {demo ? <p className="text-[14px]">{t('Đang ở chế độ dùng thử với dữ liệu giả (không lưu vào GitHub).')}</p> : (
           <>
+            <BiometricRow />
             <button
               type="button" onClick={() => setDetail((o) => !o)} aria-expanded={detail} aria-controls={detailId} data-conn-toggle=""
               className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl px-2 text-left text-[13.5px] font-semibold text-ink-2 transition-colors hover:bg-white/50"

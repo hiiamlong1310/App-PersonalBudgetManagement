@@ -16,7 +16,7 @@ const VI = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêế�
 /** Các file có chữ hiện lên giao diện. lib/: chỉ các file sinh ra nhãn, trạng thái, thông báo lỗi. */
 const LIB_FILES = [
   'lib/domain/today.ts', 'lib/domain/report.ts', 'lib/domain/dates.ts', 'lib/domain/types.ts',
-  'lib/storage/store.tsx', 'lib/storage/sync.ts', 'lib/storage/github.ts', 'lib/storage/cloud.ts', 'lib/storage/importZip.ts',
+  'lib/storage/store.tsx', 'lib/storage/sync.ts', 'lib/storage/github.ts', 'lib/storage/cloud.ts', 'lib/storage/importZip.ts', 'lib/storage/biometric.ts',
 ];
 /** Chuỗi tiếng Việt cố ý không dịch. */
 const ALLOW = new Set([
