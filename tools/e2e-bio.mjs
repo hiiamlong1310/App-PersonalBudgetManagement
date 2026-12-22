@@ -2,17 +2,26 @@
 import { chromium } from 'playwright-core';
 
 const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
-const API = 'http://localhost:8788';
+const API = process.env.MOCK_URL ?? 'http://localhost:8788';
 const Q = '?today=2026-12-14';
 let fails = 0;
-const ok = (c, msg) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${msg}`); if (!c) fails++; };
+const logger = (title) => {
+  const lines = [`\n── ${title} ──`];
+  return { ok: (c, msg) => { lines.push(`${c ? 'PASS' : 'FAIL'}  ${msg}`); if (!c) fails++; }, flush: () => console.log(lines.join('\n')) };
+};
+/** Chạy một kịch bản; lỗi giữa chừng tính là FAIL, không làm hỏng kịch bản khác. */
+const scenario = async (title, fn) => {
+  const l = logger(title);
+  try { await fn(l.ok); } catch (e) { l.ok(false, `Dừng giữa chừng: ${String(e.message).split('\n')[0]} @ ${/e2e-bio\.mjs:\d+/.exec(e.stack)?.[0] ?? '?'}`); }
+  l.flush();
+};
 const admin = (p) => fetch(`${API}/__admin/${p}`, { method: p === 'reset' ? 'POST' : 'GET' });
 const otp = async (email) => (await (await admin(`otp?email=${encodeURIComponent(email)}`)).json())?.code;
 
+await admin('reset'); // một lần: các kịch bản dùng email khác nhau nên chạy song song được
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 
 async function session(email, hasPrf) {
-  await admin('reset');
   const ctx = await browser.newContext({ viewport: { width: 330, height: 670 } });
   await ctx.addInitScript(([url]) => { window.__noTour = true; window.__veilMs = 0; try { localStorage.setItem('dev.cloud', JSON.stringify({ url, key: 'anon' })); } catch {} }, [API]);
   const page = await ctx.newPage();
@@ -48,8 +57,8 @@ const bioMode = (page) => page.evaluate(() => new Promise((res) => {
   r.onsuccess = () => { const g = r.result.transaction('keyval').objectStore('keyval').get('fin.bio.v1'); g.onsuccess = () => res(g.result ? g.result.mode : null); };
 }));
 
-for (const [name, hasPrf, expect] of [['PRF', true, 'prf'], ['không PRF (gate)', false, 'gate']]) {
-  console.log(`\n── Thiết bị xác thực ${name} ──`);
+const jobs = [];
+for (const [name, hasPrf, expect] of [['PRF', true, 'prf'], ['không PRF (gate)', false, 'gate']]) jobs.push(scenario(`Thiết bị xác thực ${name}`, async (ok) => {
   const { ctx, page, cdp, authenticatorId } = await session(`bio-${expect}@x.vn`, hasPrf);
   await page.goto(`${BASE}/cai-dat/${Q}`);
   const sw = page.getByRole('switch', { name: 'Mở khoá bằng vân tay / khuôn mặt' });
@@ -84,6 +93,32 @@ for (const [name, hasPrf, expect] of [['PRF', true, 'prf'], ['không PRF (gate)'
   await page.waitForSelector('[data-bio-switch]', { timeout: 15000 });
   ok(true, 'Tải lại trang khi đang khoá: vẫn mở bằng sinh trắc');
   ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), '330px: không cuộn ngang');
+
+  // Huỷ một lần rồi bấm nút: phải mở được (lần huỷ là giả lập, lần bấm lại là xác thực thật của thiết bị ảo)
+  await page.evaluate(() => {
+    const real = navigator.credentials.get.bind(navigator.credentials); let n = 0;
+    navigator.credentials.get = (o) => (n++ === 0 ? Promise.reject(new DOMException('cancelled', 'NotAllowedError')) : real(o));
+  });
+  await page.getByRole('button', { name: 'Khoá ngay' }).click();
+  await page.getByLabel('Nhập PIN để mở').waitFor();
+  await page.locator('[data-bio-unlock]').click();
+  await page.waitForSelector('[data-bio-switch]', { timeout: 15000 });
+  ok(true, 'Huỷ rồi bấm lại nút vân tay: mở được');
+
+  // Hộp hỏi đang treo mà bấm lại nút: huỷ yêu cầu cũ, yêu cầu mới mở được
+  await page.reload();
+  await page.waitForSelector('[data-bio-switch]');
+  await page.evaluate(() => {
+    const real = navigator.credentials.get.bind(navigator.credentials); let n = 0;
+    navigator.credentials.get = (o) => (n++ === 0 ? new Promise((_, rej) => o.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))) : real(o));
+  });
+  await page.getByRole('button', { name: 'Khoá ngay' }).click();
+  await page.locator('[data-bio-usepin]').waitFor();
+  await page.locator('[data-bio-unlock]').click();
+  await page.waitForSelector('[data-bio-switch]', { timeout: 15000 });
+  ok(true, 'Hộp hỏi bị treo, bấm lại nút: mở được');
+  await page.reload();
+  await page.waitForSelector('[data-bio-switch]');
 
   // Khoá lần nữa: tự mở lại được
   await page.getByRole('button', { name: 'Khoá ngay' }).click();
@@ -134,15 +169,49 @@ for (const [name, hasPrf, expect] of [['PRF', true, 'prf'], ['không PRF (gate)'
   await page.waitForSelector('[role=tab]');
   ok(await bioMode(page) === null, 'Đăng xuất: xoá cả dữ liệu sinh trắc trên máy');
   await ctx.close();
-}
+}));
+
+// Máy từ chối ngay kiểu khoá gắn với máy ('discouraged') → app tự thử kiểu passkey ('required')
+jobs.push(scenario('Máy từ chối kiểu khoá thứ nhất', async (ok) => {
+  const { ctx, page } = await session('bio-fallback@x.vn', true);
+  await page.goto(`${BASE}/cai-dat/${Q}`);
+  await page.waitForSelector('[data-bio-switch]');
+  await page.evaluate(() => {
+    const real = navigator.credentials.create.bind(navigator.credentials); window.__rk = [];
+    navigator.credentials.create = (o) => { const rk = o.publicKey.authenticatorSelection.residentKey; window.__rk.push(rk); return rk === 'discouraged' ? Promise.reject(new DOMException('refused', 'NotAllowedError')) : real(o); };
+  });
+  await page.locator('[data-bio-switch]').click();
+  await page.locator('[data-bio-pin]').fill('1234');
+  await page.locator('[data-bio-enable]').click();
+  await page.waitForSelector('p[role=status]');
+  ok((await page.evaluate(() => window.__rk.join())) === 'discouraged,required', 'Thử lần lượt 2 kiểu khoá');
+  await page.getByRole('button', { name: 'Khoá ngay' }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-bio-switch]'));
+  await page.waitForSelector('[data-bio-switch]', { timeout: 15000 });
+  ok(true, 'Bật bằng kiểu thứ hai: khoá rồi mở lại được');
+  await ctx.close();
+}));
+
+// Người dùng tự bấm huỷ (chậm hơn 1 giây, máy có vân tay) → không hỏi lần hai
+jobs.push(scenario('Người dùng huỷ lúc bật', async (ok) => {
+  const { ctx, page } = await session('bio-cancel@x.vn', true);
+  await page.goto(`${BASE}/cai-dat/${Q}`);
+  await page.waitForSelector('[data-bio-switch]');
+  await page.evaluate(() => { window.__n = 0; navigator.credentials.create = () => { window.__n++; return new Promise((_, rej) => setTimeout(() => rej(new DOMException('user cancelled', 'NotAllowedError')), 1300)); }; });
+  await page.locator('[data-bio-switch]').click();
+  await page.locator('[data-bio-pin]').fill('1234');
+  await page.locator('[data-bio-enable]').click();
+  await page.waitForSelector('p[role=alert]');
+  ok((await page.evaluate(() => window.__n)) === 1, 'Chỉ hỏi một lần, không làm phiền lần hai');
+  ok(/bạn đã huỷ/.test(await page.locator('p[role=alert]').innerText()) && await bioMode(page) === null, 'Báo đã huỷ, không lưu gì');
+  await ctx.close();
+}));
 
 // Máy không hỗ trợ: (a) trình duyệt không có WebAuthn → báo không hỗ trợ; (b) có WebAuthn nhưng báo "chưa có trình xác thực" và không có thiết bị → vẫn cho thử, lỗi thì báo rõ
 for (const [name, initJs, email] of [
   ['(a) không có WebAuthn', 'try { delete window.PublicKeyCredential; } catch {}', 'none-a@x.vn'],
   ['(b) trình duyệt báo chưa có trình xác thực', 'try { PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false; navigator.credentials.create = async () => { throw new DOMException("no authenticator", "NotAllowedError"); }; } catch {}', 'none-b@x.vn'],
-]) {
-  console.log(`\n── ${name} ──`);
-  await admin('reset');
+]) jobs.push(scenario(name, async (ok) => {
   const ctx = await browser.newContext({ viewport: { width: 330, height: 670 } });
   await ctx.addInitScript(([url, js]) => { window.__noTour = true; window.__veilMs = 0; try { localStorage.setItem('dev.cloud', JSON.stringify({ url, key: 'anon' })); } catch {} new Function(js)(); }, [API, initJs]);
   const page = await ctx.newPage();
@@ -167,7 +236,7 @@ for (const [name, initJs, email] of [
   if (name.startsWith('(a)')) {
     await page.waitForSelector('[data-bio-unsupported]');
     ok(await sw.count() === 0, 'Không có WebAuthn: báo không hỗ trợ, không có công tắc');
-    ok(/webauthn=false/.test(await page.locator('[data-bio-diag]').innerText()), 'Có dòng thông tin kỹ thuật để chẩn đoán');
+    ok(/webauthn=false.*Edg\//.test(await page.locator('[data-bio-diag]').innerText()), 'Thông tin kỹ thuật ghi đúng tên trình duyệt (Edge, không ghi nhầm thành Chrome)');
   } else {
     await sw.waitFor();
     ok(await page.locator('[data-bio-unsupported]').count() === 0, 'Có WebAuthn: vẫn cho thử bật dù trình duyệt báo chưa có trình xác thực');
@@ -176,11 +245,15 @@ for (const [name, initJs, email] of [
     await page.locator('[data-bio-enable]').click();
     await page.waitForSelector('p[role=alert]');
     const m = await page.locator('p[role=alert]').innerText();
-    ok(/Chưa bật được/.test(m) && /platform=false/.test(m), 'Bật không được: báo rõ nguyên nhân kèm thông tin kỹ thuật');
+    ok(/Chưa bật được/.test(m) && /platform=false/.test(m) && /1\) NotAllowedError.*2\) NotAllowedError/.test(m), 'Bật không được: hiện lỗi gốc của cả 2 lần thử');
     ok(await bioMode(page) === null, 'Bật lỗi: không lưu gì');
+    ok(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), '330px: khung báo lỗi không làm trang cuộn ngang');
+    if (process.env.SHOT) { await page.locator('p[role=alert]').scrollIntoViewIfNeeded(); await page.waitForTimeout(700); await page.screenshot({ path: 'shots/bio-error.png' }); }
   }
   await ctx.close();
-}
+}));
+
+await Promise.all(jobs);
 
 await browser.close();
 console.log(fails ? `\n${fails} LỖI` : '\nTẤT CẢ ĐẠT');

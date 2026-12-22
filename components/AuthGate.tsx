@@ -1,10 +1,10 @@
 'use client';
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, BookPlus, ChevronDown, Eye, EyeOff, Fingerprint, FlaskConical, KeyRound, LoaderCircle, Lock, MailCheck, ShieldCheck, UserRound } from 'lucide-react';
 import { Btn, Field, inputCls } from './ui';
 import { RestoreZip } from './RestoreZip';
 import { CloudError } from '@/lib/storage/cloud';
-import { BioCancelled, bioEnabled } from '@/lib/storage/biometric';
+import { bioAbort, BioCancelled, bioEnabled } from '@/lib/storage/biometric';
 import { isCloud } from '@/lib/storage/persist';
 import { parseAmount } from '@/lib/format';
 import { useApp } from '@/lib/storage/store';
@@ -70,9 +70,11 @@ function Unlock() {
   const [showPin, setShowPin] = useState(false);
   const [bioBusy, setBioBusy] = useState(false); // tách riêng để lúc chờ vân tay vẫn nhập PIN được
   // Sinh trắc học thất bại / bị huỷ → mới hiện ô nhập PIN
+  const bioSeq = useRef(0);
   const tryBio = async () => {
+    const n = ++bioSeq.current;
     setBioBusy(true); setErr('');
-    try { await unlockBio(); } catch (x) { if (!(x instanceof BioCancelled)) setErr(x instanceof Error ? x.message : 'Lỗi'); setShowPin(true); setBioBusy(false); }
+    try { await unlockBio(); } catch (x) { if (n !== bioSeq.current) return; /* đã bấm lại: lần sau lo */ if (!(x instanceof BioCancelled)) setErr(x instanceof Error ? x.message : 'Lỗi'); setShowPin(true); setBioBusy(false); }
   };
   // Đã bật sinh trắc học: tự hỏi ngay khi mở màn hình khoá (huỷ thì nhập PIN như cũ)
   const salt = config?.salt;
@@ -85,7 +87,7 @@ function Unlock() {
       setBio(on);
       if (on) void tryBio();
     })();
-    return () => { alive = false; };
+    return () => { alive = false; bioAbort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salt]);
   const submit = async (e: FormEvent) => {

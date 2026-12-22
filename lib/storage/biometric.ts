@@ -4,7 +4,8 @@
 // muốn lấy lại phải qua bước xác thực sinh trắc của hệ điều hành. Sinh trắc học KHÔNG rời khỏi máy.
 //  - 'prf'  : khoá mã hoá được sinh ra từ chính thiết bị xác thực (WebAuthn PRF) → không có xác thực thì không giải mã được.
 //  - 'gate' : thiết bị không hỗ trợ PRF → khoá AES không-xuất-được nằm trong IndexedDB, chỉ dùng sau khi xác thực thành công.
-//             Mức bảo vệ tương đương "nhớ 10 phút" hiện có: ngăn người cầm máy đã mở khoá, không chống được phần mềm độc hại có quyền trên trình duyệt.
+//             Ngăn được người cầm máy bấm vào app, KHÔNG chống được ai đọc được dữ liệu trình duyệt của máy (phần mềm độc hại, công cụ lập trình).
+//             Yếu hơn chỉ dùng PIN: khoá nằm sẵn trên máy đến khi tắt tính năng, không hết hạn như "nhớ 10 phút".
 import { del, get, set } from 'idb-keyval';
 import { decryptText, encryptText } from './crypto';
 
@@ -19,10 +20,11 @@ interface BioRecord {
   blob: string; // PIN đã mã hoá
 }
 
-/** Lỗi người dùng huỷ / không xác thực được: không cần báo đỏ. */
+/** Người dùng huỷ, hoặc trình duyệt/hệ điều hành từ chối (web không phân biệt được hai trường hợp). `detail` = lỗi gốc để chẩn đoán. */
 export class BioCancelled extends Error {
-  constructor() { super('Đã huỷ xác thực.'); }
+  constructor(readonly detail = '') { super('Đã huỷ xác thực.'); }
 }
+const detailOf = (e: DOMException) => `${e.name}: ${e.message}`.slice(0, 160);
 
 type PrfExt = { prf?: { enabled?: boolean; results?: { first?: ArrayBuffer } } };
 const prfOf = (c: PublicKeyCredential): PrfExt['prf'] => (c.getClientExtensionResults() as PrfExt).prf;
@@ -48,19 +50,14 @@ export async function bioSupport(): Promise<BioSupport> {
   if (api) { try { platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { platform = null; } }
   const ua = navigator.userAgent;
   const os = ua.match(/Android [\d.]+/)?.[0] ?? ua.match(/Windows NT [\d.]+|iPhone OS [\d_]+|iPad|Mac OS X [\d_]+|CrOS|Linux/)?.[0] ?? '?';
-  const br = ua.match(/(SamsungBrowser|EdgA|Edg|OPR|Firefox|FxiOS|CriOS|Chrome|Safari|Zalo|FBAN|FBAV|Instagram)[/ ]?[\d.]*/)?.[0] ?? '?';
-  let caps = '';
-  try {
-    const gc = (PublicKeyCredential as unknown as { getClientCapabilities?: () => Promise<Record<string, boolean>> }).getClientCapabilities;
-    if (api && typeof gc === 'function') {
-      const c = await gc.call(PublicKeyCredential);
-      caps = ' · ' + (['userVerifyingPlatformAuthenticator', 'passkeyPlatformAuthenticator', 'hybridTransport'] as const).map((k) => `${k.replace(/Authenticator|Transport/, '')}=${c?.[k]}`).join(',');
-    }
-  } catch { /* trình duyệt cũ: bỏ qua */ }
-  const mobile = (navigator as unknown as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile;
+  // Edge, Opera, Cốc Cốc… đều có chữ "Chrome" trong UA → phải dò tên riêng trước, "Chrome" sau cùng.
+  const br = [/SamsungBrowser\/[\d.]+/, /EdgA?\/[\d.]+/, /OPR\/[\d.]+/, /coc_coc_browser\/[\d.]+/, /(?:Firefox|FxiOS)\/[\d.]+/, /CriOS\/[\d.]+/, /Zalo|FBAN|FBAV|Instagram/, /Chrome\/[\d.]+/, /Safari/]
+    .map((r) => ua.match(r)?.[0]).find(Boolean) ?? '?';
+  const nav = navigator as unknown as { brave?: unknown; userAgentData?: { brands?: { brand: string }[] } };
+  const brands = (nav.userAgentData?.brands ?? []).map((b) => b.brand).filter((b) => !/not.{0,3}a.{0,3}brand|^Chromium$/i.test(b)).join('+');
   const wv = /; wv\)|Version\/[\d.]+ Chrome/.test(ua) ? ' · webview' : '';
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches ? ' · installed-app' : '';
-  return { ok: secure && api, platform, diag: `https=${secure} · webauthn=${api} · platform=${platform} · ${os} · ${br}${wv}${standalone}${caps}${mobile === undefined ? '' : ` · mobile=${mobile}`}` };
+  return { ok: secure && api, platform, diag: `https=${secure} · webauthn=${api} · platform=${platform} · ${os} · ${br}${brands ? ` (${brands})` : ''}${nav.brave ? ' · Brave' : ''}${wv}${standalone}` };
 }
 
 /** Đã bật cho cấu hình đăng nhập hiện tại chưa. */
@@ -75,15 +72,21 @@ export async function bioDisable(): Promise<void> {
   try { await del(BIO_KEY); } catch { /* bỏ qua */ }
 }
 
-const isCancel = (e: unknown) => e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'AbortError');
-
 async function prfKey(out: ArrayBuffer): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', out, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 
+let pending: AbortController | null = null;
+/** Đóng hộp hỏi vân tay đang chờ (bấm lại nút, hoặc đã mở bằng PIN). */
+export function bioAbort(): void { pending?.abort(); pending = null; }
+
 async function assertion(credId: Uint8Array, prfSalt?: Uint8Array): Promise<PublicKeyCredential> {
+  bioAbort(); // trình duyệt chỉ cho một yêu cầu cùng lúc
+  const ac = new AbortController();
+  pending = ac;
   try {
     const opts = {
+      signal: ac.signal,
       publicKey: {
         challenge: buf(rand(32)),
         allowCredentials: [{ type: 'public-key', id: buf(credId), transports: ['internal'] }],
@@ -96,39 +99,58 @@ async function assertion(credId: Uint8Array, prfSalt?: Uint8Array): Promise<Publ
     if (!c) throw new BioCancelled();
     return c as PublicKeyCredential;
   } catch (e) {
-    if (isCancel(e)) throw new BioCancelled();
-    throw e;
-  }
+    if (!(e instanceof DOMException)) throw e;
+    if (e.name === 'NotAllowedError' || e.name === 'AbortError') throw new BioCancelled(detailOf(e));
+    throw new Error('Không hỏi được vân tay / khuôn mặt lúc này. Hãy nhập PIN.');
+  } finally { if (pending === ac) pending = null; }
 }
 
-/** Bật: tạo khoá trên thiết bị (hệ điều hành hỏi vân tay/khuôn mặt) rồi cất PIN. Trả về cách bảo vệ đã dùng. */
-export async function bioEnable(pin: string, cfgSalt: string, label: string): Promise<'prf' | 'gate'> {
-  const prfSalt = rand(32);
-  let cred: PublicKeyCredential;
-  try {
+/**
+ * Tạo khoá trên thiết bị. Trên Chrome Android, `residentKey` quyết định đường đi:
+ *  - 'discouraged': khoá gắn với máy, qua Google Play Services (hỏi vân tay gọn, không tạo passkey trong tài khoản).
+ *  - 'required'   : passkey, có thể qua trình quản lý mật khẩu của máy (Google, Samsung Pass…).
+ * Thử cách gọn trước; nếu máy từ chối mà chưa kịp hỏi người dùng thì thử cách kia.
+ */
+async function createCredential(label: string, prfSalt: Uint8Array): Promise<PublicKeyCredential> {
+  const once = async (residentKey: ResidentKeyRequirement) => {
     const c = await navigator.credentials.create({
       publicKey: {
         challenge: buf(rand(32)),
         rp: { name: 'Sổ tài chính' },
         user: { id: buf(rand(16)), name: label, displayName: label },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey, requireResidentKey: residentKey === 'required' },
         attestation: 'none',
         timeout: 60_000,
         extensions: { prf: { eval: { first: buf(prfSalt) } } } as AuthenticationExtensionsClientInputs,
       },
     });
     if (!c) throw new BioCancelled();
-    cred = c as PublicKeyCredential;
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'NotSupportedError') throw new Error('Trình duyệt này chưa hỗ trợ mở khoá bằng vân tay / khuôn mặt.');
-    if (isCancel(e)) throw new BioCancelled();
-    throw e;
+    return c as PublicKeyCredential;
+  };
+  const t0 = performance.now();
+  try { return await once('discouraged'); } catch (e) {
+    if (!(e instanceof DOMException)) throw e;
+    const quick = performance.now() - t0 < 1000; // không ai kịp bấm huỷ trong 1 giây → máy tự từ chối
+    const platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => null);
+    if (!quick && platform !== false) throw new BioCancelled(detailOf(e));
+    try { return await once('required'); } catch (e2) {
+      if (!(e2 instanceof DOMException)) throw e2;
+      throw new BioCancelled(`1) ${detailOf(e)} 2) ${detailOf(e2)}`);
+    }
   }
+}
+
+/** Bật: tạo khoá trên thiết bị (hệ điều hành hỏi vân tay/khuôn mặt) rồi cất PIN. Trả về cách bảo vệ đã dùng. */
+export async function bioEnable(pin: string, cfgSalt: string, label: string): Promise<'prf' | 'gate'> {
+  const prfSalt = rand(32);
+  const cred = await createCredential(label, prfSalt);
   const credId = new Uint8Array(cred.rawId);
   const p = prfOf(cred);
   let out: ArrayBuffer | undefined = p?.results?.first;
-  if (!out && p?.enabled) out = prfOf(await assertion(credId, prfSalt))?.results?.first; // một số máy chỉ trả PRF khi xác thực lần hai
+  if (!out && p?.enabled) { // một số máy chỉ trả PRF khi xác thực lần hai; lần hai không được thì vẫn bật, dùng 'gate'
+    try { out = prfOf(await assertion(credId, prfSalt))?.results?.first; } catch { /* dùng 'gate' */ }
+  }
   const rec: BioRecord = out
     ? { cfg: cfgSalt, mode: 'prf', credId, prfSalt, blob: await encryptText(await prfKey(out), pin) }
     : await (async () => {
