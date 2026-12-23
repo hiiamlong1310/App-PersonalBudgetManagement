@@ -55,7 +55,7 @@ describe('dataset & đổi tên danh mục', () => {
   const files = demoFiles();
   it('parse dữ liệu giả', () => {
     const d = parseDataset(files);
-    expect(d.categories).toHaveLength(16);
+    expect(d.categories).toHaveLength(18);
     expect(d.transactions.length).toBeGreaterThan(20);
     expect(d.budgets).toHaveLength(14 * 12);
   });

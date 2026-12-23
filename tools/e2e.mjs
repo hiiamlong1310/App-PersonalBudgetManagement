@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 
 const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
-const API = 'http://localhost:8787';
+const API = process.env.API ?? 'http://localhost:8787'; // đổi cổng để chạy song song nhiều bộ kiểm thử, mỗi bộ một máy giả lập
 let fails = 0;
 const ok = (c, msg) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${msg}`); if (!c) fails++; };
 const adminLog = async () => (await fetch(`${API}/__admin/log`)).json();
@@ -735,10 +735,13 @@ await page.goto(`${BASE}/bao-cao/?today=2026-12-14`);
 await page.waitForSelector('h1');
 await page.waitForTimeout(600);
 ok(await page.getByRole('radio', { name: '7 ngày' }).getAttribute('aria-checked') === 'true', 'Báo cáo: biểu đồ chi theo ngày mặc định 7 ngày gần nhất');
-// Bố cục: Dòng tiền lên đầu, rồi Chi theo ngày; đã bỏ Thu – Chi kỳ, Chi theo danh mục, Quỹ đã dùng, bảng Số liệu theo ngày (chỉ còn nút)
+// Bố cục: Tiền của bạn → Đường hết nợ → Dòng tiền → Chi theo ngày; đã bỏ Thu – Chi kỳ, Chi theo danh mục, Quỹ đã dùng, bảng Số liệu theo ngày (chỉ còn nút)
 const flowBox = await page.getByRole('heading', { name: 'Dòng tiền: thực tế và kế hoạch' }).boundingBox();
 const paretoBox = await page.getByRole('heading', { name: 'Chi theo ngày' }).boundingBox();
-ok(flowBox && paretoBox && flowBox.y < 260 && flowBox.y < paretoBox.y, `Báo cáo: Dòng tiền ở trên cùng, Chi theo ngày ngay dưới (${flowBox && Math.round(flowBox.y)} < ${paretoBox && Math.round(paretoBox.y)})`);
+const ownBox = await page.getByRole('heading', { name: 'Tiền của bạn đến ngày lương' }).boundingBox();
+const debtBox = await page.getByRole('heading', { name: 'Đường hết nợ' }).boundingBox();
+const orderY = [ownBox, debtBox, flowBox, paretoBox].map((b) => Math.round(b?.y ?? -1));
+ok(orderY[0] > 0 && orderY[0] < 260 && orderY.every((y, i) => i === 0 || y > orderY[i - 1]), `Báo cáo: Tiền của bạn ở trên cùng, rồi Đường hết nợ, Dòng tiền, Chi theo ngày (${orderY.join(' < ')})`);
 const bodyTxt = await page.locator('main').innerText();
 ok(!/Thu – Chi kỳ|Chi theo danh mục|Quỹ đã dùng|Các con số chính|Sự kiện trong kỳ/.test(bodyTxt) && await page.getByRole('heading', { name: 'Số liệu theo ngày' }).count() === 0 && await page.locator('main table').count() === 0, 'Báo cáo: đã bỏ Thu – Chi kỳ, Chi theo danh mục, Quỹ đã dùng và bảng số liệu theo ngày (không còn bảng nào trên trang)');
 // Dòng tiền kỳ: tên ở hàng trên, số tiền hàng dưới; chạm dòng → lịch sử theo ngày của riêng hạng mục
@@ -838,6 +841,8 @@ await page.keyboard.press('Escape');
 await page.waitForTimeout(400);
 // Chú thích ngày: chỉ hiện khi nhấn vào cột, rê chuột / lướt qua thì không
 const dTip = () => dailyCard.locator('.recharts-default-tooltip');
+await dailyCard.locator('[data-week-scroll]').evaluate((e) => e.scrollIntoView({ block: 'center' })); // các bước dưới bấm theo toạ độ: biểu đồ phải nằm giữa màn hình
+await page.waitForTimeout(300);
 const barPoint = await dailyCard.locator('[data-week-scroll]').evaluate((box) => {
   const r = box.getBoundingClientRect();
   const hits = [...box.querySelectorAll('.recharts-bar-rectangle path')].map((p) => p.getBoundingClientRect()).filter((b) => b.height > 6 && b.width > 6 && b.left > r.left + 4 && b.right < r.right - 4 && b.top > r.top && b.bottom < r.bottom);

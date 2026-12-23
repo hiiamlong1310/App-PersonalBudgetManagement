@@ -1,6 +1,6 @@
-import type { BudgetRow, CalendarDay, CashRow, Category, Closing, Settings, SpendMode, Tx } from '@/lib/domain/types';
+import type { Balance, BudgetRow, CalendarDay, CashRow, Category, Closing, Settings, SpendMode, Tx } from '@/lib/domain/types';
 import { periodOf } from '@/lib/domain/period';
-import { DEFAULT_CATEGORIES } from '@/lib/domain/categories';
+import { DEFAULT_CATEGORIES, HOLD_CATEGORIES } from '@/lib/domain/categories';
 import type { Dataset } from '@/lib/domain/types';
 import { num, parseCsv, parseJson, type Row } from './csv';
 import type { Op } from './ops';
@@ -13,6 +13,7 @@ export const H = {
   calendar: ['date', 'hen_ho', 'xe', 'ban_be', 'event'],
   closings: ['period', 'actual_balance'],
   cash: ['account', 'amount', 'updated_at'],
+  balances: ['id', 'kind', 'name', 'amount', 'due', 'updated_at'],
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,21 +28,27 @@ export const PATH = {
   calendar: 'calendar.csv',
   closings: 'closings.csv',
   cash: 'cash.csv',
+  /** Nợ còn phải trả + tích luỹ. File chỉ được tạo khi người dùng lưu khoản đầu tiên. */
+  balances: 'balances.csv',
   settings: 'settings.json',
 };
+
+/** Danh mục giữ hộ có sẵn trong app mà file danh mục chưa có. */
+const missingHold = (cats: Pick<Category, 'order' | 'name'>[]) => HOLD_CATEGORIES.filter((h) => !cats.some((c) => c.order === h.order || c.name === h.name));
 
 const SPEND: SpendMode[] = ['daily', 'calendar', 'anytime'];
 
 export function parseDataset(files: Record<string, string>): Dataset {
   const settings = { ...DEFAULT_SETTINGS, ...parseJson<Partial<Settings>>(files[PATH.settings], {}) };
   const catRows = parseCsv(files[PATH.categories]);
-  const categories: Category[] = catRows.length
+  const fileCats: Category[] = catRows.length
     ? catRows.map((r): Category => ({
         order: num(r.order), name: r.name, group: r.group as Category['group'], flow: r.flow === 'in' ? 'in' : 'out',
         color: r.color, note: r.note ?? '',
         ...(SPEND.includes(r.spend as SpendMode) ? { spend: r.spend as SpendMode } : {}),
       })).sort((a, b) => a.order - b.order)
     : DEFAULT_CATEGORIES;
+  const categories = [...fileCats, ...missingHold(fileCats)];
 
   const transactions: Tx[] = [];
   for (const [path, text] of Object.entries(files)) {
@@ -64,6 +71,10 @@ export function parseDataset(files: Record<string, string>): Dataset {
     })),
     closings: parseCsv(files[PATH.closings]).map((r): Closing => ({ period: r.period, actual_balance: num(r.actual_balance) })),
     cash: parseCsv(files[PATH.cash]).map((r): CashRow => ({ account: r.account, amount: num(r.amount), updated_at: r.updated_at ?? '' })),
+    balances: parseCsv(files[PATH.balances]).map((r): Balance => ({
+      id: r.id, kind: r.kind === 'asset' ? 'asset' : 'debt', name: r.name, amount: num(r.amount),
+      due: /^\d{4}-\d{2}-\d{2}$/.test(r.due ?? '') ? r.due : '', updated_at: r.updated_at ?? '',
+    })),
     transactions,
   };
 }
@@ -104,6 +115,12 @@ export const ops = {
   cashSet(account: string, amount: number, updated_at: string): Op {
     return { kind: 'csv', path: PATH.cash, header: H.cash, keys: ['account'], action: 'upsert', row: rowOf({ account, amount, updated_at }) };
   },
+  balanceUpsert(b: Balance): Op {
+    return { kind: 'csv', path: PATH.balances, header: H.balances, keys: ['id'], action: 'upsert', row: rowOf({ ...b }) };
+  },
+  balanceDelete(id: string): Op {
+    return { kind: 'csv', path: PATH.balances, header: H.balances, keys: ['id'], action: 'delete', row: { id } };
+  },
   categoryUpsert(c: Category): Op {
     return { kind: 'csv', path: PATH.categories, header: H.categories, keys: ['order'], action: 'upsert', row: rowOf({ ...c, spend: c.spend ?? '' }), sort: ['order'] };
   },
@@ -127,6 +144,12 @@ export function renameCategoryInFiles(files: Record<string, string>, from: strin
   change(PATH.budgets, H.budgets, 'item');
   change(PATH.budgetNotes, H.budgetNotes, 'item');
   change(PATH.categories, H.categories, 'name');
+  // Danh mục có sẵn trong app nhưng chưa nằm trong file: đổi tên thì phải ghi dòng của nó vào file, nếu không tên cũ sẽ hiện lại
+  const builtin = HOLD_CATEGORIES.find((h) => h.name === from);
+  const cats = parseCsv(files[PATH.categories]);
+  if (builtin && cats.length && !cats.some((r) => num(r.order) === builtin.order)) {
+    out[PATH.categories] = toCsv(H.categories, [...cats, rowOf({ ...builtin, name: to, spend: '' })]);
+  }
   return out;
 }
 

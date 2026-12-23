@@ -89,7 +89,8 @@ export function buildToday(m: Model, D: ISODate = m.today): TodayReport {
   const overPlan =
     Math.max(0, m.sum(FIXED_ORDERS, S, D) - m.budgetSum(p, FIXED_ORDERS)) +
     Math.max(0, total.Dt + total.I - total.C) +
-    Math.max(0, m.sum(ROLE.repay, S, D) - m.budget(p, ROLE.repay)) +
+    // Vay rồi trả ngay trong kỳ không phải là trả vượt kế hoạch
+    Math.max(0, m.sum(ROLE.repay, S, D) - m.loanReturned(S, D) - m.budget(p, ROLE.repay)) +
     Math.max(0, -specialFund);
 
   const schedule: ScheduleStat[] = rows

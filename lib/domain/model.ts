@@ -6,6 +6,8 @@ import { GOAL_ITEM, type CalendarDay, type Category, type Dataset, type SpendMod
 
 export interface Flows {
   income: number; loan: number; withdraw: number; fixed: number; flex: number; repay: number; deposit: number;
+  /** Tiền giữ hộ nhận vào / trả ra: có trong số dư sổ nhưng không phải thu nhập hay chi tiêu. */
+  holdIn: number; holdOut: number;
 }
 
 /** Chỉ mục hoá Dataset + `today` để các hàm báo cáo dùng chung. Thuần TypeScript, không phụ thuộc React. */
@@ -81,7 +83,29 @@ export class Model {
       flex: this.sum(FLEX_ORDERS, S, E),
       repay: this.sum(ROLE.repay, S, E),
       deposit: this.sum(ROLE.deposit, S, E),
+      holdIn: this.sum(ROLE.holdIn, S, E),
+      holdOut: this.sum(ROLE.holdOut, S, E),
     };
+  }
+
+  /** Tiền của người khác mình đang cầm đến hết ngày `to` (cộng dồn từ đầu sổ). */
+  held(to: ISODate): number {
+    return this.sum(ROLE.holdIn, '0000-01-01', to) - this.sum(ROLE.holdOut, '0000-01-01', to);
+  }
+
+  /**
+   * Phần trả nợ trong [from, to] chỉ là trả lại tiền vay nhận ngay trong khoảng đó (vay trước, trả sau): không làm nợ cũ giảm,
+   * cũng không phải khoản trả ngoài kế hoạch. Khoản trả TRƯỚC ngày vay không được tính.
+   */
+  loanReturned(from: ISODate, to: ISODate): number {
+    const loan = this.sumByDay([ROLE.loanIn], from, to), repay = this.sumByDay([ROLE.repay], from, to);
+    let pool = 0, back = 0;
+    for (const d of [...new Set([...loan.keys(), ...repay.keys()])].sort()) {
+      pool = Math.max(0, pool + (loan.get(d) ?? 0));
+      const x = Math.min(pool, Math.max(0, repay.get(d) ?? 0));
+      pool -= x; back += x;
+    }
+    return back;
   }
 
   /** Số dư chuyển sang đầu kỳ p (quy tắc Phụ lục A). */
@@ -102,7 +126,7 @@ export class Model {
   /** Số dư sổ sách cuối kỳ p. */
   bookEnd(p: PeriodKey): number {
     const f = this.flows(p);
-    return this.carry(p) + f.income + f.loan + f.withdraw - f.fixed - f.flex - f.repay - f.deposit;
+    return this.carry(p) + f.income + f.loan + f.withdraw + f.holdIn - f.fixed - f.flex - f.repay - f.deposit - f.holdOut;
   }
 
   /** Số chuyển sang kỳ sau: thực tế đã chốt nếu có, ngược lại số sổ sách. */

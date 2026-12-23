@@ -115,7 +115,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'cats', icon: PencilLine, title: 'Setup danh mục', blurb: 'Tên, màu, cách chia ngân sách', route: '/huong-dan/',
     steps: [
-      { id: 'cats.intro', kind: 'info', title: 'Danh mục là gì?', text: 'Mỗi khoản thu/chi thuộc một **danh mục** (Ăn uống, Nhà…). Sổ có sẵn 16 danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng, còn **tên, màu, cách chia ngân sách** thì bạn đặt lại được.' },
+      { id: 'cats.intro', kind: 'info', title: 'Danh mục là gì?', text: 'Mỗi khoản thu/chi thuộc một **danh mục** (Ăn uống, Nhà…). Sổ có sẵn 18 danh mục. Nhóm và dòng tiền cố định để báo cáo luôn đúng, còn **tên, màu, cách chia ngân sách** thì bạn đặt lại được.' },
       { id: 'cats.list', kind: 'info', look: true, route: '/huong-dan/', target: '[data-tour="cats"]', text: 'Đây là danh sách danh mục của bạn.' },
       { id: 'cats.open', kind: 'tap', only: 'phone', route: '/huong-dan/', target: () => spendRow()?.querySelector<HTMLElement>('button[aria-expanded]') ?? null, text: 'Chạm một danh mục chi tiêu (ví dụ **Ăn uống**) để mở chi tiết.', until: (c) => !!c.q('[data-tour="cats"] li button[aria-expanded="true"]') },
       { id: 'cats.rename', kind: 'type', route: '/huong-dan/', target: (c) => c.q(`[data-tour="cats"] input${ariaStart('Tên danh mục {x}')}`)?.parentElement ?? null, text: 'Gõ **tên mới** (ví dụ thêm một chữ) rồi chạm **Đổi tên** và bấm OK. Tên mới áp dụng cho mọi giao dịch cũ.', enter: (c) => { c.mem.n = sig(c, 'name'); }, until: (c) => sig(c, 'name') !== c.mem.n },
@@ -174,6 +174,8 @@ export const CHAPTERS: Chapter[] = [
       { id: 'report.intro', kind: 'info', look: true, route: '/bao-cao/', target: '[data-period-nav]', text: 'Báo cáo cho biết **một kỳ lương** tiền đi đâu. Mặc định là kỳ này.' },
       { id: 'report.prev', kind: 'tap', route: '/bao-cao/', target: (c) => c.q(`main ${aria('Kỳ trước')}`), text: 'Chạm **‹** để xem **kỳ trước**.', enter: (c) => { c.mem.n = navText(c); }, until: (c) => navText(c) !== c.mem.n },
       { id: 'report.today', kind: 'tap', target: '[data-period-today]', text: 'Chạm nút **Kỳ này** để quay về kỳ hiện tại.', enter: (c) => { c.mem.n = navText(c); }, until: (c) => navText(c) !== c.mem.n },
+      { id: 'report.own', kind: 'info', look: true, target: (c) => card(c.q('[data-own-card]')), text: '**Tiền của bạn đến ngày lương**: còn bao nhiêu tiền thật sự của mình, mỗi ngày tiêu được bao nhiêu và có đủ tới ngày lương không.' },
+      { id: 'report.debt', kind: 'info', look: true, target: (c) => card(c.q('[data-debt-card]')), text: '**Đường hết nợ**: ghi các khoản đang nợ kèm hạn trả, app cho biết tới hạn còn thiếu bao nhiêu.' },
       { id: 'report.flow', kind: 'info', look: true, target: (c) => card(c.q('[data-flow-table-btn]')), text: '**Dòng tiền**: tiền vào, tiền ra và còn lại bao nhiêu. Chạm một cột để xem các khoản tạo nên cột đó.' },
       { id: 'report.table', kind: 'tap', target: '[data-flow-table-btn]', text: 'Chạm nút **bảng** để xem Thực tế so với Kế hoạch.', until: (c) => !!c.q('[data-flow-table]') },
       { id: 'report.close', kind: 'tap', target: '[aria-modal="true"] button[aria-label]', text: 'Chạm **✕** để đóng bảng.', until: (c) => !c.q('[data-flow-table]') },

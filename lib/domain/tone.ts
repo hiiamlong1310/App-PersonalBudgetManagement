@@ -6,12 +6,12 @@ import type { Category } from './types';
 export type Tone = 'in' | 'out' | 'loan' | 'save';
 
 /**
- * Màu số tiền theo danh mục. Vay → cam, Gửi tiết kiệm → xanh nước biển (nhận ra ngay khi lướt qua);
+ * Màu số tiền theo danh mục. Vay, Nhận giữ hộ (tiền của người khác) → cam, Gửi tiết kiệm → xanh nước biển (nhận ra ngay khi lướt qua);
  * còn lại: tiền vào / Rút tiết kiệm → xanh lá, tiền ra → đỏ.
  */
 export const toneOf = (c: Pick<Category, 'flow' | 'group' | 'order'> | undefined): Tone | undefined =>
   !c ? undefined
-    : c.order === ROLE.loanIn ? 'loan'
+    : c.order === ROLE.loanIn || c.order === ROLE.holdIn ? 'loan'
       : c.order === ROLE.deposit ? 'save'
         : c.flow === 'in' || c.group === 'Tiết kiệm' ? 'in' : 'out';
 

@@ -22,7 +22,7 @@ export interface Backend {
 
 /** File nào thuộc dữ liệu (bỏ README, .gitattributes…). */
 export const isDataPath = (p: string) =>
-  /^transactions\/[^/]+\.csv$/.test(p) || /^(categories|budgets|budget_notes|calendar|closings|cash)\.csv$/.test(p) || p === 'settings.json';
+  /^transactions\/[^/]+\.csv$/.test(p) || /^(categories|budgets|budget_notes|calendar|closings|cash|balances)\.csv$/.test(p) || p === 'settings.json';
 
 /** Backend giả lập trong bộ nhớ (chế độ dùng thử + test): cùng ngữ nghĩa sha/xung đột như GitHub. */
 export class MemoryBackend implements Backend {

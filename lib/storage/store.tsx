@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Model } from '@/lib/domain/model';
 import { todayISO, type ISODate } from '@/lib/domain/dates';
-import type { CalendarDay, Category, Dataset, Settings, Tx } from '@/lib/domain/types';
+import type { Balance, CalendarDay, Category, Dataset, Settings, Tx } from '@/lib/domain/types';
 import { newId } from '@/lib/format';
 import { setCategoryIndex } from '@/lib/i18n';
 import { AuthError, isDataPath, MemoryBackend, NetworkError, type Backend } from './backend';
@@ -73,6 +73,9 @@ interface AppCtx {
   setCalendar(d: CalendarDay): void;
   setClosing(period: string, actual: number | null): void;
   setCash(account: string, amount: number): void;
+  /** Thêm / sửa một khoản nợ hoặc tích luỹ; mốc thời gian đặt lại về lúc lưu. */
+  saveBalance(b: Omit<Balance, 'id' | 'updated_at'> & { id?: string }): void;
+  deleteBalance(id: string): void;
   updateCategory(c: Category): void;
   renameCategory(order: number, to: string): Promise<void>;
   patchSettings(p: Partial<Settings>): void;
@@ -351,6 +354,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCalendar: (d: CalendarDay) => e().enqueue(ops.calendarSet(d)),
       setClosing: (p: string, v: number | null) => e().enqueue(ops.closingSet(p, v)),
       setCash: (a: string, v: number) => e().enqueue(ops.cashSet(a, v, now())),
+      saveBalance: (b: Parameters<AppCtx['saveBalance']>[0]) => e().enqueue(ops.balanceUpsert({ ...b, id: b.id ?? newId(), updated_at: now() })),
+      deleteBalance: (id: string) => e().enqueue(ops.balanceDelete(id)),
       updateCategory: (c: Category) => e().enqueue(ops.categoryUpsert(c)),
       patchSettings: (p: Partial<Settings>) => e().enqueue(ops.settingsPatch(p)),
     };
@@ -385,6 +390,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     applyBudget: (period, items) => { if (items.length) active?.enqueue(items.map((x) => ops.budgetSet(period, x.item, x.amount))); },
     setCalendar: act.setCalendar, setClosing: act.setClosing, setCash: act.setCash,
+    saveBalance: act.saveBalance, deleteBalance: act.deleteBalance,
     updateCategory: act.updateCategory,
     renameCategory: async (order, to) => {
       const cur = data.categories.find((c) => c.order === order);

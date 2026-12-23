@@ -6,10 +6,13 @@ import { planOf } from './plan';
 
 export interface CashCol {
   open: number; income: number; loan: number; withdraw: number;
-  fixed: number; flex: number; repay: number; deposit: number; close: number; result: number;
+  fixed: number; flex: number; repay: number; deposit: number; holdIn: number; holdOut: number; close: number;
+  /** Thu − chi − trả nợ. Không tính tiền giữ hộ và khoản vay rồi trả ngay trong kỳ (`loanBack`). */
+  result: number;
+  loanBack: number;
 }
 export interface Kpi { key: string; title: string; main: number; sub: string; subAmount?: number }
-export type FlowKey = 'open' | 'income' | 'loan' | 'withdraw' | 'fixed' | 'flex' | 'repay' | 'deposit' | 'close';
+export type FlowKey = 'open' | 'income' | 'loan' | 'withdraw' | 'fixed' | 'flex' | 'repay' | 'deposit' | 'holdIn' | 'holdOut' | 'close';
 export interface WaterfallStep { key: FlowKey; name: string; label: string; value: number; base: number; bar: number; color: string }
 export type RankStatus = 'Không phát sinh' | 'Vượt ngân sách' | 'Vừa đủ' | 'Sắp hết' | 'Ổn';
 export interface RankRow {
@@ -61,15 +64,17 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
   const state = m.today > E ? 'past' : m.today < S ? 'future' : 'current';
   const f = m.flows(p);
   const open = m.carry(p);
-  const closeBook = open + f.income + f.loan + f.withdraw - f.fixed - f.flex - f.repay - f.deposit;
+  const closeBook = open + f.income + f.loan + f.withdraw + f.holdIn - f.fixed - f.flex - f.repay - f.deposit - f.holdOut;
+  const loanBack = m.loanReturned(S, E);
   const actual: CashCol = {
     open, income: f.income, loan: f.loan, withdraw: f.withdraw, fixed: f.fixed, flex: f.flex, repay: f.repay,
-    deposit: f.deposit, close: closeBook, result: f.income - f.fixed - f.flex - f.repay,
+    deposit: f.deposit, holdIn: f.holdIn, holdOut: f.holdOut, close: closeBook,
+    result: f.income - f.fixed - f.flex - (f.repay - loanBack), loanBack,
   };
   const pl = planOf(m, p);
   const plan: CashCol = {
     open: pl.carry, income: pl.income, loan: 0, withdraw: 0, fixed: pl.fixed, flex: pl.flex, repay: pl.repay,
-    deposit: pl.saving, close: pl.carry + pl.income - pl.fixed - pl.flex - pl.repay - pl.saving,
+    deposit: pl.saving, holdIn: 0, holdOut: 0, loanBack: 0, close: pl.carry + pl.income - pl.fixed - pl.flex - pl.repay - pl.saving,
     result: pl.income - pl.fixed - pl.flex - pl.repay,
   };
   const closing = m.closing(p);
@@ -82,16 +87,18 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
     { key: 'close', title: 'Số dư cuối kỳ', main: closeBook, sub: closing !== undefined ? 'Thực tế' : 'Chưa chốt', subAmount: closing },
   ];
 
-  // Thác nước 9 bước
+  // Thác nước 9 bước (thêm 1–2 bước khi kỳ này có tiền giữ hộ)
   const steps: { key: FlowKey; name: string; value: number; color: string; total?: boolean }[] = [
     { key: 'open', name: 'Đầu kỳ', value: open, color: COLORS.balance, total: true },
     { key: 'income', name: '+ Thu nhập', value: f.income, color: COLORS.income },
     { key: 'loan', name: '+ Vay', value: f.loan, color: COLORS.loan },
     { key: 'withdraw', name: '+ Rút tiết kiệm', value: f.withdraw, color: COLORS.saving },
+    ...(f.holdIn ? [{ key: 'holdIn' as const, name: '+ Nhận giữ hộ', value: f.holdIn, color: COLORS.hold }] : []),
     { key: 'fixed', name: '− Chi cố định', value: -f.fixed, color: COLORS.fixed },
     { key: 'flex', name: '− Chi linh động', value: -f.flex, color: COLORS.flex },
     { key: 'repay', name: '− Trả nợ', value: -f.repay, color: COLORS.debt },
     { key: 'deposit', name: '− Gửi tiết kiệm', value: -f.deposit, color: COLORS.saving },
+    ...(f.holdOut ? [{ key: 'holdOut' as const, name: '− Trả giữ hộ', value: -f.holdOut, color: COLORS.hold }] : []),
     { key: 'close', name: 'Cuối kỳ', value: closeBook, color: COLORS.balance, total: true },
   ];
   let run = 0;

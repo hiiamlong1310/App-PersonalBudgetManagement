@@ -12,7 +12,7 @@ export function reconcileCash(m: Model, today = m.today): CashReconcile {
   const p = periodOf(today);
   const S = periodStart(p);
   const to = today < periodEnd(p) ? today : periodEnd(p);
-  const inflow = m.sum([...INCOME_ORDERS, ROLE.loanIn, ROLE.withdraw], S, to);
+  const inflow = m.sum([...INCOME_ORDERS, ROLE.loanIn, ROLE.withdraw, ROLE.holdIn], S, to);
   let all = 0;
   for (const t of m.txs) if (t.date >= S && t.date <= to) all += t.amount;
   const outflow = all - inflow;

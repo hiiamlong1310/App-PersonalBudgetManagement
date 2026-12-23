@@ -159,7 +159,7 @@ export const useVeilSec = () => useSyncExternalStore(subscribe, getVeilSec, () =
 
 // Thứ tự danh mục trong Nhập nhanh (riêng từng thiết bị). Lưu mã `order` của danh mục (không đổi khi đổi tên).
 /** Đề xuất mặc định: Ăn uống → Hẹn hò → Bạn bè → Sinh hoạt → Xe → Nhà → Cước → Dịp đặc biệt → Khác → Trả nợ → Gửi tiết kiệm → Vay → Thu khác; phần còn lại theo thứ tự gốc. */
-export const QUICK_ORDER_DEFAULT: readonly number[] = [6, 7, 10, 9, 8, 4, 5, 11, 12, 14, 15, 13, 3, 1, 2, 16];
+export const QUICK_ORDER_DEFAULT: readonly number[] = [6, 7, 10, 9, 8, 4, 5, 11, 12, 14, 15, 92, 13, 3, 1, 2, 16, 91];
 const QUICK_KEY = 'pref.quickOrder';
 let quick: number[] | null = null;
 export function getQuickOrder(): number[] {

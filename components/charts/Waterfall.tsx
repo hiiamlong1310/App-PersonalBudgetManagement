@@ -7,7 +7,7 @@ import { t } from '@/lib/i18n';
 
 /** Màu chữ số tiền của từng bước: Vay cam, Gửi tiết kiệm xanh nước biển, thu/rút xanh lá, chi đỏ; đầu/cuối kỳ giữ màu thường. */
 const TONE: Partial<Record<FlowKey, Tone>> = {
-  income: 'in', loan: 'loan', withdraw: 'in', fixed: 'out', flex: 'out', repay: 'out', deposit: 'save',
+  income: 'in', loan: 'loan', withdraw: 'in', fixed: 'out', flex: 'out', repay: 'out', deposit: 'save', holdIn: 'loan', holdOut: 'out',
 };
 
 export type PickKey = Exclude<FlowKey, 'open' | 'close'>;

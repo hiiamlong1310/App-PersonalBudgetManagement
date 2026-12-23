@@ -29,7 +29,7 @@ function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value:
   return (
     <input
       inputMode="numeric" enterKeyHint="next" data-plan-in="" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
-      onFocus={(e) => { const el = e.currentTarget; setV(value === undefined ? '' : String(value)); window.setTimeout(() => el.select(), 0); /* chọn hết SAU khi ô vẽ lại số thô, kẻo gõ số mới bị nối vào số cũ */ }}
+      onFocus={(e) => { const el = e.currentTarget; setV(value === undefined ? '' : String(value)); window.setTimeout(() => { if (document.activeElement === el) el.select(); }, 0); /* chọn hết SAU khi ô vẽ lại số thô, kẻo gõ số mới bị nối vào số cũ; đã sang ô khác thì thôi, vì select() kéo con trỏ về ô cũ */ }}
       onChange={(e) => setV(e.target.value)} onBlur={commit}
       onKeyDown={(e) => {
         if (e.key !== 'Enter') return;

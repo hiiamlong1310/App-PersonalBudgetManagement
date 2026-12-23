@@ -6,20 +6,30 @@ export const ROLE = {
   housing: 4, utilities: 5,
   food: 6, dating: 7, vehicle: 8, living: 9, friends: 10, special: 11, other: 12,
   loanIn: 13, repay: 14, deposit: 15, withdraw: 16,
+  holdIn: 91, holdOut: 92,
 } as const;
 
 export const COLORS = {
   income: '#2E9C8F', fixed: '#9C4A2E', fixedAlt: '#E0915F', flex: '#E0A93B', debt: '#7D8796',
-  saving: '#2F6DB3', loan: '#F28C1E', balance: '#595959', red: '#D9534F', yellow: '#FFF1C2', input: '#FFF4CC',
+  saving: '#2F6DB3', loan: '#F28C1E', hold: '#9B4F96', balance: '#595959', red: '#D9534F', yellow: '#FFF1C2', input: '#FFF4CC',
   header: '#404040', chartBorder: '#7F7F7F', grid: '#E7E7E7', total: '#F2F2F2', line: '#BFBFBF',
 } as const;
 
 export const GROUP_COLOR: Record<Group, string> = {
-  'Thu nhập': COLORS.income, 'Cố định': COLORS.fixed, 'Linh động': COLORS.flex, 'Nợ': COLORS.debt, 'Tiết kiệm': COLORS.saving,
+  'Thu nhập': COLORS.income, 'Cố định': COLORS.fixed, 'Linh động': COLORS.flex, 'Nợ': COLORS.debt, 'Tiết kiệm': COLORS.saving, 'Giữ hộ': COLORS.hold,
 };
 
 const c = (order: number, name: string, group: Group, flow: 'in' | 'out', color: string, note: string): Category =>
   ({ order, name, group, flow, color, note });
+
+/**
+ * Tiền của người khác đang nhờ mình cầm: không phải thu nhập, cũng không phải chi tiêu. Hai danh mục này có sẵn trong app
+ * (parseDataset tự ghép vào) nên sổ cũ không cần sửa file danh mục. Mã 91/92 để không đụng danh mục người dùng tự thêm.
+ */
+export const HOLD_CATEGORIES: Category[] = [
+  c(ROLE.holdIn, 'Nhận giữ hộ', 'Giữ hộ', 'in', COLORS.hold, 'Tiền của người khác nhờ bạn cầm: cọc đi chơi, thưởng chung chờ chia. Không tính là thu nhập.'),
+  c(ROLE.holdOut, 'Trả giữ hộ', 'Giữ hộ', 'out', '#C08AB8', 'Trả lại, chia lại hoặc chi giúp bằng số tiền đang cầm hộ. Không tính là chi tiêu.'),
+];
 
 export const DEFAULT_CATEGORIES: Category[] = [
   c(1, 'Lương', 'Thu nhập', 'in', '#2E9C8F', 'Lương thực nhận ngày 25.'),
@@ -38,6 +48,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   c(14, 'Trả nợ', 'Nợ', 'out', '#7D8796', 'Trả Shopee, thẻ tín dụng, trả bạn bè. Nội dung ghi tên chủ nợ.'),
   c(15, 'Gửi tiết kiệm', 'Tiết kiệm', 'out', '#2F6DB3', 'Chuyển vào tiết kiệm. Cho người khác mượn cũng ghi ở đây.'),
   c(16, 'Rút tiết kiệm', 'Tiết kiệm', 'in', '#2F6DB3', 'Rút tiết kiệm về tiêu, hoặc nhận lại tiền đã cho mượn.'),
+  ...HOLD_CATEGORIES,
 ];
 
 export const INCOME_ORDERS = [ROLE.salary, ROLE.overtime, ROLE.otherIncome];

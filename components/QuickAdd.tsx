@@ -431,7 +431,7 @@ export function QuickAdd({ open, onClose, editing, tab = 'tx', onTab }: { open: 
               {byFlow[f].map((c) => <CatTile key={c.order} c={c} on={cat === c.name} onPick={pick} />)}
               <Link
                 href="/huong-dan/" onClick={onClose}
-                className="flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-slate-900/15 px-0.5 text-center text-[11.5px] sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
+                className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-slate-900/15 px-0.5 text-center text-[11.5px] sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:text-[12px] font-semibold leading-tight text-muted transition hover:bg-white/70 active:scale-[.95]"
               >
                 <PencilLine size={18} />{t('Sửa danh mục')}
               </Link>
@@ -571,7 +571,7 @@ const CatTile = memo(function CatTile({ c, on, onPick }: { c: Category; on: bool
   return (
     <button
       type="button" aria-pressed={on} onClick={() => onPick(c.name)}
-      className={`relative flex min-h-[58px] flex-col items-center justify-start gap-0.5 rounded-2xl px-0.5 pb-1 pt-1 text-center sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:pb-2 sm:pt-2.5 transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
+      className={`relative flex min-h-[54px] flex-col items-center justify-start rounded-2xl px-0.5 pb-0.5 pt-1 text-center sm:min-h-[84px] sm:gap-1.5 sm:px-1 sm:pb-2 sm:pt-2.5 transition-[background-color,box-shadow,transform] duration-200 active:scale-[.95] ${on ? '' : 'bg-white/75 shadow-[0_1px_2px_rgba(15,23,42,.04)] ring-1 ring-inset ring-slate-900/[.07] hover:bg-white'}`}
       style={on ? { background: mixWhite(c.color, 0.86), boxShadow: `inset 0 0 0 2px ${c.color}, 0 10px 20px -14px ${c.color}` } : undefined}
     >
       <span

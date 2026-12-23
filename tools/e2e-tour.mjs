@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 
 const BASE = 'http://localhost:4173/App-PersonalBudgetManagement';
-const API = 'http://localhost:8787';
+const API = process.env.API ?? 'http://localhost:8787'; // đổi cổng để chạy song song nhiều bộ kiểm thử, mỗi bộ một máy giả lập
 let fails = 0;
 const ok = (c, msg) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${msg}`); if (!c) fails++; };
 const adminLog = async () => (await fetch(`${API}/__admin/log`)).json();

@@ -1,4 +1,4 @@
-// Tên hiển thị MẶC ĐỊNH (cứng trong code) của 16 danh mục ở các ngôn ngữ khác. Khoá = tên danh mục trong dữ liệu (tiếng Việt, giữ
+// Tên hiển thị MẶC ĐỊNH (cứng trong code) của 18 danh mục ở các ngôn ngữ khác. Khoá = tên danh mục trong dữ liệu (tiếng Việt, giữ
 // nguyên vì ngân sách và giao dịch tham chiếu bằng tên này). Người dùng có thể sửa tên từng ngôn ngữ trong Cài đặt (lưu ở thiết bị);
 // danh mục tự thêm không có tên mặc định → hiện nguyên tên.
 // Dùng " & " để chia tên dài: các biểu đồ lấy phần đầu làm nhãn ngắn (xem shortCat).
@@ -22,13 +22,15 @@ export const CAT_NAMES: Record<string, Record<Exclude<Lang, 'vi'>, string>> = {
   'Trả nợ': { en: 'Debt repayment', ko: '부채 상환', zh: '还债' },
   'Gửi tiết kiệm': { en: 'Savings deposit', ko: '저축 입금', zh: '存入储蓄' },
   'Rút tiết kiệm': { en: 'Savings withdrawal', ko: '저축 인출', zh: '取出储蓄' },
+  'Nhận giữ hộ': { en: 'Held for others (in)', ko: '맡아둔 돈 (입금)', zh: '代管款(收入)' },
+  'Trả giữ hộ': { en: 'Held for others (out)', ko: '맡아둔 돈 (반환)', zh: '代管款(归还)' },
 };
 
 export type NameLang = Exclude<Lang, 'vi'>;
 /** Tên danh mục do người dùng tự sửa theo từng ngôn ngữ (khoá = mã `order` của danh mục, nên đổi tên gốc không làm mất). */
 export type CatNameOverrides = Partial<Record<NameLang, Record<number, string>>>;
 
-/** Tên gốc (tiếng Việt) → mã `order` của 16 danh mục mặc định. */
+/** Tên gốc (tiếng Việt) → mã `order` của 18 danh mục mặc định. */
 export const DEFAULT_ORDER: ReadonlyMap<string, number> = new Map(DEFAULT_CATEGORIES.map((c) => [c.name, c.order]));
 /** Tên mặc định theo mã `order` (cứng trong code) ở từng ngôn ngữ. */
 export const DEFAULT_BY_ORDER: Readonly<Record<number, Record<NameLang, string>>> = Object.fromEntries(
