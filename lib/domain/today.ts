@@ -118,10 +118,10 @@ export interface DetailRow { order: number; name: string; color: string; group: 
 
 /**
  * Bảng "Chi tiết từng danh mục": mọi danh mục chi theo nhóm Cố định / Linh động / Trả nợ.
- * C = ngân sách kỳ (Dịp đặc biệt: quỹ cộng dồn còn đầu kỳ), spent = đã chi từ đầu kỳ đến hết ngày xem.
+ * C = ngân sách kỳ (Dịp đặc biệt: quỹ cộng dồn còn đầu kỳ), spent = đã chi trong cả kỳ, đến ngày cuối kỳ (kể cả khoản ghi trước cho ngày sau).
  */
 export function todayDetail(m: Model, d: TodayReport): DetailRow[] {
-  const row = (o: number, group: DetailGroup, how: string): DetailRow => ({ order: o, name: m.name(o), color: m.color(o), group, how, C: m.effBudget(d.period, o), spent: m.sum(o, d.start, d.date) });
+  const row = (o: number, group: DetailGroup, how: string): DetailRow => ({ order: o, name: m.name(o), color: m.color(o), group, how, C: m.effBudget(d.period, o), spent: m.sum(o, d.start, d.end) });
   const todayRow = (o: number) => d.rows.find((r) => r.order === o);
   return [
     ...FIXED_ORDERS.map((o) => row(o, 'fixed', 'Cố định')),

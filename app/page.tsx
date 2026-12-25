@@ -17,7 +17,7 @@ import { fmt, fmtPct } from '@/lib/format';
 import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
-/** Ô "đã dùng": số đã chi từ đầu kỳ đến hết ngày xem + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
+/** Ô "đã dùng": số đã chi trong cả kỳ + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
 function UsedCell({ spent, budget, color }: { spent: number; budget: number; color: string }) {
   const pct = budget > 0 ? spent / budget : null;
   return (
@@ -79,7 +79,7 @@ export default function TodayPage() {
       style: (r) => ({ background: mixWhite(r.color, 0.86) }),
     },
     { key: 'C', header: <span className="whitespace-normal md:whitespace-nowrap">{t('Ngân sách kỳ')}</span>, num: true, width: phone ? '26%' : '1%', className: () => 'whitespace-nowrap!', render: (r) => fmt(r.C) },
-    { key: 'bar', header: t('Đã chi đến {d}', { d: fmtDM(D) }), width: phone ? '39%' : undefined, render: (r) => <UsedCell spent={r.spent} budget={r.C} color={r.color} /> },
+    { key: 'bar', header: t('Đã chi'), width: phone ? '39%' : undefined, render: (r) => <UsedCell spent={r.spent} budget={r.C} color={r.color} /> },
   ];
 
   const over = d.left < 0;
@@ -158,7 +158,7 @@ export default function TodayPage() {
       <Card
           className="mb-3" flush={phone} title={t('Chi tiết từng danh mục')} icon={Target}
           right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={pickGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
-          hint={t('Thanh = đã chi từ đầu kỳ đến hết ngày đang xem so với ngân sách kỳ (đỏ = vượt). Khoản chi trước ngày đầu kỳ thuộc kỳ trước. Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
+          hint={t('Thanh = đã chi trong cả kỳ so với ngân sách kỳ (đỏ = vượt), kể cả khoản đã ghi trước cho những ngày sau. Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
         >
             <DataTable compact flat={phone} fixed={phone} onRowClick={(r) => openCat(r.name)} swapKey={swapped ? grp : undefined} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">

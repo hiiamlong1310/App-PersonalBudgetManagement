@@ -782,20 +782,28 @@ await page.locator('[data-tl-today]').click();
 await page.waitForTimeout(700);
 vis = await inView();
 ok(vis[0] === '2026-12-14' && (await page.locator('[data-tl-detail]').getAttribute('data-tl-detail')) === '2026-12-14', 'Time-Line: nút Về hôm nay → quay lại hôm nay và chọn hôm nay');
-// Bảng "Chi tiết từng danh mục": mặc định Tất cả; cột đã chi cộng từ đầu kỳ đến HẾT hôm nay (gồm khoản chi trước hôm nay và chính hôm nay)
+// Bảng "Chi tiết từng danh mục": mặc định Tất cả; cột Đã chi cộng cả kỳ đến ngày cuối kỳ (gồm khoản đã ghi trước cho ngày sau), xem ngày khác trong kỳ vẫn cùng số
 {
   const card = page.locator('main section:has(h2:has-text("Chi tiết từng danh mục"))');
   const on = await card.locator('[role=radio][aria-checked=true]').innerText();
   const n = await card.locator('tbody tr:not(.total)').count();
   ok(on.trim() === 'Tất cả' && n === 10, `Hôm nay: bảng chi tiết mở sẵn ở “${on.trim()}” (${n} danh mục)`);
-  const tx = (await fileText('transactions/2026-11.csv')).split(/\r?\n/).slice(1).map((l) => l.split(',')).filter((c) => c[1] >= '2026-11-25' && c[1] <= '2026-12-14');
+  const tx = (await fileText('transactions/2026-11.csv')).split(/\r?\n/).slice(1).map((l) => l.split(',')).filter((c) => c[1] >= '2026-11-25' && c[1] <= '2026-12-24');
   const sumOf = (name, from = '') => tx.filter((c) => c[2] === name && c[1] >= from).reduce((s, c) => s + Number(c[3]), 0);
-  const rows = await card.locator('tbody tr:not(.total)').evaluateAll((es) => es.map((e) => [e.querySelector('td').innerText.split('\n')[0].trim(), Number(e.querySelector('[data-used] .amt').textContent.replace(/[^\d]/g, ''))]));
+  const read = () => card.locator('tbody tr:not(.total)').evaluateAll((es) => es.map((e) => [e.querySelector('td').innerText.split('\n')[0].trim(), Number(e.querySelector('[data-used] .amt').textContent.replace(/[^\d]/g, ''))]));
+  const rows = await read();
   const wrong = rows.filter(([name, v]) => v !== sumOf(name));
-  const eat = sumOf('Ăn uống'), eatToday = sumOf('Ăn uống', '2026-12-14');
-  ok(wrong.length === 0 && eatToday > 0 && eat > eatToday, `Hôm nay: cột “${(await card.locator('thead th').nth(2).innerText()).trim()}” = mọi khoản đã ghi từ 25/11 đến hết 14/12 (Ăn uống ${eat}, riêng hôm nay ${eatToday}) ${wrong.join(' | ')}`);
+  const head = (await card.locator('thead th').nth(2).innerText()).trim();
+  const all = rows.reduce((s, r) => s + sumOf(r[0]), 0), later = rows.reduce((s, r) => s + sumOf(r[0], '2026-12-15'), 0);
+  ok(head === 'Đã chi' && wrong.length === 0 && later > 0, `Hôm nay: cột “${head}” = mọi khoản đã ghi trong cả kỳ 25/11 → 24/12 (${all}, trong đó ghi trước cho ngày sau ${later}) ${wrong.join(' | ')}`);
   const total = Number((await card.locator('tr.total [data-used] .amt').textContent()).replace(/[^\d]/g, ''));
   ok(total === rows.reduce((s, r) => s + r[1], 0), `Hôm nay: dòng Tổng cộng đúng các danh mục (${total})`);
+  await page.locator('[data-day-prev]').click();
+  await page.waitForTimeout(400);
+  const prevDay = await read();
+  await page.locator('[data-back-today]').click();
+  await page.waitForTimeout(400);
+  ok(JSON.stringify(prevDay) === JSON.stringify(rows), 'Hôm nay: xem ngày khác trong kỳ → cột Đã chi không đổi');
 }
 // Bảng "Chi tiết từng danh mục" luôn mở, gọn (3 cột), không phải cuộn ngang/dọc
 for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680], [1440, 900], [1280, 720], [1024, 768]]) {
