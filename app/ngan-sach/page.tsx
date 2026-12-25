@@ -70,6 +70,8 @@ type Row =
   | { k: 'calc'; label: string; plan: (c: Plan) => number; actual: (q: string) => number; pct?: boolean; strong?: boolean; tone?: Tone; item?: string; avg?: boolean; short?: string };
 
 const CARRY = 'Số dư chuyển sang';
+const HELD = 'Trừ tiền giữ hộ';
+const CAN_SAVE = 'Có thể tiết kiệm';
 
 export default function BudgetPage() {
   const { model, data, today, setBudget, copyBudget, applyBudget, setCarry } = useApp();
@@ -118,6 +120,9 @@ export default function BudgetPage() {
   };
   const srcActual = (q: string) => model.carry(q) + flowsOf(q).income;
   const outActual = (q: string) => { const f = flowsOf(q); return f.fixed + f.flex + f.repay; };
+  const ownSrc = (q: string) => srcActual(q) - model.carryHeld(q); // nguồn tiền của chính mình
+  const canSave = (q: string) => ownSrc(q) - outActual(q);
+  const anyHeld = [p, ...prior].some((q) => model.carryHeld(q) > 0);
   const rows: Row[] = [
     { k: 'group', label: 'NGUỒN TIỀN', color: COLORS.income },
     { k: 'calc', label: 'Số dư chuyển sang', short: 'Dư chuyển sang', plan: (c) => c.carry, actual: (q) => model.carry(q), item: CARRY, avg: false },
@@ -133,9 +138,10 @@ export default function BudgetPage() {
     cat(ROLE.repay),
     { k: 'calc', label: 'TỔNG CHI & TRẢ NỢ (A + B + C)', tone: 'out', plan: (c) => c.outTotal, actual: outActual, strong: true, item: 'TỔNG CHI & TRẢ NỢ (A + B + C)', short: 'Tổng chi & trả nợ' },
     { k: 'group', label: 'D. TIẾT KIỆM · để dành trước khi tiêu', short: 'D. TIẾT KIỆM · để dành', color: COLORS.saving },
-    { k: 'calc', label: 'Có thể tiết kiệm (nguồn tiền − chi − trả nợ)', plan: (c) => c.saving, actual: (q) => srcActual(q) - outActual(q), tone: 'in', short: 'Có thể tiết kiệm' },
+    ...(anyHeld ? [{ k: 'calc', label: HELD, plan: (c) => c.held, actual: (q) => model.carryHeld(q), tone: 'loan', avg: false } satisfies Row] : []),
+    { k: 'calc', label: 'Có thể tiết kiệm (nguồn tiền − chi − trả nợ − tiền giữ hộ)', plan: (c) => c.saving, actual: canSave, tone: 'in', short: CAN_SAVE },
     cat(ROLE.deposit),
-    { k: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', short: 'Tỷ lệ tiết kiệm', pct: true, plan: (c) => c.savingRate, actual: (q) => (srcActual(q) ? (model.budgetTyped(q, ROLE.deposit) === undefined ? srcActual(q) - outActual(q) : flowsOf(q).deposit) / srcActual(q) : 0) },
+    { k: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', short: 'Tỷ lệ tiết kiệm', pct: true, plan: (c) => c.savingRate, actual: (q) => (ownSrc(q) > 0 ? (model.budgetTyped(q, ROLE.deposit) === undefined ? canSave(q) : flowsOf(q).deposit) / ownSrc(q) : 0) },
     { k: 'group', label: 'KẾT QUẢ', color: COLORS.balance },
     { k: 'calc', label: 'Còn lại cuối kỳ (chuyển sang kỳ sau)', plan: (c) => c.rest, actual: (q) => model.bookEnd(q), strong: true, tone: 'in', short: 'Còn lại cuối kỳ' },
     { k: 'calc', label: 'Tỷ lệ trả nợ / thu nhập (nên ≤ 30%)', short: 'Tỷ lệ trả nợ (≤ 30%)', pct: true, plan: (c) => c.repayRate, actual: (q) => (flowsOf(q).income ? flowsOf(q).repay / flowsOf(q).income : 0) },
@@ -218,14 +224,23 @@ export default function BudgetPage() {
     return null;
   };
 
+  /** Dòng nhỏ dưới Có thể tiết kiệm khi kế hoạch chi vượt cả tiền của mình, tức là lấn vào tiền giữ hộ. */
+  const heldNote = (): ReactNode => (plan.held > 0 && plan.saving < 0 ? (
+    <tr data-held-note="">
+      <td colSpan={cols} className="!whitespace-normal bg-white/70 text-[12.5px] leading-snug text-ink-2">
+        <span className={phone ? '' : 'sticky left-3 inline-block'}>{t('Kế hoạch này tiêu vào {x} tiền giữ hộ. Nên giảm chi.', { x: fmt(Math.min(plan.held, -plan.saving)) })}</span>
+      </td>
+    </tr>
+  ) : null);
+
   /** Dòng nhỏ dưới Gửi tiết kiệm khi số đã nhập lớn hơn phần có thể tiết kiệm. */
   const saveNote = (item: string): ReactNode => {
-    if (saveTyped === undefined || plan.rest >= 0) return null;
+    if (!saveTyped || saveTyped <= plan.saving) return null;
     return (
       <tr data-save-note="">
         <td colSpan={cols} className="!whitespace-normal bg-white/70">
           <div className={`flex items-center gap-2 text-[12.5px] leading-snug text-ink-2 ${phone ? 'justify-between' : 'sticky left-3 w-fit'}`}>
-            <span className="min-w-0">{t('Vượt {x} so với số có thể tiết kiệm. Giảm chi hoặc giảm số này.', { x: fmt(-plan.rest) })}</span>
+            <span className="min-w-0">{t('Vượt {x} so với số có thể tiết kiệm. Giảm chi hoặc giảm số này.', { x: fmt(saveTyped - plan.saving) })}</span>
             <Btn small className="h-10! shrink-0" data-save-auto="" onClick={() => { setUndo({ p, msg: t('Đã trả về số app tự tính.'), items: [{ item, amount: saveTyped }] }); setBudget(p, item, null); }}>{t('Dùng số tự tính')}</Btn>
           </div>
         </td>
@@ -402,6 +417,7 @@ export default function BudgetPage() {
                       {!phone && <td>{noteItem ? <NoteCell item={noteItem} /> : null}</td>}
                     </tr>
                     {r.k === 'calc' && r.item === CARRY && carryNote()}
+                    {r.k === 'calc' && r.short === CAN_SAVE && heldNote()}
                     {r.k === 'cat' && isSave(r) && saveNote(r.name)}
                     {phone && isOpen && (
                       <tr className="fade-in" data-detail={key}>
@@ -446,6 +462,7 @@ export default function BudgetPage() {
         {t('Nhập nhanh: gõ 500k hoặc 1tr5, bấm Enter để lưu và sang ô kế hoạch kế tiếp. Chạm số ở cột Thực tế để đặt kế hoạch bằng đúng số đó.')}{' '}
         {t('Số dư chuyển sang tự lấy số cuối kỳ trước, bằng 0 khi kỳ trước chưa kết thúc. Muốn khác thì gõ tổng tiền bạn đang có (gồm cả tiền giữ hộ); xoá trống ô để app tự tính lại.')}{' '}
         {t('Gửi tiết kiệm: chưa nhập thì app lấy cả phần có thể tiết kiệm. Đã nhập thì Báo cáo để riêng số đó, không tính vào tiền tiêu được mỗi ngày.')}{' '}
+        {t('Có thể tiết kiệm đã trừ tiền giữ hộ trong số dư chuyển sang. Còn lại cuối kỳ thì gồm cả tiền này, vì bạn vẫn đang cầm.')}{' '}
         {t('Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.')}
       </Hint>
 

@@ -118,9 +118,24 @@ const quick = async (tab, cat, amount) => {
   await untilFile('transactions/2026-11.csv', (s) => s.includes(`,${cat},`));
   await pr.waitForTimeout(900);
 };
+/** Các số của Kỳ 12 ở Ngân sách khi Kỳ 11 đã kết thúc, rồi quay lại Báo cáo của hôm nay. */
+const planOf12 = async () => {
+  await pr.goto(`${BASE}/ngan-sach/?today=2026-12-26`);
+  await pr.waitForSelector('[data-plan-table]');
+  await pr.waitForTimeout(700);
+  const read = async (s) => { const c = pr.locator('[data-plan-table] tbody tr[data-row]').filter({ hasText: s }).first().locator('td').nth(1); if (await c.count() === 0) return null; const i = c.locator('input'); const x = await i.count() ? await i.inputValue() : await c.innerText(); return Number(x.replace(/[^\d]/g, '')) * (/^\s*[-−]\d/.test(x) ? -1 : 1); };
+  const v = { carry: await read('chuyển sang'), held: await read('Trừ tiền giữ hộ'), can: await read('Có thể tiết kiệm'), rest: await read('Còn lại cuối kỳ') };
+  await pr.goto(`${BASE}/bao-cao/?today=2026-12-14`);
+  await pr.waitForSelector('[data-own-card]');
+  await pr.waitForTimeout(700);
+  return v;
+};
+const plan0 = await planOf12();
 await quick('in', 'Nhận giữ hộ', '700k');
 ok(await rk('own') === own0 && /700k/.test(await pr.locator('[data-stat="own"]').innerText()) && await pr.locator('[data-flow-step="holdIn"]').count() === 1, 'Nhận giữ hộ 700k: tiền của bạn không đổi, ghi “chưa kể 700k giữ hộ”, Dòng tiền có dòng riêng');
 ok(await resultOf() === res0 && await pr.locator('[data-flow-amount="income"]').innerText() === inc0, 'Nhận giữ hộ: Thu nhập và Kết quả kỳ không đổi');
+const plan1 = await planOf12();
+ok(plan0.held === null && plan1.held === 700000 && plan1.carry === plan0.carry + 700000 && plan1.can === plan0.can && plan1.rest === plan0.rest + 700000, `Ngân sách Kỳ 12: 700k giữ hộ nằm trong số dư chuyển sang nhưng không tính là tiết kiệm được (${JSON.stringify(plan0)} → ${JSON.stringify(plan1)})`);
 await quick('out', 'Trả giữ hộ', '700k');
 ok(await rk('own') === own0 && !/giữ hộ/.test(await pr.locator('[data-stat="own"]').innerText()) && await resultOf() === res0, 'Trả giữ hộ 700k: hết tiền giữ hộ, tiền của bạn và Kết quả kỳ vẫn không đổi');
 ok(await fileText('categories.csv') === cats0, 'Tiền giữ hộ: categories.csv giữ nguyên');

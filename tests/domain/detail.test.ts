@@ -18,19 +18,30 @@ describe('Bảng chi tiết từng danh mục (Hôm nay)', () => {
     expect(rows).toHaveLength(10);
   });
 
-  it('Dịp đặc biệt: ngân sách = quỹ cộng dồn; đã chi = chi trong kỳ trước hôm nay', () => {
+  it('Dịp đặc biệt: ngân sách = quỹ cộng dồn; đã chi = chi từ đầu kỳ đến hết hôm nay', () => {
     const s = rows.find((r) => r.order === ROLE.special)!;
     expect(s.how).toBe('Quỹ cộng dồn');
     expect(s.C).toBe(m.fundBudget(d.period));
-    expect(s.Dt).toBe(m.sum(ROLE.special, d.start, '2026-12-14'));
+    expect(s.spent).toBe(m.sum(ROLE.special, d.start, D));
   });
 
-  it('danh mục khác: ngân sách kỳ và đã chi trước hôm nay khớp bảng cũ', () => {
+  it('danh mục khác: ngân sách kỳ khớp, đã chi = trước hôm nay + hôm nay', () => {
     for (const r of d.rows) {
       const x = rows.find((y) => y.order === r.order)!;
-      expect([x.C, x.Dt]).toEqual([r.C, r.Dt]);
+      expect([x.C, x.spent]).toEqual([r.C, r.Dt + r.I]);
     }
     const repay = rows.find((r) => r.order === ROLE.repay)!;
     expect(repay.C).toBe(m.budget(d.period, ROLE.repay));
+  });
+
+  it('khoản ghi cho hôm nay và cho ngày đã qua đều được cộng, kể cả ngày đầu kỳ; kỳ trước và ngày sau thì không', () => {
+    const base = parseDataset(demoFiles());
+    const at = '2026-12-25T00:00:00Z';
+    const spentOn = (dates: string[], today: string) => {
+      const x = new Model({ ...base, transactions: dates.map((date, i) => ({ id: `t${i}`, date, category: 'Ăn uống', amount: 10 ** i, note: '', created_at: at, updated_at: at })) }, today);
+      return todayDetail(x, buildToday(x, today)).find((r) => r.name === 'Ăn uống')!.spent;
+    };
+    const dates = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']; // 1, 10, 100, 1000; kỳ mới bắt đầu 25/12
+    expect(['2026-12-24', '2026-12-25', '2026-12-26'].map((t) => spentOn(dates, t))).toEqual([1, 10, 110]);
   });
 });

@@ -718,7 +718,7 @@ if (await page.evaluate(() => window.innerWidth < 768)) {
   const gTl = await edge('[data-tl-today]'), gSeg = await edge('[role=radiogroup][aria-label="Nhóm danh mục"]'), gCat = await edge('[role=radiogroup][aria-label="Hạng mục hiển thị"]');
   ok(gTl <= 24 && gSeg <= 24 && gCat <= 24, `Điện thoại: nút Về hôm nay / bộ lọc nằm sát lề phải (${gTl}, ${gSeg}, ${gCat}px)`);
   ok(!(await page.locator('main').innerText()).includes('Số dưới tên'), 'Điện thoại: đã bỏ chú thích “Số dưới tên…” ở Theo danh mục');
-  // Đổi nhóm ở "Chi tiết từng danh mục" khi đang ở ĐÁY trang (số dòng đổi 8 → 11 → 3 → 2…): nút lọc đứng yên dưới ngón tay, cột không xê dịch, đệm tự bỏ khi cuộn lên
+  // Đổi nhóm ở "Chi tiết từng danh mục" khi đang ở ĐÁY trang (số dòng đổi 11 → 8 → 3 → 2…): nút lọc đứng yên dưới ngón tay, cột không xê dịch, đệm tự bỏ khi cuộn lên
   {
     const GRP = '[role=radiogroup][aria-label="Nhóm danh mục"]';
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -726,7 +726,7 @@ if (await page.evaluate(() => window.innerWidth < 768)) {
     const sample = () => page.evaluate((g) => { const s = document.querySelector(g); const tb = s.closest('section').querySelector('table'); return { top: s.getBoundingClientRect().top, docH: document.documentElement.scrollHeight, rows: tb.querySelectorAll('tbody tr').length, ths: [...tb.querySelectorAll('thead th')].map((x) => Math.round(x.getBoundingClientRect().width)) }; }, GRP);
     const base = await sample();
     const bad = [], rowsSeen = new Set([base.rows]);
-    for (const name of ['Tất cả', 'Cố định', 'Trả nợ', 'Linh động', 'Cố định', 'Tất cả']) {
+    for (const name of ['Linh động', 'Cố định', 'Trả nợ', 'Tất cả', 'Cố định', 'Tất cả']) {
       await page.locator(`${GRP} [role=radio]`, { hasText: name }).click();
       await page.waitForTimeout(70); // đang trong hiệu ứng
       const mid = await sample();
@@ -782,7 +782,22 @@ await page.locator('[data-tl-today]').click();
 await page.waitForTimeout(700);
 vis = await inView();
 ok(vis[0] === '2026-12-14' && (await page.locator('[data-tl-detail]').getAttribute('data-tl-detail')) === '2026-12-14', 'Time-Line: nút Về hôm nay → quay lại hôm nay và chọn hôm nay');
-// Máy tính: bảng "Chi tiết từng danh mục" luôn mở, gọn (6 cột), không phải cuộn ngang/dọc
+// Bảng "Chi tiết từng danh mục": mặc định Tất cả; cột đã chi cộng từ đầu kỳ đến HẾT hôm nay (gồm khoản chi trước hôm nay và chính hôm nay)
+{
+  const card = page.locator('main section:has(h2:has-text("Chi tiết từng danh mục"))');
+  const on = await card.locator('[role=radio][aria-checked=true]').innerText();
+  const n = await card.locator('tbody tr:not(.total)').count();
+  ok(on.trim() === 'Tất cả' && n === 10, `Hôm nay: bảng chi tiết mở sẵn ở “${on.trim()}” (${n} danh mục)`);
+  const tx = (await fileText('transactions/2026-11.csv')).split(/\r?\n/).slice(1).map((l) => l.split(',')).filter((c) => c[1] >= '2026-11-25' && c[1] <= '2026-12-14');
+  const sumOf = (name, from = '') => tx.filter((c) => c[2] === name && c[1] >= from).reduce((s, c) => s + Number(c[3]), 0);
+  const rows = await card.locator('tbody tr:not(.total)').evaluateAll((es) => es.map((e) => [e.querySelector('td').innerText.split('\n')[0].trim(), Number(e.querySelector('[data-used] .amt').textContent.replace(/[^\d]/g, ''))]));
+  const wrong = rows.filter(([name, v]) => v !== sumOf(name));
+  const eat = sumOf('Ăn uống'), eatToday = sumOf('Ăn uống', '2026-12-14');
+  ok(wrong.length === 0 && eatToday > 0 && eat > eatToday, `Hôm nay: cột “${(await card.locator('thead th').nth(2).innerText()).trim()}” = mọi khoản đã ghi từ 25/11 đến hết 14/12 (Ăn uống ${eat}, riêng hôm nay ${eatToday}) ${wrong.join(' | ')}`);
+  const total = Number((await card.locator('tr.total [data-used] .amt').textContent()).replace(/[^\d]/g, ''));
+  ok(total === rows.reduce((s, r) => s + r[1], 0), `Hôm nay: dòng Tổng cộng đúng các danh mục (${total})`);
+}
+// Bảng "Chi tiết từng danh mục" luôn mở, gọn (3 cột), không phải cuộn ngang/dọc
 for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680], [1440, 900], [1280, 720], [1024, 768]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(500);
@@ -800,7 +815,7 @@ for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680], [1440, 900
   const bn = budgets.map((x) => Number(x.replace(/[^\d]/g, '')));
   ok(bn.length >= 6 && bn.every((v, i) => i === 0 || bn[i - 1] >= v), `Hôm nay (${w}px): xếp theo ngân sách kỳ từ lớn đến nhỏ (${bn.join(' ≥ ')})`);
   const names = await card.locator('tbody tr:not(.total) td:first-child').allInnerTexts();
-  ok(names.some((x) => x.includes('Dịp đặc biệt')), `Hôm nay (${w}px): bảng Linh động có “Dịp đặc biệt” (${names.length} dòng)`);
+  ok(names.some((x) => x.includes('Dịp đặc biệt')), `Hôm nay (${w}px): bảng có “Dịp đặc biệt” (${names.length} dòng)`);
   // Hai cột đầu vừa nội dung, cột "đã chi" giãn hết phần còn lại
   const cw = await card.locator('thead th').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().width)));
   const nameMax = await card.locator('tbody tr:not(.total) td:first-child').evaluateAll((es) => Math.max(...es.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().width); })));
@@ -811,11 +826,12 @@ for (const [w, h] of [[390, 844], [360, 740], [330, 700], [320, 680], [1440, 900
     ok(fixed.length === 2 && fixed.some((x) => x.includes('Nhà & điện nước')), `Hôm nay: nút Cố định → ${fixed.length} dòng`);
     const repay = await pick('Trả nợ');
     ok(repay.length === 1 && repay[0].includes('Trả nợ'), `Hôm nay: nút Trả nợ → ${repay.length} dòng`);
+    const flex = await pick('Linh động');
+    ok(flex.length === 7, `Hôm nay: nút Linh động → ${flex.length} dòng`);
     const all = await pick('Tất cả');
     ok(all.length === 10, `Hôm nay: nút Tất cả → ${all.length} dòng`);
     const sc2 = await card.locator('.tbl-wrap').evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1);
     ok(sc2, 'Hôm nay: Tất cả vẫn không phải cuộn trong bảng');
-    await pick('Linh động');
   }
 }
 await page.setViewportSize({ width: 390, height: 844 });

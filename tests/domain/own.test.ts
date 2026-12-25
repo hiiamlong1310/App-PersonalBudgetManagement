@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_CATEGORIES } from '@/lib/domain/categories';
+import { buildBudget } from '@/lib/domain/budget';
 import { reconcileCash } from '@/lib/domain/cash';
 import { buildDebt } from '@/lib/domain/debt';
 import { Model } from '@/lib/domain/model';
@@ -101,6 +102,31 @@ describe('tiết kiệm trong ngân sách kế hoạch', () => {
     const a = buildDebt(new Model(b, '2026-12-10'));
     const c = buildDebt(new Model({ ...b, budgets: [...b.budgets, { period: '2026-12', item: S, amount: 1_500_000 }] }, '2026-12-10'));
     expect(c.gap - a.gap).toBe(1_500_000);
+  });
+  it('tiền giữ hộ còn trong số dư chuyển sang không tính là tiết kiệm được, nhưng vẫn nằm ở Còn lại', () => {
+    // Kỳ 11 còn 11tr, trong đó 7tr giữ hộ; Kỳ 12: 18 + 10 − 6 = 22tr, của mình 15tr
+    const tx: [string, string, number][] = [['2026-11-25', 'Lương', 10_000_000], ['2026-12-20', 'Nhận giữ hộ', 7_000_000]];
+    const m = new Model(book(tx), '2026-12-28'), p = planOf(m, '2026-12'), r = buildReport(m, '2026-12');
+    expect([p.carry, p.held, p.saving, p.deposit, p.rest]).toEqual([18_000_000, 7_000_000, 15_000_000, 15_000_000, 7_000_000]);
+    expect(p.savingRate).toBe(15 / 21);
+    expect([r.plan.deposit, r.plan.close]).toEqual([15_000_000, 7_000_000]);
+    // Cộng dồn nhiều kỳ: tiền giữ hộ không bị trừ lặp (Kỳ 11 dư 5tr, Kỳ 12 thêm 10 − 6 = 4tr)
+    const b = buildBudget(m, '2026-11', 2);
+    expect([b.total.saving, b.columns[1].cumSaving]).toEqual([9_000_000, 9_000_000]);
+    // Trả lại trong kỳ hay nhận thêm trong kỳ: số dư đầu kỳ vẫn gồm 7tr đó nên phần của mình không đổi
+    for (const extra of [['2026-12-26', 'Trả giữ hộ', 7_000_000], ['2026-12-26', 'Nhận giữ hộ', 2_000_000]] as [string, string, number][]) {
+      expect(planOf(new Model(book([...tx, extra]), '2026-12-28'), '2026-12').saving).toBe(15_000_000);
+    }
+    // Trả hết trước kỳ mới, hoặc kỳ trước chưa kết thúc (số dư chuyển sang đang là 0): không trừ gì
+    expect(planOf(new Model(book([...tx, ['2026-12-21', 'Trả giữ hộ', 7_000_000]]), '2026-12-28'), '2026-12')).toMatchObject({ held: 0, saving: 15_000_000 });
+    expect(planOf(new Model(book(tx), '2026-12-22'), '2026-12')).toMatchObject({ carry: 0, held: 0 });
+    // Tự nhập số dư chuyển sang (gồm cả tiền giữ hộ) cho kỳ chưa tới: vẫn trừ
+    expect(planOf(new Model(book(tx, { closings: [{ period: '2026-11', actual_balance: 9_000_000 }] }), '2026-12-22'), '2026-12')).toMatchObject({ carry: 9_000_000, held: 7_000_000, saving: 6_000_000 });
+  });
+  it('kế hoạch lấn vào tiền giữ hộ: có thể tiết kiệm âm, không đề nghị gửi số âm', () => {
+    const m = new Model(book([['2026-12-20', 'Nhận giữ hộ', 7_000_000]], { budgets: [{ period: '2026-12', item: 'Ăn uống', amount: 3_000_000 }] }), '2026-12-28');
+    expect(planOf(m, '2026-12')).toMatchObject({ carry: 8_000_000, held: 7_000_000, saving: -2_000_000, deposit: 0, rest: 5_000_000 });
+    expect(buildReport(m, '2026-12').plan).toMatchObject({ deposit: 0, close: 5_000_000 });
   });
   it('lưu / bỏ số đã nhập chỉ đụng tới budgets.csv', () => {
     const files = demoFiles();

@@ -17,7 +17,7 @@ import { fmt, fmtPct } from '@/lib/format';
 import { cn, t } from '@/lib/i18n';
 import { useApp } from '@/lib/storage/store';
 
-/** Ô "đã dùng": số đã chi trước hôm nay + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
+/** Ô "đã dùng": số đã chi từ đầu kỳ đến hết ngày xem + % ngân sách kỳ, kèm thanh (đỏ khi vượt). */
 function UsedCell({ spent, budget, color }: { spent: number; budget: number; color: string }) {
   const pct = budget > 0 ? spent / budget : null;
   return (
@@ -58,7 +58,7 @@ export default function TodayPage() {
   const barRows = show === 'can' ? canRows : d.rows;
 
   // Bảng máy tính gọn: chỉ danh mục, ngân sách kỳ và thanh đã dùng; xếp theo ngân sách kỳ từ lớn đến nhỏ
-  const [grp, setGrp] = useState<'all' | DetailGroup>('flex');
+  const [grp, setGrp] = useState<'all' | DetailGroup>('all');
   // Thẻ này nằm cuối trang: đổi nhóm làm số dòng đổi → giữ độ cao trang để các nút lọc không nhảy dưới ngón tay
   const [swapped, setSwapped] = useState(false);
   const hold = useHoldHeight<HTMLDivElement>(grp);
@@ -66,7 +66,7 @@ export default function TodayPage() {
   const detail = useMemo(() => todayDetail(model, d), [model, d]);
   const byBudget = useMemo(() => detail.filter((r) => grp === 'all' || r.group === grp).sort((a, b) => b.C - a.C), [detail, grp]);
   const sumC = byBudget.reduce((x, r) => x + r.C, 0);
-  const sumDt = byBudget.reduce((x, r) => x + r.Dt, 0);
+  const sumSpent = byBudget.reduce((x, r) => x + r.spent, 0);
   const cols: Col<DetailRow>[] = [
     {
       key: 'n', header: <span className="whitespace-nowrap">{t('Danh mục')}</span>, sticky: true, width: phone ? '35%' : '1%', className: () => 'md:whitespace-nowrap!',
@@ -79,7 +79,7 @@ export default function TodayPage() {
       style: (r) => ({ background: mixWhite(r.color, 0.86) }),
     },
     { key: 'C', header: <span className="whitespace-normal md:whitespace-nowrap">{t('Ngân sách kỳ')}</span>, num: true, width: phone ? '26%' : '1%', className: () => 'whitespace-nowrap!', render: (r) => fmt(r.C) },
-    { key: 'bar', header: t('Đã chi trước hôm nay'), width: phone ? '39%' : undefined, render: (r) => <UsedCell spent={r.Dt} budget={r.C} color={r.color} /> },
+    { key: 'bar', header: t('Đã chi đến {d}', { d: fmtDM(D) }), width: phone ? '39%' : undefined, render: (r) => <UsedCell spent={r.spent} budget={r.C} color={r.color} /> },
   ];
 
   const over = d.left < 0;
@@ -158,13 +158,13 @@ export default function TodayPage() {
       <Card
           className="mb-3" flush={phone} title={t('Chi tiết từng danh mục')} icon={Target}
           right={<Seg label={t('Nhóm danh mục')} value={grp} onChange={pickGrp} options={[{ id: 'all', label: t('Tất cả') }, { id: 'fixed', label: t('Cố định') }, { id: 'flex', label: t('Linh động') }, { id: 'repay', label: t('Trả nợ') }]} />}
-          hint={t('Thanh = đã chi trong kỳ trước hôm nay so với ngân sách kỳ (đỏ = vượt). Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
+          hint={t('Thanh = đã chi từ đầu kỳ đến hết ngày đang xem so với ngân sách kỳ (đỏ = vượt). Khoản chi trước ngày đầu kỳ thuộc kỳ trước. Dịp đặc biệt tính theo quỹ cộng dồn: số ở cột Ngân sách kỳ là quỹ còn lại đầu kỳ.')}
         >
             <DataTable compact flat={phone} fixed={phone} onRowClick={(r) => openCat(r.name)} swapKey={swapped ? grp : undefined} cols={cols} rows={byBudget} rowKey={(r) => r.name} footer={
               <tr className="total">
                 <td className="sticky-col">{t('Tổng')}</td>
                 <td className="num">{fmt(sumC)}</td>
-                <td><UsedCell spent={sumDt} budget={sumC} color="#64748b" /></td>
+                <td><UsedCell spent={sumSpent} budget={sumC} color="#64748b" /></td>
               </tr>
             } />
       </Card>

@@ -72,7 +72,8 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
     result: f.income - f.fixed - f.flex - (f.repay - loanBack), loanBack,
   };
   const pl = planOf(m, p);
-  const planDeposit = m.budgetTyped(p, ROLE.deposit) ?? pl.saving;
+  // Đang giữ hộ mà kế hoạch bị hụt: không hiện số gửi tiết kiệm âm
+  const planDeposit = m.budgetTyped(p, ROLE.deposit) ?? (pl.held ? pl.deposit : pl.saving);
   const plan: CashCol = {
     open: pl.carry, income: pl.income, loan: 0, withdraw: 0, fixed: pl.fixed, flex: pl.flex, repay: pl.repay,
     deposit: planDeposit, holdIn: 0, holdOut: 0, loanBack: 0, close: pl.carry + pl.income - pl.fixed - pl.flex - pl.repay - planDeposit,

@@ -95,6 +95,12 @@ export class Model {
     return this.sum(ROLE.holdIn, '0000-01-01', to) - this.sum(ROLE.holdOut, '0000-01-01', to);
   }
 
+  /** Tiền giữ hộ nằm trong số dư chuyển sang đầu kỳ p. Kỳ trước chưa kết thúc và chưa tự nhập số dư thì chưa có gì để trừ (0). */
+  carryHeld(p: PeriodKey): number {
+    const real = this.carryTyped(p) !== undefined || this.today > periodEnd(prevPeriod(p));
+    return real ? Math.max(0, this.held(addDays(periodStart(p), -1))) : 0;
+  }
+
   /**
    * Phần trả nợ trong [from, to] chỉ là trả lại tiền vay nhận ngay trong khoảng đó (vay trước, trả sau): không làm nợ cũ giảm,
    * cũng không phải khoản trả ngoài kế hoạch. Khoản trả TRƯỚC ngày vay không được tính.

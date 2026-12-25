@@ -29,7 +29,7 @@ export function buildBudget(m: Model, start: PeriodKey = m.firstPeriod, n = 12):
   let cumSave = 0, cumCarry = 0;
   const columns: BudgetColumn[] = periods.map((p, i) => {
     cumSave += plans[i].saving;
-    if (i > 0) cumCarry += plans[i].carry;
+    if (i > 0) cumCarry += plans[i].carry - plans[i].held;
     return {
       ...plans[i], period: p,
       cumSaving: cumSave - cumCarry,
@@ -39,10 +39,11 @@ export function buildBudget(m: Model, start: PeriodKey = m.firstPeriod, n = 12):
   });
   const sum = (f: (c: BudgetColumn) => number) => columns.reduce((s, c) => s + f(c), 0);
   const carryFrom2 = columns.slice(1).reduce((s, c) => s + c.carry, 0);
+  const heldFrom2 = columns.slice(1).reduce((s, c) => s + c.held, 0);
   const income = sum((c) => c.income);
   const source = sum((c) => c.source) - carryFrom2;
   const outTotal = sum((c) => c.outTotal);
-  const saving = sum((c) => c.saving) - carryFrom2;
+  const saving = sum((c) => c.saving) - carryFrom2 + heldFrom2;
   const goal = sum((c) => c.goal);
   const byOrder: Record<number, number> = {};
   for (const o of [...INCOME_ORDERS, ...FIXED_ORDERS, ...FLEX_ORDERS, ROLE.repay]) {
