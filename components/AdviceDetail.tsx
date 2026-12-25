@@ -80,7 +80,7 @@ export function AdviceDetail({ advice, report: d, onClose, onLeave }: { advice: 
   })();
 
   const stats: [string, ReactNode][] = a.order === undefined
-    ? [[t('Tiết kiệm kế hoạch'), <Money key="p" v={d.planSaving} tone="signed" />], [t('Chi vượt'), <Money key="o" v={d.overPlan} tone="out" />], [t('Dự kiến'), <Money key="s" v={d.projectedSaving} tone="signed" />]]
+    ? [[t('Có thể tiết kiệm'), <Money key="p" v={d.planSaving} tone="signed" />], [t('Chi vượt'), <Money key="o" v={d.overPlan} tone="out" />], [t('Dự kiến'), <Money key="s" v={d.projectedSaving} tone="signed" />]]
     : [[a.order === ROLE.special ? t('Quỹ kỳ này') : t('Ngân sách kỳ'), <Money key="b" v={view.budget} />], [t('Đã chi'), <Money key="s" v={view.spent} tone="out" />], [t('Còn lại'), <Money key="l" v={view.budget - view.spent} />]];
 
   return (

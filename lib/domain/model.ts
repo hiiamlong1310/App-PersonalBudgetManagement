@@ -40,6 +40,8 @@ export class Model {
   spend(order: number): SpendMode { return spendOf(this.byOrder.get(order), order); }
 
   budget(p: PeriodKey, order: number): number { return this.budgetMap.get(`${p}|${this.name(order)}`) ?? 0; }
+  /** Số kế hoạch người dùng đã nhập; undefined = chưa nhập (khác với nhập số 0). */
+  budgetTyped(p: PeriodKey, order: number): number | undefined { return this.budgetMap.get(`${p}|${this.name(order)}`); }
   budgetSum(p: PeriodKey, orders: readonly number[]): number { return orders.reduce((s, o) => s + this.budget(p, o), 0); }
   goal(p: PeriodKey): number { return this.budgetMap.get(`${p}|${GOAL_ITEM}`) ?? 0; }
   hasBudget(p: PeriodKey): boolean {

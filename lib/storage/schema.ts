@@ -92,7 +92,9 @@ export const ops = {
   txDelete(t: Pick<Tx, 'id' | 'date'>): Op {
     return { kind: 'csv', path: PATH.tx(periodOf(t.date)), header: H.tx, keys: ['id'], action: 'delete', row: { id: t.id }, sort: ['date'] };
   },
-  budgetSet(period: string, item: string, amount: number): Op {
+  /** `null` = bỏ số đã nhập (khoản đó về "chưa nhập"). */
+  budgetSet(period: string, item: string, amount: number | null): Op {
+    if (amount === null) return { kind: 'csv', path: PATH.budgets, header: H.budgets, keys: ['period', 'item'], action: 'delete', row: { period, item } };
     return { kind: 'csv', path: PATH.budgets, header: H.budgets, keys: ['period', 'item'], action: 'upsert', row: rowOf({ period, item, amount }) };
   },
   budgetNoteSet(item: string, note: string): Op {

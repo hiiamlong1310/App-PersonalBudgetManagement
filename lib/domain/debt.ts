@@ -11,7 +11,7 @@ export interface DebtView {
   total: number; assetTotal: number;
   /** Hạn xa nhất trong các khoản có hạn và tổng phải trả tới hạn đó; khoản không ghi hạn tính riêng ở `undated`. */
   due: ISODate | null; need: number; undated: number;
-  /** Tiền ngân sách dư ra được tới hạn (chưa trừ trả nợ) và phần còn thiếu (âm = dư). */
+  /** Tiền ngân sách dư ra được tới hạn (đã trừ tiết kiệm trong kế hoạch, chưa trừ trả nợ) và phần còn thiếu (âm = dư). */
   avail: number; gap: number;
   /** Các kỳ tới hạn chưa lập ngân sách. */
   noPlan: PeriodKey[];
@@ -52,7 +52,7 @@ export function buildDebt(m: Model): DebtView {
   if (due) {
     for (let q = nextPeriod(cur); periodStart(q) <= due; q = nextPeriod(q)) {
       if (!m.hasBudget(q)) { noPlan.push(q); continue; }
-      avail += m.budgetSum(q, INCOME_ORDERS) - m.budgetSum(q, FIXED_ORDERS) - m.budgetSum(q, FLEX_ORDERS);
+      avail += m.budgetSum(q, INCOME_ORDERS) - m.budgetSum(q, FIXED_ORDERS) - m.budgetSum(q, FLEX_ORDERS) - m.budget(q, ROLE.deposit);
     }
   }
   return {

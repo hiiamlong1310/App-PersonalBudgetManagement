@@ -4,6 +4,7 @@ import { reconcileCash } from '@/lib/domain/cash';
 import { buildDebt } from '@/lib/domain/debt';
 import { Model } from '@/lib/domain/model';
 import { buildOwn } from '@/lib/domain/own';
+import { planOf } from '@/lib/domain/plan';
 import { buildReport } from '@/lib/domain/report';
 import { buildToday } from '@/lib/domain/today';
 import type { Balance, Dataset } from '@/lib/domain/types';
@@ -61,6 +62,53 @@ describe('danh mục giữ hộ', () => {
     const m = new Model(book([['2026-11-25', 'Lương', 10_000_000], ['2026-12-20', 'Nhận giữ hộ', 7_000_000], ['2026-12-25', 'Lương', 10_000_000], ['2026-12-26', 'Trả giữ hộ', 3_000_000]]), '2026-12-28');
     const o = buildOwn(m, '2026-12');
     expect([o.book, o.held, o.own]).toEqual([25_000_000, 4_000_000, 21_000_000]);
+  });
+});
+
+describe('tiết kiệm trong ngân sách kế hoạch', () => {
+  const S = 'Gửi tiết kiệm';
+  const withSave = (amount: number | null, tx: [string, string, number][] = [], today = '2026-12-10', period = '2026-11') => {
+    const b = book([['2026-11-25', 'Lương', 10_000_000], ...tx]);
+    return new Model(amount === null ? b : { ...b, budgets: [...b.budgets, { period, item: S, amount }] }, today);
+  };
+  it('chưa nhập: mọi số như cũ (cả phần có thể tiết kiệm coi như gửi hết, dự báo không giữ lại đồng nào)', () => {
+    const m = withSave(null), p = planOf(m, '2026-11'), r = buildReport(m, '2026-11'), o = buildOwn(m, '2026-11');
+    expect([p.saving, p.deposit, p.rest]).toEqual([5_000_000, 5_000_000, 0]); // 1 + 10 − 2 − 3 − 1
+    expect(p.savingRate).toBe(5 / 11);
+    expect([r.plan.deposit, r.plan.close]).toEqual([5_000_000, 0]);
+    expect(o.saveLeft).toBe(0);
+  });
+  it('kế hoạch bị hụt mà chưa nhập: không gửi tiết kiệm số âm, phần hụt hiện ở Còn lại', () => {
+    const m = new Model(book([], { budgets: [{ period: '2026-11', item: 'Ăn uống', amount: 3_000_000 }] }), '2026-12-10');
+    expect(planOf(m, '2026-11')).toMatchObject({ saving: -2_000_000, deposit: 0, rest: -2_000_000 });
+  });
+  it('đã nhập: phần còn lại chuyển sang cuối kỳ, số nhập là 0 cũng được tôn trọng', () => {
+    const m = withSave(2_000_000), p = planOf(m, '2026-11'), r = buildReport(m, '2026-11');
+    expect([p.saving, p.deposit, p.rest, p.savingRate]).toEqual([5_000_000, 2_000_000, 3_000_000, 2 / 11]);
+    expect([r.plan.deposit, r.plan.close]).toEqual([2_000_000, 3_000_000]);
+    expect(planOf(withSave(0), '2026-11')).toMatchObject({ deposit: 0, rest: 5_000_000 });
+    expect(planOf(withSave(6_000_000), '2026-11').rest).toBe(-1_000_000);
+  });
+  it('tiền tiêu được mỗi ngày trừ phần tiết kiệm chưa gửi; gửi rồi thì không trừ hai lần', () => {
+    const a = buildOwn(withSave(null), '2026-11'), b = buildOwn(withSave(3_000_000), '2026-11');
+    expect([b.saveLeft, b.free, b.end]).toEqual([3_000_000, a.free - 3_000_000, a.end - 3_000_000]);
+    const c = buildOwn(withSave(3_000_000, [['2026-12-01', S, 1_000_000]]), '2026-11');
+    expect([c.saveLeft, c.free, c.end]).toEqual([2_000_000, b.free, b.end]);
+    expect(buildOwn(withSave(3_000_000, [['2026-12-01', S, 4_000_000]]), '2026-11').saveLeft).toBe(0);
+  });
+  it('đường hết nợ: tiền để tiết kiệm ở kỳ tới không tính là tiền trả nợ', () => {
+    const b = book([['2026-11-25', 'Lương', 10_000_000]], { balances: [debt({ due: '2027-01-20', amount: 20_000_000 })] });
+    const a = buildDebt(new Model(b, '2026-12-10'));
+    const c = buildDebt(new Model({ ...b, budgets: [...b.budgets, { period: '2026-12', item: S, amount: 1_500_000 }] }, '2026-12-10'));
+    expect(c.gap - a.gap).toBe(1_500_000);
+  });
+  it('lưu / bỏ số đã nhập chỉ đụng tới budgets.csv', () => {
+    const files = demoFiles();
+    const next = applyOpsToFiles(files, [ops.budgetSet('2026-11', S, 1_000_000)]);
+    expect(Object.keys(next).filter((k) => next[k] !== files[k])).toEqual(['budgets.csv']);
+    expect(new Model(parseDataset(next), '2026-12-10').budgetTyped('2026-11', 15)).toBe(1_000_000);
+    const back = parseDataset(applyOpsToFiles(next, [ops.budgetSet('2026-11', S, null)]));
+    expect(back.budgets).toEqual(parseDataset(files).budgets);
   });
 });
 

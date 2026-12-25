@@ -52,6 +52,7 @@ export function OwnMoneyCard({ o, onAll, onFlex }: { o: OwnReport; onAll: () => 
     ...(o.salaryDue ? [[`+ ${t('Lương chưa ghi')}`, <Money key="s" v={o.salaryDue} />] as [string, ReactNode]] : []),
     ...(o.fixedLeft ? [[`− ${t('Cố định còn phải trả')}`, <Money key="f" v={o.fixedLeft} />] as [string, ReactNode]] : []),
     ...(o.repayLeft ? [[`− ${t('Nợ còn phải trả')}`, <Money key="r" v={o.repayLeft} />] as [string, ReactNode]] : []),
+    ...(o.saveLeft ? [[`− ${t('Tiết kiệm còn phải gửi')}`, <Money key="v" v={o.saveLeft} />] as [string, ReactNode]] : []),
     [`÷ ${t('Số ngày còn lại')}`, o.daysLeft],
   ];
   return (
@@ -60,7 +61,7 @@ export function OwnMoneyCard({ o, onAll, onFlex }: { o: OwnReport; onAll: () => 
       hint={live ? (
         <>
           <dl data-own-steps="">{steps.map(([k, v]) => <KV key={k} k={k} v={v} />)}<KV strong k={`= ${t('Mỗi ngày tiêu được')}`} v={<Money v={o.perDay} zero="0" />} /></dl>
-          <p className="mt-1 px-2">{t('Dự báo: trả hết phần cố định và nợ còn lại, rồi mỗi ngày chi linh động {x}.', { x: fmtK(o.pace) })}</p>
+          <p className="mt-1 px-2">{t('Dự báo: trả hết phần cố định và nợ, gửi đủ tiết kiệm theo kế hoạch, rồi mỗi ngày chi linh động {x}.', { x: fmtK(o.pace) })}</p>
         </>
       ) : undefined}
     >

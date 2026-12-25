@@ -22,7 +22,7 @@ export function DebtCard({ v, today, onEdit, onRepay }: { v: DebtView; today: IS
   return (
     <Card
       className="mb-3" icon={Flag} title={t('Đường hết nợ')}
-      hint={t('Số còn nợ tự giảm khi bạn nhập khoản Trả nợ có tên chủ nợ trong ghi chú (phí và lãi không tính). Tiền trả được tới hạn = số dự kiến còn cuối kỳ này + thu trừ chi theo ngân sách của các kỳ tới hạn.')}
+      hint={t('Số còn nợ tự giảm khi bạn nhập khoản Trả nợ có tên chủ nợ trong ghi chú (phí và lãi không tính). Tiền trả được tới hạn = số dự kiến còn cuối kỳ này + thu trừ chi và tiết kiệm theo ngân sách của các kỳ tới hạn.')}
       right={<IconAction label={t('Thêm nợ hoặc tích luỹ')} kind="tint" onClick={() => onEdit({})} data-debt-add=""><Plus size={20} strokeWidth={2.4} aria-hidden="true" /></IconAction>}
     >
       <div data-debt-card="">

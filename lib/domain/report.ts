@@ -72,9 +72,10 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
     result: f.income - f.fixed - f.flex - (f.repay - loanBack), loanBack,
   };
   const pl = planOf(m, p);
+  const planDeposit = m.budgetTyped(p, ROLE.deposit) ?? pl.saving;
   const plan: CashCol = {
     open: pl.carry, income: pl.income, loan: 0, withdraw: 0, fixed: pl.fixed, flex: pl.flex, repay: pl.repay,
-    deposit: pl.saving, holdIn: 0, holdOut: 0, loanBack: 0, close: pl.carry + pl.income - pl.fixed - pl.flex - pl.repay - pl.saving,
+    deposit: planDeposit, holdIn: 0, holdOut: 0, loanBack: 0, close: pl.carry + pl.income - pl.fixed - pl.flex - pl.repay - planDeposit,
     result: pl.income - pl.fixed - pl.flex - pl.repay,
   };
   const closing = m.closing(p);
@@ -83,7 +84,7 @@ export function buildReport(m: Model, p: PeriodKey): PeriodReport {
     { key: 'income', title: 'Thu nhập', main: actual.income, sub: 'KH', subAmount: plan.income },
     { key: 'spend', title: 'Chi tiêu (CĐ + LĐ)', main: actual.fixed + actual.flex, sub: 'KH', subAmount: plan.fixed + plan.flex },
     { key: 'repay', title: 'Trả nợ', main: actual.repay, sub: 'KH', subAmount: plan.repay },
-    { key: 'saving', title: 'Tiết kiệm ròng', main: actual.deposit - actual.withdraw, sub: 'KH', subAmount: pl.saving },
+    { key: 'saving', title: 'Tiết kiệm ròng', main: actual.deposit - actual.withdraw, sub: 'KH', subAmount: planDeposit },
     { key: 'close', title: 'Số dư cuối kỳ', main: closeBook, sub: closing !== undefined ? 'Thực tế' : 'Chưa chốt', subAmount: closing },
   ];
 

@@ -80,7 +80,7 @@ export default function BudgetPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false); // cửa sổ xem trước đang mở
   const [mode, setMode] = useState<'avg' | 'actual'>('avg'); // Take Average / Lấy số chi thực tế
-  const [undo, setUndo] = useState<{ p: string; msg: string; items: { item: string; amount: number }[]; carry?: number } | null>(null);
+  const [undo, setUndo] = useState<{ p: string; msg: string; items: { item: string; amount: number | null }[]; carry?: number } | null>(null);
   // Thanh Hoàn tác tự ẩn sau ít giây
   useEffect(() => {
     if (!undo) return;
@@ -106,6 +106,7 @@ export default function BudgetPage() {
   const counted = prior.filter((q) => isCountedPeriod(q, first, today));
   const plan = useMemo(() => planOf(model, p), [model, p]);
   const carryTyped = model.carryTyped(p);
+  const saveTyped = model.budgetTyped(p, ROLE.deposit);
   const flowsOf = useMemo(() => {
     const m = new Map<string, ReturnType<typeof model.flows>>();
     return (q: string) => { let f = m.get(q); if (!f) { f = model.flows(q); m.set(q, f); } return f; };
@@ -131,9 +132,12 @@ export default function BudgetPage() {
     { k: 'group', label: 'C. TRẢ NỢ · tiền gốc phải trả, không phải chi tiêu mới', short: 'C. TRẢ NỢ · tiền gốc phải trả', color: COLORS.debt },
     cat(ROLE.repay),
     { k: 'calc', label: 'TỔNG CHI & TRẢ NỢ (A + B + C)', tone: 'out', plan: (c) => c.outTotal, actual: outActual, strong: true, item: 'TỔNG CHI & TRẢ NỢ (A + B + C)', short: 'Tổng chi & trả nợ' },
-    { k: 'group', label: 'KẾT QUẢ', color: COLORS.saving },
-    { k: 'calc', label: 'Tiết kiệm kế hoạch (nguồn tiền − chi − trả nợ)', plan: (c) => c.saving, actual: (q) => srcActual(q) - outActual(q), strong: true, tone: 'in', short: 'Tiết kiệm kế hoạch' },
-    { k: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', short: 'Tỷ lệ tiết kiệm', pct: true, plan: (c) => c.savingRate, actual: (q) => (srcActual(q) ? (srcActual(q) - outActual(q)) / srcActual(q) : 0) },
+    { k: 'group', label: 'D. TIẾT KIỆM · để dành trước khi tiêu', short: 'D. TIẾT KIỆM · để dành', color: COLORS.saving },
+    { k: 'calc', label: 'Có thể tiết kiệm (nguồn tiền − chi − trả nợ)', plan: (c) => c.saving, actual: (q) => srcActual(q) - outActual(q), tone: 'in', short: 'Có thể tiết kiệm' },
+    cat(ROLE.deposit),
+    { k: 'calc', label: 'Tỷ lệ tiết kiệm / nguồn tiền', short: 'Tỷ lệ tiết kiệm', pct: true, plan: (c) => c.savingRate, actual: (q) => (srcActual(q) ? (model.budgetTyped(q, ROLE.deposit) === undefined ? srcActual(q) - outActual(q) : flowsOf(q).deposit) / srcActual(q) : 0) },
+    { k: 'group', label: 'KẾT QUẢ', color: COLORS.balance },
+    { k: 'calc', label: 'Còn lại cuối kỳ (chuyển sang kỳ sau)', plan: (c) => c.rest, actual: (q) => model.bookEnd(q), strong: true, tone: 'in', short: 'Còn lại cuối kỳ' },
     { k: 'calc', label: 'Tỷ lệ trả nợ / thu nhập (nên ≤ 30%)', short: 'Tỷ lệ trả nợ (≤ 30%)', pct: true, plan: (c) => c.repayRate, actual: (q) => (flowsOf(q).income ? flowsOf(q).repay / flowsOf(q).income : 0) },
   ];
 
@@ -149,6 +153,8 @@ export default function BudgetPage() {
     return vals.reduce((s, x) => s + x, 0) / vals.length;
   };
   const show = (r: Row, v: number | undefined): ReactNode => (v === undefined ? <span className="text-faint">–</span> : r.k === 'calc' && r.pct ? fmtPct(v, 1) : fmt(v, '–'));
+  /** Màu của dòng tính: khoản "tiền vào" mà âm thì đỏ. */
+  const calcTone = (r: Row, v: number | undefined) => (r.k !== 'calc' || !r.tone ? '' : r.tone === 'in' && (v ?? 0) < 0 ? 'amt-out' : `amt-${r.tone}`);
   const debtTone = (v: number) => (v > 0.3 ? 'alert' : v > 0.2 ? 'warn' : '');
 
   const canCopy = !model.hasBudget(p) && p > first && model.hasBudget(prevPeriod(p));
@@ -176,12 +182,14 @@ export default function BudgetPage() {
   };
   /** Đặt kế hoạch của MỘT danh mục = số cho trước (chạm số thực tế / trung bình), có Hoàn tác. */
   const fillOne = (r: Extract<Row, { k: 'cat' }>, v: number) => {
-    const now = model.budget(p, r.order);
-    if (v === now) return;
-    setUndo({ p, msg: t('Đã đặt kế hoạch {c} = {v}.', { c: cn(r.name), v: fmt(v, '0') }), items: [{ item: r.name, amount: now }] });
+    if (v === model.budgetTyped(p, r.order)) return;
+    setUndo({ p, msg: t('Đã đặt kế hoạch {c} = {v}.', { c: cn(r.name), v: fmt(v, '0') }), items: [{ item: r.name, amount: isSave(r) ? saveTyped ?? null : model.budget(p, r.order) }] });
     setBudget(p, r.name, v);
   };
   const isExpense = (r: Row) => r.k === 'cat' && AVG_ORDERS.includes(r.order);
+  const isSave = (r: Row) => r.k === 'cat' && r.order === ROLE.deposit;
+  /** Số kế hoạch đang dùng của một danh mục (Gửi tiết kiệm chưa nhập: cả phần có thể tiết kiệm). */
+  const planNow = (r: Extract<Row, { k: 'cat' }>) => (isSave(r) ? plan.deposit : model.budget(p, r.order));
 
   const cols = phone ? 3 : 6 + AVG_N;
   const noteOf = (r: Row) => (r.k === 'cat' ? r.name : r.k === 'calc' ? r.item : undefined);
@@ -189,6 +197,10 @@ export default function BudgetPage() {
   const rowKey = (r: Row) => (r.k === 'cat' ? `c${r.order}` : r.label);
 
   const planCell = (r: Row): ReactNode => {
+    // Gửi tiết kiệm: chưa nhập thì hiện số tự tính (chữ nhạt); xoá trống ô = về số tự tính
+    if (r.k === 'cat' && isSave(r)) {
+      return <NumCell compact={phone} label={`${t('Kế hoạch')} ${cn(r.name)}`} value={plan.deposit} auto={saveTyped === undefined} allowEmpty tone={r.tone} onCommit={(n) => { if (n !== null || saveTyped !== undefined) setBudget(p, r.name, n); }} />;
+    }
     if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${cn(r.name)}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
     // Kỳ nào cũng nhập được. Từ kỳ thứ hai: chưa nhập thì app tự tính từ kỳ trước, xoá trống ô = trả về số tự tính
     if (r.k === 'calc' && r.item === CARRY) {
@@ -201,9 +213,24 @@ export default function BudgetPage() {
     }
     if (r.k === 'calc') {
       const v = r.plan(plan);
-      return <span className={`${r.tone ? `amt-${r.tone}` : ''} ${r.label.startsWith('Tỷ lệ trả nợ') ? debtTone(v) : ''}`}>{r.pct ? fmtPct(v, 1) : fmt(v, '–')}</span>;
+      return <span className={`${calcTone(r, v)} ${r.label.startsWith('Tỷ lệ trả nợ') ? debtTone(v) : ''}`}>{r.pct ? fmtPct(v, 1) : fmt(v, '–')}</span>;
     }
     return null;
+  };
+
+  /** Dòng nhỏ dưới Gửi tiết kiệm khi số đã nhập lớn hơn phần có thể tiết kiệm. */
+  const saveNote = (item: string): ReactNode => {
+    if (saveTyped === undefined || plan.rest >= 0) return null;
+    return (
+      <tr data-save-note="">
+        <td colSpan={cols} className="!whitespace-normal bg-white/70">
+          <div className={`flex items-center gap-2 text-[12.5px] leading-snug text-ink-2 ${phone ? 'justify-between' : 'sticky left-3 w-fit'}`}>
+            <span className="min-w-0">{t('Vượt {x} so với số có thể tiết kiệm. Giảm chi hoặc giảm số này.', { x: fmt(-plan.rest) })}</span>
+            <Btn small className="h-10! shrink-0" data-save-auto="" onClick={() => { setUndo({ p, msg: t('Đã trả về số app tự tính.'), items: [{ item, amount: saveTyped }] }); setBudget(p, item, null); }}>{t('Dùng số tự tính')}</Btn>
+          </div>
+        </td>
+      </tr>
+    );
   };
 
   /** Dòng nhỏ dưới Số dư chuyển sang khi người dùng tự nhập: so với sổ kỳ trước và nút trả về số tự tính. */
@@ -232,18 +259,19 @@ export default function BudgetPage() {
     if (v === undefined) return <span className="text-faint">–</span>;
     if (r.k === 'calc') {
       if (r.item === CARRY) return <span className="amt text-muted">{fmt(v, '0')}</span>;
-      return <span className={`amt ${r.tone ? `amt-${r.tone}` : ''}`}>{show(r, v)}</span>;
+      return <span className={`amt ${calcTone(r, v)}`}>{show(r, v)}</span>;
     }
     if (r.k !== 'cat') return null;
-    const now = model.budget(p, r.order);
-    if (!isExpense(r)) return <span className="amt">{fmt(v, '–')}</span>;
+    const now = planNow(r), save = isSave(r);
+    if (save && v === 0) return <span className="text-faint">–</span>;
+    if (!isExpense(r) && !save) return <span className="amt">{fmt(v, '–')}</span>;
     if (v === 0 && now === 0) return <span className="text-faint">–</span>;
     if (v === now) return <span className="amt inline-flex items-center justify-end gap-1 text-muted" title={t('Đã khớp kế hoạch')}>{!phone && <Check size={12} aria-hidden="true" />}{fmt(v, '0')}</span>;
     const label = t('Đặt kế hoạch {c} = {v}', { c: cn(r.name), v: fmt(v, '0') });
     return (
       <button
-        type="button" onClick={() => fillOne(r, v)} aria-label={label} title={label} data-fill-actual=""
-        className={`amt inline-flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-end gap-1 rounded-lg bg-white/70 px-1 text-[12px] font-semibold ring-1 ring-inset ring-slate-900/10 transition hover:bg-brand-600/10 hover:ring-brand-600/30 active:scale-95 desk:min-h-8 desk:text-[13px] ${v > now ? 'text-[var(--money-out)]' : 'text-ink'}`}
+        type="button" onClick={() => fillOne(r, v)} aria-label={label} title={label} data-fill-actual={save ? 'save' : ''}
+        className={`amt inline-flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-end gap-1 rounded-lg bg-white/70 px-1 text-[12px] font-semibold ring-1 ring-inset ring-slate-900/10 transition hover:bg-brand-600/10 hover:ring-brand-600/30 active:scale-95 desk:min-h-8 desk:text-[13px] ${v > now && !save ? 'text-[var(--money-out)]' : 'text-ink'}`}
       >
         {!phone && <ArrowLeft size={12} className="shrink-0 text-faint" aria-hidden="true" />}{fmt(v, '0')}
       </button>
@@ -252,9 +280,11 @@ export default function BudgetPage() {
   /** Máy tính: còn lại = kế hoạch − thực tế (đỏ khi đã vượt). */
   const leftCell = (r: Row): ReactNode => {
     const v = actualOf(r, p);
-    if (v === undefined || r.k !== 'cat' || !isExpense(r)) return <span className="text-faint">–</span>;
-    const d = model.budget(p, r.order) - v;
+    if (v === undefined || r.k !== 'cat' || !(isExpense(r) || isSave(r))) return <span className="text-faint">–</span>;
+    const d = planNow(r) - v;
     if (d === 0) return <span className="text-faint">–</span>;
+    // Tiết kiệm nhiều hơn kế hoạch là tốt
+    if (d < 0 && isSave(r)) return <span className="amt amt-in font-semibold" data-left={d}>+{fmt(-d)}</span>;
     return <span className={`amt font-semibold ${d < 0 ? 'amt-out' : 'text-ink-2'}`} data-left={d}>{d < 0 ? '−' : ''}{fmt(Math.abs(d))}</span>;
   };
 
@@ -365,13 +395,14 @@ export default function BudgetPage() {
                       {!phone && <td className="num">{leftCell(r)}</td>}
                       {!phone && prior.map((q) => {
                         const v = actualOf(r, q);
-                        const tone = r.k === 'calc' && r.tone ? `amt-${r.tone}` : '';
+                        const tone = calcTone(r, v);
                         return <td key={q} className={`num ${tone} ${hasActual(q, first, today) && !isCountedPeriod(q, first, today) ? 'text-muted' : ''}`}>{show(r, v)}</td>;
                       })}
-                      {!phone && <td className={`num font-semibold whitespace-nowrap! ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>}
+                      {!phone && <td className={`num font-semibold whitespace-nowrap! ${calcTone(r, avg)}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>}
                       {!phone && <td>{noteItem ? <NoteCell item={noteItem} /> : null}</td>}
                     </tr>
                     {r.k === 'calc' && r.item === CARRY && carryNote()}
+                    {r.k === 'cat' && isSave(r) && saveNote(r.name)}
                     {phone && isOpen && (
                       <tr className="fade-in" data-detail={key}>
                         <td colSpan={3} className="!whitespace-normal bg-white/70">
@@ -387,10 +418,10 @@ export default function BudgetPage() {
                               <span className="amt font-semibold text-ink">{show(r, avg)}</span>
                             </div>
                           </div>
-                          {r.k === 'cat' && isExpense(r) && (() => {
+                          {r.k === 'cat' && (isExpense(r) || isSave(r)) && (() => {
                             const act = actualOf(r, p);
                             const avgV = avg === undefined ? undefined : roundStep(avg);
-                            const now = model.budget(p, r.order);
+                            const now = planNow(r);
                             const chip = 'inline-flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-full bg-brand-600/10 px-3 text-[12.5px] font-semibold text-brand-800 ring-1 ring-inset ring-brand-600/15 transition active:scale-95 disabled:cursor-default disabled:opacity-40';
                             return (
                               <div className="mt-1.5 flex gap-2">
@@ -414,6 +445,7 @@ export default function BudgetPage() {
       <Hint>
         {t('Nhập nhanh: gõ 500k hoặc 1tr5, bấm Enter để lưu và sang ô kế hoạch kế tiếp. Chạm số ở cột Thực tế để đặt kế hoạch bằng đúng số đó.')}{' '}
         {t('Số dư chuyển sang tự lấy số cuối kỳ trước, bằng 0 khi kỳ trước chưa kết thúc. Muốn khác thì gõ tổng tiền bạn đang có (gồm cả tiền giữ hộ); xoá trống ô để app tự tính lại.')}{' '}
+        {t('Gửi tiết kiệm: chưa nhập thì app lấy cả phần có thể tiết kiệm. Đã nhập thì Báo cáo để riêng số đó, không tính vào tiền tiêu được mỗi ngày.')}{' '}
         {t('Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.')}
       </Hint>
 

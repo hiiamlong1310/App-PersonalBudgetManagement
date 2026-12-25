@@ -66,11 +66,12 @@ interface AppCtx {
   addTx(t: { date: string; category: string; amount: number; note: string }): void;
   updateTx(old: Tx, t: { date: string; category: string; amount: number; note: string }): void;
   deleteTx(t: Tx): void;
-  setBudget(period: string, item: string, amount: number): void;
+  /** `null` = bỏ số đã nhập. */
+  setBudget(period: string, item: string, amount: number | null): void;
   setBudgetNote(item: string, note: string): void;
   copyBudget(from: string, to: string): void;
   /** Đặt nhiều khoản ngân sách của một kỳ trong một lần lưu. */
-  applyBudget(period: string, items: { item: string; amount: number }[]): void;
+  applyBudget(period: string, items: { item: string; amount: number | null }[]): void;
   setCalendar(d: CalendarDay): void;
   /** Số dư chuyển sang của một kỳ do người dùng tự nhập; null = trả về số app tự tính. */
   setCarry(period: string, amount: number | null): void;
@@ -351,7 +352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         e().enqueue([ops.txDelete(old), ops.txUpsert(next)]);
       },
       deleteTx: (t: Tx) => e().enqueue(ops.txDelete(t)),
-      setBudget: (p: string, item: string, amount: number) => e().enqueue(ops.budgetSet(p, item, amount)),
+      setBudget: (p: string, item: string, amount: number | null) => e().enqueue(ops.budgetSet(p, item, amount)),
       setBudgetNote: (item: string, note: string) => e().enqueue(ops.budgetNoteSet(item, note)),
       setCalendar: (d: CalendarDay) => e().enqueue(ops.calendarSet(d)),
       setCash: (a: string, v: number) => e().enqueue(ops.cashSet(a, v, now())),
