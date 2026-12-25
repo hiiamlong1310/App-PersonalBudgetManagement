@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Model } from '@/lib/domain/model';
 import { todayISO, type ISODate } from '@/lib/domain/dates';
+import { prevPeriod } from '@/lib/domain/period';
 import type { Balance, CalendarDay, Category, Dataset, Settings, Tx } from '@/lib/domain/types';
 import { newId } from '@/lib/format';
 import { setCategoryIndex } from '@/lib/i18n';
@@ -71,7 +72,8 @@ interface AppCtx {
   /** Đặt nhiều khoản ngân sách của một kỳ trong một lần lưu. */
   applyBudget(period: string, items: { item: string; amount: number }[]): void;
   setCalendar(d: CalendarDay): void;
-  setClosing(period: string, actual: number | null): void;
+  /** Số dư chuyển sang của một kỳ do người dùng tự nhập; null = trả về số app tự tính. */
+  setCarry(period: string, amount: number | null): void;
   setCash(account: string, amount: number): void;
   /** Thêm / sửa một khoản nợ hoặc tích luỹ; mốc thời gian đặt lại về lúc lưu. */
   saveBalance(b: Omit<Balance, 'id' | 'updated_at'> & { id?: string }): void;
@@ -352,7 +354,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBudget: (p: string, item: string, amount: number) => e().enqueue(ops.budgetSet(p, item, amount)),
       setBudgetNote: (item: string, note: string) => e().enqueue(ops.budgetNoteSet(item, note)),
       setCalendar: (d: CalendarDay) => e().enqueue(ops.calendarSet(d)),
-      setClosing: (p: string, v: number | null) => e().enqueue(ops.closingSet(p, v)),
       setCash: (a: string, v: number) => e().enqueue(ops.cashSet(a, v, now())),
       saveBalance: (b: Parameters<AppCtx['saveBalance']>[0]) => e().enqueue(ops.balanceUpsert({ ...b, id: b.id ?? newId(), updated_at: now() })),
       deleteBalance: (id: string) => e().enqueue(ops.balanceDelete(id)),
@@ -389,7 +390,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       active?.enqueue(items.map((b) => ops.budgetSet(to, b.item, b.amount)));
     },
     applyBudget: (period, items) => { if (items.length) active?.enqueue(items.map((x) => ops.budgetSet(period, x.item, x.amount))); },
-    setCalendar: act.setCalendar, setClosing: act.setClosing, setCash: act.setCash,
+    setCalendar: act.setCalendar, setCash: act.setCash,
+    setCarry: (p, v) => {
+      if (p > data.settings.first_period) active?.enqueue(ops.closingSet(prevPeriod(p), v));
+      else if (v !== null) active?.enqueue(ops.settingsPatch({ opening_balance: v }));
+    },
     saveBalance: act.saveBalance, deleteBalance: act.deleteBalance,
     updateCategory: act.updateCategory,
     renameCategory: async (order, to) => {

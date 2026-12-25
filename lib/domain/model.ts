@@ -123,6 +123,19 @@ export class Model {
     return v;
   }
 
+  /**
+   * Số dư chuyển sang do người dùng tự nhập cho kỳ p; undefined = app đang tự tính.
+   * Kỳ đầu tiên là số dư mở sổ; các kỳ sau lưu như số dư thực tế cuối kỳ trước (closings.csv).
+   */
+  carryTyped(p: PeriodKey): number | undefined {
+    return p <= this.firstPeriod ? this.data.settings.opening_balance : this.closing(prevPeriod(p));
+  }
+  /** Số sổ sách cuối kỳ trước, tức số app tự tính cho đầu kỳ p; undefined khi là kỳ đầu tiên hoặc kỳ trước chưa kết thúc. */
+  carryBook(p: PeriodKey): number | undefined {
+    if (p <= this.firstPeriod || this.today <= periodEnd(prevPeriod(p))) return undefined;
+    return this.bookEnd(prevPeriod(p));
+  }
+
   /** Số dư sổ sách cuối kỳ p. */
   bookEnd(p: PeriodKey): number {
     const f = this.flows(p);

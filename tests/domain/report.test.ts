@@ -92,6 +92,20 @@ describe('ngân sách & số dư chuyển sang', () => {
     const closed = new Model({ ...data, closings: [{ period: '2026-11', actual_balance: 123 }] }, '2026-12-10');
     expect(closed.carry('2026-12')).toBe(123);
   });
+  it('tự nhập số dư chuyển sang: kỳ nào cũng nhập được, các kỳ sau tính tiếp từ số đó, xoá đi thì về số tự tính', () => {
+    const auto = model('2027-02-10');
+    expect(auto.carryTyped('2026-11')).toBe(1000000);
+    expect(auto.carryTyped('2027-01')).toBeUndefined();
+    expect(auto.carryBook('2027-01')).toBe(auto.carry('2027-01'));
+    expect(auto.carryBook('2027-02')).toBeUndefined(); // kỳ 01/2027 chưa kết thúc
+    const typed = new Model({ ...data, closings: [{ period: '2026-11', actual_balance: 777 }] }, '2027-02-10');
+    expect(typed.carryTyped('2026-12')).toBe(777);
+    expect(typed.carry('2026-12')).toBe(777);
+    expect(typed.carryBook('2026-12')).toBe(auto.carry('2026-12'));
+    expect(typed.carry('2027-01') - auto.carry('2027-01')).toBe(777 - auto.carry('2026-12'));
+    // số 0 tự nhập vẫn là số tự nhập
+    expect(new Model({ ...data, closings: [{ period: '2026-11', actual_balance: 0 }] }, '2027-02-10').carry('2026-12')).toBe(0);
+  });
   it('cột Tổng: nguồn trừ Σ số dư chuyển sang từ kỳ 2', () => {
     const m = model('2027-12-01');
     const b = buildBudget(m);

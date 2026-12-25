@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, CalendarCheck, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, Copy, Sigma, Undo2, WalletCards } from 'lucide-react';
 import { Btn, Card, Hint, IconAction, Modal, PageTitle } from '@/components/ui';
 import { AVG_N, AVG_ORDERS, averageSpend, hasActual, isCountedPeriod, priorPeriods, roundStep } from '@/lib/domain/average';
@@ -15,10 +15,13 @@ import { usePhone } from '@/lib/useMedia';
 import { Rich } from '@/components/Rich';
 import { cn, t } from '@/lib/i18n';
 
-function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone; label?: string; compact?: boolean }) {
+function NumCell({ value, onCommit, allowEmpty, tone, label, compact, auto }: { value: number | undefined; onCommit: (n: number | null) => void; allowEmpty?: boolean; tone?: Tone; label?: string; compact?: boolean; /** số đang do app tự tính: chữ nhạt cho khác số tự nhập */ auto?: boolean }) {
   const [v, setV] = useState<string | null>(null);
+  const start = useRef(''); // chữ trong ô lúc vừa chạm vào
   const commit = () => {
     if (v === null) return;
+    // Chưa gõ gì thì không lưu: số của ô có thể vừa đổi (sang kỳ khác, máy khác đồng bộ tới), lưu lại chữ cũ là ghi đè sai
+    if (v === start.current) { setV(null); return; }
     if (v.trim() === '') { if (allowEmpty && value !== undefined) onCommit(null); }
     else {
       const n = parseAmount(v);
@@ -29,7 +32,7 @@ function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value:
   return (
     <input
       inputMode="numeric" enterKeyHint="next" data-plan-in="" value={v ?? (value === undefined ? '' : fmt(value, '0'))} aria-label={label}
-      onFocus={(e) => { const el = e.currentTarget; setV(value === undefined ? '' : String(value)); window.setTimeout(() => { if (document.activeElement === el) el.select(); }, 0); /* chọn hết SAU khi ô vẽ lại số thô, kẻo gõ số mới bị nối vào số cũ; đã sang ô khác thì thôi, vì select() kéo con trỏ về ô cũ */ }}
+      onFocus={(e) => { const el = e.currentTarget; start.current = value === undefined ? '' : String(value); setV(start.current); window.setTimeout(() => { if (document.activeElement === el) el.select(); }, 0); /* chọn hết SAU khi ô vẽ lại số thô, kẻo gõ số mới bị nối vào số cũ; đã sang ô khác thì thôi, vì select() kéo con trỏ về ô cũ */ }}
       onChange={(e) => setV(e.target.value)} onBlur={commit}
       onKeyDown={(e) => {
         if (e.key !== 'Enter') return;
@@ -40,7 +43,7 @@ function NumCell({ value, onCommit, allowEmpty, tone, label, compact }: { value:
         el.blur();
         next?.focus();
       }}
-      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-10 w-[5.4rem] px-1 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${toneClass(value, tone)}`}
+      className={`input-cell amt rounded-lg border border-amber-300/50 text-right font-medium outline-none transition hover:border-amber-400/70 focus:border-brand-600/60 focus:bg-white focus:ring-4 focus:ring-brand-500/15 ${compact ? 'h-10 w-[5.4rem] px-1 text-[12.5px]' : 'w-[6.8rem] px-2 py-0.5 text-[13.5px]'} ${auto && v === null ? 'text-muted' : toneClass(value, tone)}`}
     />
   );
 }
@@ -66,8 +69,10 @@ type Row =
   | { k: 'cat'; order: number; name: string; color: string; tone?: Tone }
   | { k: 'calc'; label: string; plan: (c: Plan) => number; actual: (q: string) => number; pct?: boolean; strong?: boolean; tone?: Tone; item?: string; avg?: boolean; short?: string };
 
+const CARRY = 'Số dư chuyển sang';
+
 export default function BudgetPage() {
-  const { model, data, today, setBudget, copyBudget, applyBudget, patchSettings } = useApp();
+  const { model, data, today, setBudget, copyBudget, applyBudget, setCarry } = useApp();
   const first = data.settings.first_period;
   const phone = usePhone();
   const curP = periodOf(today);
@@ -75,7 +80,7 @@ export default function BudgetPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false); // cửa sổ xem trước đang mở
   const [mode, setMode] = useState<'avg' | 'actual'>('avg'); // Take Average / Lấy số chi thực tế
-  const [undo, setUndo] = useState<{ p: string; msg: string; items: { item: string; amount: number }[] } | null>(null);
+  const [undo, setUndo] = useState<{ p: string; msg: string; items: { item: string; amount: number }[]; carry?: number } | null>(null);
   // Thanh Hoàn tác tự ẩn sau ít giây
   useEffect(() => {
     if (!undo) return;
@@ -90,10 +95,17 @@ export default function BudgetPage() {
     return listPeriods(first, n);
   }, [first, curP]);
   const idx = choices.indexOf(p);
+  /** Đổi kỳ: lưu ô đang gõ dở vào ĐÚNG kỳ cũ trước (Safari không tự rời ô khi chạm nút). */
+  const goTo = (q: string) => {
+    const el = document.activeElement;
+    if (el instanceof HTMLInputElement && el.matches('input[data-plan-in]')) el.blur();
+    setP(q);
+  };
 
   const prior = useMemo(() => priorPeriods(p), [p]);
   const counted = prior.filter((q) => isCountedPeriod(q, first, today));
   const plan = useMemo(() => planOf(model, p), [model, p]);
+  const carryTyped = model.carryTyped(p);
   const flowsOf = useMemo(() => {
     const m = new Map<string, ReturnType<typeof model.flows>>();
     return (q: string) => { let f = m.get(q); if (!f) { f = model.flows(q); m.set(q, f); } return f; };
@@ -107,7 +119,7 @@ export default function BudgetPage() {
   const outActual = (q: string) => { const f = flowsOf(q); return f.fixed + f.flex + f.repay; };
   const rows: Row[] = [
     { k: 'group', label: 'NGUỒN TIỀN', color: COLORS.income },
-    { k: 'calc', label: 'Số dư chuyển sang', short: 'Dư chuyển sang', plan: (c) => c.carry, actual: (q) => model.carry(q), item: 'Số dư chuyển sang', avg: false },
+    { k: 'calc', label: 'Số dư chuyển sang', short: 'Dư chuyển sang', plan: (c) => c.carry, actual: (q) => model.carry(q), item: CARRY, avg: false },
     ...INCOME_ORDERS.map(cat),
     { k: 'calc', label: 'Tổng nguồn tiền', tone: 'in', plan: (c) => c.source, actual: srcActual, strong: true },
     { k: 'group', label: 'A. CHI PHÍ CỐ ĐỊNH · bắt buộc hằng tháng', color: COLORS.fixed },
@@ -178,8 +190,15 @@ export default function BudgetPage() {
 
   const planCell = (r: Row): ReactNode => {
     if (r.k === 'cat') return <NumCell compact={phone} label={`${t('Kế hoạch')} ${cn(r.name)}`} value={model.budget(p, r.order)} onCommit={(n) => setBudget(p, r.name, n ?? 0)} tone={r.tone} />;
-    // Kỳ đầu tiên: số dư chuyển sang chính là số dư đầu kỳ do bạn nhập; các kỳ sau tự tính từ kỳ trước
-    if (r.k === 'calc' && r.item === 'Số dư chuyển sang' && p <= first) return <NumCell compact={phone} label={t('Số dư chuyển sang')} value={model.carry(p)} onCommit={(n) => patchSettings({ opening_balance: n ?? 0 })} />;
+    // Kỳ nào cũng nhập được. Từ kỳ thứ hai: chưa nhập thì app tự tính từ kỳ trước, xoá trống ô = trả về số tự tính
+    if (r.k === 'calc' && r.item === CARRY) {
+      return (
+        <NumCell
+          compact={phone} label={t('Số dư chuyển sang')} value={model.carry(p)} auto={carryTyped === undefined} allowEmpty={p > first}
+          onCommit={(n) => { if (n !== null || carryTyped !== undefined) setCarry(p, n); }}
+        />
+      );
+    }
     if (r.k === 'calc') {
       const v = r.plan(plan);
       return <span className={`${r.tone ? `amt-${r.tone}` : ''} ${r.label.startsWith('Tỷ lệ trả nợ') ? debtTone(v) : ''}`}>{r.pct ? fmtPct(v, 1) : fmt(v, '–')}</span>;
@@ -187,12 +206,32 @@ export default function BudgetPage() {
     return null;
   };
 
+  /** Dòng nhỏ dưới Số dư chuyển sang khi người dùng tự nhập: so với sổ kỳ trước và nút trả về số tự tính. */
+  const carryNote = (): ReactNode => {
+    if (carryTyped === undefined || p <= first) return null;
+    const book = model.carryBook(p), d = carryTyped - (book ?? 0);
+    return (
+      <tr data-carry-note="">
+        <td colSpan={cols} className="!whitespace-normal bg-white/70">
+          <div className={`flex items-center gap-2 text-[12.5px] leading-snug text-ink-2 ${phone ? 'justify-between' : 'sticky left-3 w-fit'}`}>
+            <span className="min-w-0">
+              {book === undefined ? t('Số dự kiến: kỳ trước chưa kết thúc. Sang kỳ này nhớ xem lại.')
+                : d === 0 ? t('Bạn tự nhập, khớp với sổ kỳ trước.')
+                  : t('Bạn tự nhập. Sổ kỳ trước còn {v}, lệch {d}.', { v: fmt(book, '0'), d: `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}` })}
+            </span>
+            <Btn small className="h-10! shrink-0" data-carry-auto="" onClick={() => { setUndo({ p, msg: t('Đã trả về số app tự tính.'), items: [], carry: carryTyped }); setCarry(p, null); }}>{t('Dùng số tự tính')}</Btn>
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
   /** Ô "Thực tế" của kỳ đang chọn: danh mục chi chạm vào = đặt kế hoạch bằng đúng số này. */
   const actualCell = (r: Row): ReactNode => {
     const v = actualOf(r, p);
     if (v === undefined) return <span className="text-faint">–</span>;
     if (r.k === 'calc') {
-      if (r.item === 'Số dư chuyển sang') return <span className="amt text-muted">{fmt(v, '0')}</span>;
+      if (r.item === CARRY) return <span className="amt text-muted">{fmt(v, '0')}</span>;
       return <span className={`amt ${r.tone ? `amt-${r.tone}` : ''}`}>{show(r, v)}</span>;
     }
     if (r.k !== 'cat') return null;
@@ -221,20 +260,20 @@ export default function BudgetPage() {
 
   const periodPicker = (
     <div className="glass flex w-full items-center gap-0.5 rounded-full p-1 desk:inline-flex desk:w-auto" data-plan-picker="">
-      <button type="button" onClick={() => idx > 0 && setP(choices[idx - 1])} disabled={idx <= 0} aria-label={t('Kỳ trước')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30 sm:h-11 sm:w-11"><ChevronLeft size={19} /></button>
+      <button type="button" onClick={() => idx > 0 && goTo(choices[idx - 1])} disabled={idx <= 0} aria-label={t('Kỳ trước')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30 sm:h-11 sm:w-11"><ChevronLeft size={19} /></button>
       <label className="relative min-w-0 flex-1 desk:min-w-[13rem]">
         <span className="sr-only">{t('Chọn kỳ kế hoạch')}</span>
         <select
-          value={p} onChange={(e) => setP(e.target.value)} data-plan-select=""
+          value={p} onChange={(e) => goTo(e.target.value)} data-plan-select=""
           className="h-10 w-full cursor-pointer appearance-none rounded-full bg-transparent pl-2 pr-7 text-center font-display text-[15px] font-semibold sm:h-11 sm:pl-3 sm:pr-8 text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
         >
           {choices.map((q) => <option key={q} value={q}>{t(periodLabel(q))}{q === curP ? ` · ${t('Kỳ này')}` : ''}</option>)}
         </select>
         <ChevronDown size={15} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-faint" aria-hidden="true" />
       </label>
-      <button type="button" onClick={() => idx < choices.length - 1 && setP(choices[idx + 1])} disabled={idx >= choices.length - 1} aria-label={t('Kỳ sau')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30 sm:h-11 sm:w-11"><ChevronRight size={19} /></button>
+      <button type="button" onClick={() => idx < choices.length - 1 && goTo(choices[idx + 1])} disabled={idx >= choices.length - 1} aria-label={t('Kỳ sau')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition hover:bg-slate-900/[.05] active:scale-90 disabled:opacity-30 sm:h-11 sm:w-11"><ChevronRight size={19} /></button>
       {p !== curP && (
-        <IconAction label={t('Kỳ này')} kind="tint" onClick={() => setP(curP)} className="ml-0.5 h-10! w-10!"><CalendarCheck size={19} aria-hidden="true" /></IconAction>
+        <IconAction label={t('Kỳ này')} kind="tint" onClick={() => goTo(curP)} className="ml-0.5 h-10! w-10!"><CalendarCheck size={19} aria-hidden="true" /></IconAction>
       )}
     </div>
   );
@@ -251,7 +290,7 @@ export default function BudgetPage() {
         // Thanh nổi sát đáy (trên thanh điều hướng): bấm một ô ở cuối bảng vẫn thấy ngay, không phải cuộn lên đầu trang
         <div role="status" data-avg-undo="" className="fade-in fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-40 flex items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-3.5 py-2 text-[13.5px] font-semibold text-emerald-900 shadow-[0_8px_24px_-8px_rgba(15,23,42,.35)] ring-1 ring-emerald-200 desk:inset-x-auto desk:bottom-6 desk:right-6 desk:w-[26rem]">
           <span className="min-w-0">{undo.msg}</span>
-          <button type="button" onClick={() => { applyBudget(undo.p, undo.items); setUndo(null); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-emerald-800 ring-1 ring-emerald-300 transition active:scale-95"><Undo2 size={15} aria-hidden="true" />{t('Hoàn tác')}</button>
+          <button type="button" onClick={() => { applyBudget(undo.p, undo.items); if (undo.carry !== undefined) setCarry(undo.p, undo.carry); setUndo(null); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-emerald-800 ring-1 ring-emerald-300 transition active:scale-95"><Undo2 size={15} aria-hidden="true" />{t('Hoàn tác')}</button>
         </div>
       )}
 
@@ -332,6 +371,7 @@ export default function BudgetPage() {
                       {!phone && <td className={`num font-semibold whitespace-nowrap! ${r.k === 'calc' && r.tone ? `amt-${r.tone}` : ''}`} data-avg={avg === undefined ? '' : Math.round(avg)}>{show(r, avg)}</td>}
                       {!phone && <td>{noteItem ? <NoteCell item={noteItem} /> : null}</td>}
                     </tr>
+                    {r.k === 'calc' && r.item === CARRY && carryNote()}
                     {phone && isOpen && (
                       <tr className="fade-in" data-detail={key}>
                         <td colSpan={3} className="!whitespace-normal bg-white/70">
@@ -373,7 +413,7 @@ export default function BudgetPage() {
 
       <Hint>
         {t('Nhập nhanh: gõ 500k hoặc 1tr5, bấm Enter để lưu và sang ô kế hoạch kế tiếp. Chạm số ở cột Thực tế để đặt kế hoạch bằng đúng số đó.')}{' '}
-        {t('Số dư chuyển sang tự lấy số cuối kỳ trước và bằng 0 khi kỳ trước chưa kết thúc.')}{' '}
+        {t('Số dư chuyển sang tự lấy số cuối kỳ trước, bằng 0 khi kỳ trước chưa kết thúc. Muốn khác thì gõ tổng tiền bạn đang có (gồm cả tiền giữ hộ); xoá trống ô để app tự tính lại.')}{' '}
         {t('Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.')}
       </Hint>
 

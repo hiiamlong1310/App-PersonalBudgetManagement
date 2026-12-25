@@ -357,7 +357,12 @@ export const EN: Record<string, string> = {
   'Bình quân cần thêm mỗi kỳ': 'Average extra needed per period',
   'Tiết kiệm/năm khi đã gần hết nợ (12 × {p})': 'Savings per year once debt is nearly paid (12 × {p})',
   'Tăng ca / thưởng cần thêm mỗi năm khi đã hết nợ': 'Extra overtime / bonus needed per year once debt-free',
-  'Số dư chuyển sang tự lấy số cuối kỳ trước và bằng 0 khi kỳ trước chưa kết thúc.': 'Opening balance is taken automatically from the previous period\'s ending balance, and is 0 while the previous period has not ended.',
+  'Số dư chuyển sang tự lấy số cuối kỳ trước, bằng 0 khi kỳ trước chưa kết thúc. Muốn khác thì gõ tổng tiền bạn đang có (gồm cả tiền giữ hộ); xoá trống ô để app tự tính lại.': "The carried-over balance is taken from the previous period's closing balance, and is 0 while that period has not ended. To use another figure, type all the money you have now (including money held for others); clear the cell to let the app calculate it again.",
+  'Số dự kiến: kỳ trước chưa kết thúc. Sang kỳ này nhớ xem lại.': "Estimate: the previous period has not ended. Check it again once this period starts.",
+  'Bạn tự nhập, khớp với sổ kỳ trước.': "Entered by you, matches the previous period’s book.",
+  'Bạn tự nhập. Sổ kỳ trước còn {v}, lệch {d}.': "Entered by you. The previous period’s book shows {v}, difference {d}.",
+  'Đã trả về số app tự tính.': "Back to the calculated number.",
+  'Dùng số tự tính': "Use calculated",
   'Tỷ lệ trả nợ > 20% tô vàng, > 30% tô đỏ. Quỹ Dịp đặc biệt cộng dồn phần chưa dùng sang kỳ sau.':
     'A debt / income ratio above 20% turns yellow, above 30% red. Unused Special occasions money rolls over to the next period.',
 
@@ -881,7 +886,7 @@ export const EN: Record<string, string> = {
   'Lập kế hoạch từng kỳ lương': 'Plan every pay period',
   'Đây là **kế hoạch từng kỳ lương**. Các **ô vàng** là ô bạn gõ số vào được; các số còn lại app tự tính.': 'This is the **plan for each pay period**. The **yellow cells** are the ones you type into; the other numbers are calculated by the app.',
   'Gõ một **số mới** vào ô kế hoạch rồi chạm **Tiếp** (hoặc bấm Enter). Tổng chi bên dưới đổi theo.': 'Type a **new number** into a plan cell, then tap **Next** (or press Enter). The total spending below changes accordingly.',
-  '**Dư chuyển sang**: kỳ đầu tiên bạn tự nhập số dư hiện có; các kỳ sau app tự lấy số cuối kỳ trước.': '**Carried-over balance**: in the first period you enter the balance you have; in later periods the app takes the previous period’s closing number.',
+  '**Dư chuyển sang**: app tự lấy số cuối kỳ trước. Muốn khác thì gõ **số tiền bạn đang có** vào ô này, kỳ nào cũng được.': "**Carried-over balance**: the app takes the previous period’s closing number. To use another figure, type **the money you have now** in this cell, in any period.",
   'Chạm **›** để sang kỳ sau (chưa có kế hoạch).': 'Tap **›** to go to the next period (no plan yet).',
   'Chạm nút **Sao chép kỳ trước** để lấy luôn kế hoạch kỳ trước làm điểm xuất phát.': 'Tap **Copy previous** to take the previous period’s plan as a starting point.',
   'Chạm **Take Average** (hình Σ): app tính trung bình chi các kỳ trước để đề xuất kế hoạch.': 'Tap **Take Average** (Σ icon): the app averages spending from previous periods to suggest a plan.',
